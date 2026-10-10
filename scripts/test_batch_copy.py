@@ -1,8 +1,11 @@
 """Small functional fixtures, never performance evidence or live device I/O."""
+import copy
 import importlib.util
 import json
 from pathlib import Path
 import unittest
+import subprocess
+import tempfile
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -15,6 +18,7 @@ def load(name):
 
 
 plan = load('batch-copy-plan')
+guest = load('batch-copy-guest')
 
 
 class InventoryTests(unittest.TestCase):
@@ -70,6 +74,88 @@ class PlanTests(unittest.TestCase):
                 self.assertEqual(b['support'], 'context')
                 self.assertFalse(b['eligible_for_winner'])
         self.assertIn('logical', result['policy']['copy_bytes']['transport_copy_bytes'])
+
+
+class GuestTests(unittest.TestCase):
+    def test_plan_rejects_altered_queue_and_schedule(self):
+        data = plan.generate(kernels=('7.1',), include_g7=False)
+        with tempfile.TemporaryDirectory(dir=ROOT / '.scratch') as directory:
+            path = Path(directory) / 'plan.json'
+            path.write_text(json.dumps(data))
+            self.assertEqual(len(guest.read_plan(path)['cohorts']), 42)
+            for change in ('queues', 'schedule', 'mode'):
+                altered = copy.deepcopy(data)
+                c = altered['cohorts'][0]
+                if change == 'queues':
+                    c['geometry']['queues'] = 8
+                elif change == 'schedule':
+                    c['schedule'][2]['variant'] = 'B'
+                else:
+                    c['variants']['B']['protocol'] = 'per-tag'
+                path.write_text(json.dumps(altered))
+                with self.assertRaises(ValueError):
+                    guest.read_plan(path)
+
+    def test_marker_refuses_root_or_hostname_assumptions(self):
+        data = plan.generate(kernels=('7.1',), include_g7=False)
+        p = data['provenance']
+        p['binaries'] = {'ublk-mem': {'sha256': 'a'*64}, 'ublk-loop': {'sha256': 'b'*64}}
+        data['dependency']['final_wave3_dispatch_head'] = 'c'*40
+        marker = {'schema': 1, 'disposable_ublk_guest': True, 'production': False,
+                  'hostname': 'literal-guest', 'kernel_release': '7.1.9-test', 'guest_id': 'throwaway-102',
+                  'source_head': p['head'], 'tree_sha256': p['tree_sha256'],
+                  'binary_sha256': {k: v['sha256'] for k, v in p['binaries'].items()},
+                  'dispatch_head': 'c'*40, 'quiet_window': {'confirmed': True, 'physical_core_note': 'fixture'}}
+        guest.marker_check(marker, data, hostname='literal-guest', kernel='7.1.9-test', guest_kind='kvm')
+        for key, bad in [('production', True), ('disposable_ublk_guest', False), ('hostname', 'prod'),
+                         ('source_head', 'f'*40), ('tree_sha256', 'f'*64), ('binary_sha256', {})]:
+            altered = dict(marker, **{key: bad})
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                guest.marker_check(altered, data, hostname='literal-guest', kernel='7.1.9-test', guest_kind='kvm')
+        with self.assertRaises(ValueError):
+            guest.marker_check(marker, data, hostname='literal-guest', kernel='7.1.9-test', guest_kind='none')
+
+    def test_existing_cleanup_reused_and_script_syntax(self):
+        original = (ROOT / 'scripts/perf-profile.sh').read_text()
+        function = original[original.index('stop_server() {'):original.index('\ncleanup() {')]
+        self.assertEqual(guest.cleanup_function(), function)
+        syntax = subprocess.run(['bash', '-n'], input=guest.lifecycle_script(), text=True, capture_output=True)
+        self.assertEqual(syntax.returncode, 0, syntax.stderr)
+        self.assertIn('--signal-owned', guest.lifecycle_script())
+        self.assertIn('pidfd_send_signal', (ROOT / 'scripts/batch-copy-guest.py').read_text())
+
+    def test_fio_command_bounds_and_separate_correctness(self):
+        g = plan.make_cohort('G7', '7.1', 'loop', 2, 64, 131072, 'randrw', 8, 'user')['geometry']
+        command = guest.fio_command('/dev/ublkb7', g, 'result.json')
+        self.assertIn('--number_ios=131072', command)
+        self.assertIn('--time_based=0', command)
+        self.assertIn('--allow_file_create=0', command)
+        self.assertIn('--rwmixread=70', command)
+        self.assertFalse(any(a.startswith('--verify=') for a in command))
+        pre = guest.fio_command('/dev/ublkb7', g, 'pre.json', stage='precondition')
+        self.assertIn('--verify=crc32c', pre)
+        self.assertIn('--do_verify=1', pre)
+
+    def test_internal_worker_refuses_unguarded_invocation(self):
+        with tempfile.TemporaryDirectory(dir=ROOT / '.scratch') as directory:
+            request = Path(directory) / 'request.json'
+            request.write_text('{}')
+            result = subprocess.run(['python3', '-B', str(ROOT / 'scripts/batch-copy-guest.py'),
+                                     '--trial-worker', str(request), '/dev/sda', '1', str(request)],
+                                    capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn('authorized disposable-guest session', result.stderr)
+
+    def test_profile_enter_args_and_count_are_distinct(self):
+        trace = '123 io_uring_enter(6, 32, 1, IORING_ENTER_GETEVENTS, NULL, 8) = 32\n'
+        trace += '123 io_uring_enter(6, 0, 1, IORING_ENTER_GETEVENTS, NULL, 8) = 0\n'
+        trace += ' 90.00 0.001 500 2 io_uring_enter\n 10.00 0.0001 100 1 write\n'
+        metrics = guest.parse_perf(trace)
+        self.assertEqual(metrics['syscalls'], 3)
+        self.assertEqual(metrics['io_uring_enter'], 2)
+        self.assertEqual(metrics['submitted_sqes'], 32)
+        with self.assertRaises(ValueError):
+            guest.parse_perf('90.00 0.001 500 2 io_uring_enter')
 
 
 if __name__ == '__main__':
