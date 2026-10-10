@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import re
 from pathlib import Path
 import subprocess
 
@@ -37,7 +38,8 @@ def schedule(cohort, rounds):
     entries = []
     def add(variant, phase, kind, round_number):
         entries.append({'id': f"{cohort['id']}-{len(entries):02d}", 'variant': variant,
-                        'phase': phase, 'kind': kind, 'round': round_number})
+                        'phase': phase, 'kind': kind, 'round': round_number,
+                        'number_ios_per_job': cohort['geometry']['number_ios_per_job'] if phase == 'timed' else 4096})
     add('A', 'timed', 'pilot', 0)
     add('A', 'timed', 'pilot', 0)
     for round_number in range(1, rounds + 1):
@@ -84,7 +86,9 @@ def generate(*, rounds=3, kernels=('7.0', '7.1', '7.2', '7.3'), binary_dir='.scr
     if not kernels or len(set(kernels)) != len(kernels) or any(k not in ('7.0', '7.1', '7.2', '7.3') for k in kernels):
         raise ValueError('kernel series must be unique supported 7.0/7.1/7.2/7.3 rows')
     if dispatch_head:
-        if git('rev-parse', dispatch_head) != dispatch_head or len(dispatch_head) != 40:
+        if not re.fullmatch('[0-9a-f]{40}', dispatch_head):
+            raise ValueError('dispatch head must be an exact 40-character local commit')
+        if git('rev-parse', '--verify', dispatch_head + '^{commit}') != dispatch_head:
             raise ValueError('dispatch head must be an exact 40-character local commit')
         subprocess.run(['git', '-C', str(ROOT), 'merge-base', '--is-ancestor', dispatch_head, 'HEAD'], check=True)
     cohorts = []
@@ -92,7 +96,7 @@ def generate(*, rounds=3, kernels=('7.0', '7.1', '7.2', '7.3'), binary_dir='.scr
         for backend in ('mem', 'loop'):
             for queues in (1, 2, 4):
                 for depth in (1, 32, 64, 128):
-                    for fio_depth in sorted({1, min(depth, 32)}):
+                    for fio_depth in sorted({1, depth}):
                         cohorts.append(make_cohort('G4', kernel, backend, queues, depth, 4096,
                                                    'randread', fio_depth, 'batch'))
                     if include_g7:

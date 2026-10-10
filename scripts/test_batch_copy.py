@@ -8,6 +8,7 @@ import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parent.parent
+(ROOT / '.scratch').mkdir(exist_ok=True)
 
 
 def load(name):
@@ -46,6 +47,8 @@ class PlanTests(unittest.TestCase):
             self.assertEqual(len(entries), 13)
             self.assertTrue(all(e['phase'] == 'timed' for e in entries[:-2]))
             self.assertTrue(all(e['phase'] == 'profile' for e in entries[-2:]))
+            self.assertEqual({e['number_ios_per_job'] for e in entries[:-2]}, {1048576})
+            self.assertEqual({e['number_ios_per_job'] for e in entries[-2:]}, {4096})
             self.assertEqual(cohort['variants']['B']['requires'], ['BATCH_IO'])
             for round_number in (1, 2, 3):
                 row = [e for e in entries if e['round'] == round_number]
@@ -196,7 +199,9 @@ def result_fixture(directory, *, group='G4', backend='mem', mode='batch'):
                 'plan_sha256': plan.digest(path), 'provenance': p, 'marker': marker, 'guest_kind': 'kvm',
                 'kernel_release': marker['kernel_release'], 'guest_root': str(ROOT),
                 'probe': {'known': True, 'features': 34817 | 128, 'devices': []}, 'tools': {'strace': True},
-                'fio_version': 'synthetic fixture', 'build_receipt': {'head': p['head'], 'tree_sha256': p['tree_sha256'],
+                'fio_version': 'synthetic fixture',
+                'cli_help': {name: ''.join('  '+flag+' fixture\n' for flag in data['manifest']['cli_help']['required_flags']) if name!='verify' else '  -device fixture\n  -duration fixture\n  -size fixture\n  -seed fixture\n  -direct fixture\n' for name in p['binaries']},
+                'build_receipt': {'head': p['head'], 'tree_sha256': p['tree_sha256'],
                          'binaries': {k:v['sha256'] for k,v in p['binaries'].items()}}}
     rows = []
     for sequence, entry in enumerate(cohort['schedule']):
@@ -218,7 +223,7 @@ def result_fixture(directory, *, group='G4', backend='mem', mode='batch'):
         raw_fio = fio_fixture(g, 8800 if entry['variant']=='B' else 10020 if entry['kind']=='pilot' and sequence==1 else 10000)
         metrics = guest.fio_metrics(raw_fio, g)
         before = {'start_ticks': 42, 'exe': str(ROOT / p['binaries']['ublk-'+backend]['path']),
-                  'monotonic_ns': 1000000, 'cpu_affinity': [0,1], 'user_ticks': 5, 'system_ticks': 5,
+                  'monotonic_ns': 1000000, 'cpu_affinity': [0,1], 'thread_affinities': {'4242':[0,1]}, 'user_ticks': 5, 'system_ticks': 5,
                   'rss_bytes': 1024, 'hwm_bytes': 4096}
         after = dict(before, monotonic_ns=10000000001, user_ticks=15, system_ticks=15)
         cpu = {'before': before, 'after': after, 'clock_ticks': 100, 'kernel_attributed_ns': None,
@@ -226,7 +231,7 @@ def result_fixture(directory, *, group='G4', backend='mem', mode='batch'):
                'block_before': '0 0 0 0 0 0 0 0 0 0 0', 'block_after': '0 0 0 0 0 0 0 0 0 0 0'}
         bits = data['manifest']['feature_bits']
         info = {'ID': 7, 'State': 'live', 'ServerPID': 4242, 'NumQueues': g['queues'], 'QueueDepth': g['depth'],
-                'MaxIOSize': g['max_io_bytes'], 'Features': sum(bits[k] for k in v['requires'])}
+                'MaxIOSize': g['max_io_bytes'], 'Features': sum(bits[k] for k in v['requires']) + (bits['AUTO_BUF_REG'] if v['copy']=='zero' and 'AUTO_BUF_REG' not in v['requires'] else 0)}
         effective = {k:g[k] for k in ('queues','depth','size_bytes','max_io_bytes')}
         receipt = {'device': '/dev/ublkb7', 'info': info, 'effective_geometry': effective,
                    'char_inode': 999, 'registration_inode': 888, 'diskseq': '1'}
@@ -414,6 +419,83 @@ class AccountingTests(unittest.TestCase):
         data['provenance']['binaries']['ublk-mem']['sha256']='f'*64
         with self.assertRaisesRegex(ValueError,'binary hash missing or changed'):
             guest.verify_sources(data,clean=False)
+
+builder = load('batch-copy-build')
+
+
+class FinalContractTests(unittest.TestCase):
+    def test_source_binding_rejects_build_time_changes(self):
+        snapshot={'head':'a'*40,'tree_sha256':'b'*64,'sources':{'a.go':'c'*64},'dirty':False,
+                  'binaries':{'ublk-mem':{'sha256':'d'*64},'ublk-loop':{'sha256':'e'*64},'verify':{'sha256':'f'*64}}}
+        receipt=builder.seal(snapshot,copy.deepcopy(snapshot),'go version go1.26.2 darwin/arm64')
+        self.assertEqual(receipt['target'],'linux/amd64')
+        self.assertEqual(len(receipt['binaries']),3)
+        for key,value in [('head','f'*40),('tree_sha256','f'*64),('dirty',True),('sources',{})]:
+            changed=copy.deepcopy(snapshot)
+            changed[key]=value
+            with self.subTest(key=key), self.assertRaisesRegex(ValueError,'source changed during binary build'):
+                builder.seal(snapshot,changed,'go version fixture')
+        with self.assertRaises(ValueError):
+            builder.seal(snapshot,snapshot,'missing compiler')
+        with self.assertRaises(ValueError):
+            builder.local(ROOT.parent/'outside-the-clone')
+
+    def test_g4_saturates_each_requested_depth(self):
+        data=plan.generate(kernels=('7.1',),include_g7=False)
+        for depth in (32,64,128):
+            rows=[c for c in data['cohorts'] if c['geometry']['depth']==depth]
+            self.assertEqual({c['geometry']['fio_depth'] for c in rows},{1,depth})
+
+    def test_pass_fail_inconclusive_are_distinct(self):
+        c=plan.make_cohort('G4','7.1','mem',1,32,4096,'randread',32,'batch')
+        c['schedule']=plan.schedule(c,3)
+        rows=[]
+        for e in c['schedule']:
+            m={'iops':100 if e['variant']=='A' else 120,'cpu_ns_io':100 if e['variant']=='A' else 90,
+               'clat_p50_ns':1000,'clat_p99_ns':1000,'clat_p999_ns':1000,'kernel_cpu_ns':1}
+            rows.append(dict(e,status='complete',metrics=m))
+        self.assertEqual(checker.compare(c,rows,3)['outcome'],'pass')
+        for row in rows:
+            if row['variant']=='B': row['metrics']['clat_p999_ns']=2000
+        result=checker.compare(c,rows,3)
+        self.assertEqual(result['outcome'],'fail')
+        self.assertEqual(result['regressions'][0]['metric'],'clat_p999_ns')
+        for row in rows: row['metrics']['kernel_cpu_ns']=None
+        self.assertEqual(checker.compare(c,rows,3)['outcome'],'inconclusive')
+
+    def test_loop_copy_modes_disclose_actual_transfer_bytes(self):
+        for mode in ('user','zero'):
+            with self.subTest(mode=mode), tempfile.TemporaryDirectory(dir=ROOT/'.scratch') as directory:
+                data,c,rows,m=result_fixture(directory,group='G7',backend='loop',mode=mode)
+                report=checker.validate_bundle(data,c,directory,allow_fixture=True)
+                self.assertEqual(report['evidence'],'pass')
+                summary=report['summary']['B']
+                self.assertEqual(summary['logical_transport_copy_bytes'],0 if mode=='zero' else summary['io_bytes'])
+                self.assertEqual(summary['backend_transfer_bytes'],summary['io_bytes'])
+
+    def test_capability_rejection_with_valid_raw_hash(self):
+        with tempfile.TemporaryDirectory(dir=ROOT/'.scratch') as directory:
+            data,c,rows,m=result_fixture(directory)
+            row=rows[3]
+            row['device_receipt']['info']['Features']=0
+            reference=row['raw']['device.json']
+            path=Path(directory)/reference['path']
+            path.write_text(json.dumps(row['device_receipt']))
+            reference['sha256']=plan.digest(path)
+            (Path(directory)/'rows.json').write_text(json.dumps(rows))
+            with self.assertRaisesRegex(ValueError,'missing negotiated kernel capability'):
+                checker.validate_bundle(data,c,directory,allow_fixture=True)
+
+    def test_coordinator_contract_and_environment_syntax(self):
+        contract=json.loads((ROOT/'scripts/batch-copy-coordinator.json').read_text())
+        self.assertFalse(contract['marker_template']['disposable_ublk_guest'])
+        self.assertFalse(contract['marker_template']['quiet_window']['confirmed'])
+        self.assertIn('--kill-after=45s',contract['bounded_guest_command'])
+        self.assertIn('--max-seconds 1800',contract['bounded_guest_command'])
+        self.assertIn('FINAL_WAVE3_DISPATCH_HEAD',contract['combined_head_commands'][2])
+        for name in ('batch-copy-run.sh','batch-copy-env.sh'):
+            result=subprocess.run(['bash','-n',str(ROOT/'scripts'/name)],capture_output=True,text=True)
+            self.assertEqual(result.returncode,0,result.stderr)
 
 
 if __name__ == '__main__':

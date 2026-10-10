@@ -51,7 +51,7 @@ def read_plan(path):
         if g['queues'] not in (1, 2, 4) or g['depth'] not in (1, 32, 64, 128):
             raise ValueError('unsupported geometry')
         if c['group'] == 'G4':
-            if g['block_bytes'] != 4096 or g['rw'] != 'randread' or g['fio_depth'] not in (1, min(g['depth'], 32)):
+            if g['block_bytes'] != 4096 or g['rw'] != 'randread' or g['fio_depth'] not in (1, g['depth']):
                 raise ValueError('changed G4 workload')
             mode = 'batch'
         else:
@@ -153,6 +153,12 @@ def process_snapshot(pid):
         match = re.search(rf'^{name}:\s+(\d+) kB$', text, re.M)
         result[key] = int(match[1]) * 1024 if match else 0
     result['cpu_affinity'] = sorted(os.sched_getaffinity(pid))
+    result['thread_affinities'] = {}
+    for task in Path(f'/proc/{pid}/task').iterdir():
+        try:
+            result['thread_affinities'][task.name] = sorted(os.sched_getaffinity(int(task.name)))
+        except ProcessLookupError:
+            pass
     result['exe'] = str(Path(f'/proc/{pid}/exe').resolve(strict=True))
     result['monotonic_ns'] = time.monotonic_ns()
     return result
@@ -204,6 +210,8 @@ def cgroup_snapshot(marker, controller_pid):
     while current > 1:
         current = proc_stat(current)['ppid']
         ancestors.add(current)
+    ancestors.discard(1)
+    ancestors.discard(0)
     for text in (path / 'cgroup.procs').read_text().split():
         current = int(text)
         visited = set()
@@ -455,8 +463,7 @@ def worker(request_path, device, pid, info_path):
     request = json.loads(Path(request_path).read_text())
     directory = Path(request_path).parent
     g, v = dict(request['cohort']['geometry']), request['variant']
-    if request['entry']['phase'] == 'profile':
-        g['number_ios_per_job'] = 4096
+    g['number_ios_per_job'] = request['entry']['number_ios_per_job']
     deadline = request['deadline_monotonic']
     pid = int(pid) if pid else None
     under(info_path, directory)
@@ -484,6 +491,8 @@ def worker(request_path, device, pid, info_path):
     cgroup_before = cgroup_snapshot(request['marker'], request['controller_pid'])
     before = process_snapshot(pid) if pid else None
     block_before = Path(f'/sys/class/block/{Path(device).name}/stat').read_text()
+    if before and any(set(mask) - set(request['marker']['cpu_affinity']) for mask in before['thread_affinities'].values()):
+        raise ValueError('server thread escaped disclosed CPU budget')
     cpu = {'before': before, 'clock_ticks': os.sysconf('SC_CLK_TCK'), 'kernel_attributed_ns': None,
            'scope': 'fio worker + server process; kernel CPU unmeasured', 'affinity': sorted(os.sched_getaffinity(0)),
            'cgroup_before': cgroup_before}
@@ -519,6 +528,8 @@ def worker(request_path, device, pid, info_path):
             collector.wait(timeout=10)
             collector_log.close()
     after = process_snapshot(pid) if pid else None
+    if after and any(set(mask) - set(request['marker']['cpu_affinity']) for mask in after['thread_affinities'].values()):
+        raise ValueError('server thread escaped disclosed CPU budget')
     cpu['cgroup_after'] = cgroup_snapshot(request['marker'], request['controller_pid'])
     cpu.update(after=after, block_before=block_before,
                block_after=Path(f'/sys/class/block/{Path(device).name}/stat').read_text())
@@ -562,6 +573,12 @@ binary=$1; request=$2; log=$3; backing=$4; shift 4
 helper=''' + shlex.quote(str(ROOT / 'scripts/batch-copy-guest.py')) + '''
 server_pid=""; device=""; server_stuck=0
 kill() { python3 -B "$helper" --signal-owned "$request" "$2" "$1"; }
+timeout() {
+    if [[ ${2:-} == "$binary" && ${3:-} == -del ]]; then
+        python3 -B "$helper" --verify-reap "$request" "${4:-}" || return 1
+    fi
+    command timeout "$@"
+}
 ''' + cleanup_function() + '''
 cleanup_trial() {
     status=$?
@@ -699,8 +716,8 @@ def dry_run(plan_path, plan, cohort_id=None):
 
 
 def execute(args, plan):
-    if platform.system() != 'Linux':
-        raise ValueError('guest execution requires Linux; dry-run is portable')
+    if platform.system() != 'Linux' or platform.machine() not in ('x86_64', 'amd64'):
+        raise ValueError('guest execution requires Linux amd64; dry-run is portable')
     if not args.marker or not args.cohort or not args.results or not 60 <= args.max_seconds <= 1800:
         raise ValueError('guest requires marker, exactly one cohort, new results directory and 60..1800s bound')
     verify_sources(plan)
@@ -730,6 +747,11 @@ def execute(args, plan):
         raise ValueError('running kernel does not match cohort')
     for command in ('fio', 'blockdev', 'timeout', 'tail', 'awk', 'bash'):
         subprocess.run(['which', command], check=True, stdout=subprocess.DEVNULL)
+    g = cohort['geometry']
+    available = int(re.search(r'^MemAvailable:\s+(\d+) kB', Path('/proc/meminfo').read_text(), re.M)[1])*1024
+    reservation = g['size_bytes'] + g['queues']*g['depth']*g['max_io_bytes'] + g['fio_jobs']*g['fio_depth']*g['block_bytes'] + 256*1024**2
+    if available < reservation:
+        raise ValueError('guest memory staging blocker: insufficient headroom for bounded geometry')
     directory = under(args.results, ROOT / '.scratch')
     if directory.exists():
         raise ValueError('results path must be new; never resume/restart partial measurements')
@@ -860,6 +882,10 @@ def execute(args, plan):
             save(directory / 'rows.json', rows)
         manifest.update(status='complete', ended_ns=time.time_ns())
     except BaseException as exc:
+        if 'row' in locals() and (not rows or rows[-1]['id'] != row['id']):
+            row.update(status='failed', error=str(exc))
+            rows.append(row)
+            save(directory / 'rows.json', rows)
         manifest.update(status='failed', error=str(exc), ended_ns=time.time_ns())
         raise
     finally:
@@ -870,7 +896,7 @@ def execute(args, plan):
 
 def main():
     # Internal lifecycle operations accept only clone-local requests and owned IDs.
-    if len(sys.argv) > 1 and sys.argv[1] in ('--trial-worker', '--await-owned', '--verify-owned', '--cleanup-receipt', '--cleanup-device', '--signal-owned'):
+    if len(sys.argv) > 1 and sys.argv[1] in ('--trial-worker', '--await-owned', '--verify-owned', '--cleanup-receipt', '--cleanup-device', '--signal-owned', '--verify-reap'):
         operation, request, *values = sys.argv[1:]
         under(request, ROOT / '.scratch')
         data = json.loads(Path(request).read_text())
@@ -886,6 +912,12 @@ def main():
             worker(request, values[0], values[1], values[2])
         elif operation == '--await-owned':
             await_owned(request, int(values[0]), values[1])
+        elif operation == '--verify-reap':
+            identity = json.loads((Path(request).parent / 'identity.json').read_text())
+            receipt = json.loads((Path(request).parent / 'device.json').read_text())
+            if str(receipt['info']['ID']) != values[0]:
+                raise ValueError('refusing unrelated device ID')
+            verify_owned(request, identity['pid'], receipt['device'])
         elif operation == '--signal-owned':
             if not signal_owned(request, int(values[0]), values[1]):
                 sys.exit(1)

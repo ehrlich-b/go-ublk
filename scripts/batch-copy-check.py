@@ -58,8 +58,7 @@ def command_output(command):
 
 def validate_complete(plan, cohort, entry, row, directory, manifest):
     v, g = row['variant_spec'], dict(row['geometry'])
-    if entry['phase'] == 'profile':
-        g['number_ios_per_job'] = 4096
+    g['number_ios_per_job'] = entry['number_ios_per_job']
     if row['latency_type'] != 'fio_completion_clat' or row['metrics'].get('latency_type') != 'fio_completion_clat' or 'round_trip_ns' in row['metrics']:
         raise ValueError('completion latency confused with full round-trip latency')
     if not row['cleanup'].get('verified') or row['cleanup'] != read_raw(directory, row, 'cleanup.json'):
@@ -89,7 +88,7 @@ def validate_complete(plan, cohort, entry, row, directory, manifest):
         required = sum(bits[k] for k in v['requires'])
         if info['Features'] & required != required:
             raise ValueError('missing negotiated kernel capability')
-        for name, wanted in (('USER_COPY', v['copy'] == 'user'), ('SUPPORT_ZERO_COPY', v['copy'] == 'zero'), ('BATCH_IO', v['protocol'] == 'batch')):
+        for name, wanted in (('AUTO_BUF_REG', v['copy'] == 'zero' and bool(manifest['probe']['features'] & bits['AUTO_BUF_REG'])), ('USER_COPY', v['copy'] == 'user'), ('SUPPORT_ZERO_COPY', v['copy'] == 'zero'), ('BATCH_IO', v['protocol'] == 'batch')):
             if bool(info['Features'] & bits[name]) != wanted:
                 raise ValueError('silent negotiated mode fallback')
         if info['NumQueues'] != g['queues'] or info['QueueDepth'] != g['depth'] or info['MaxIOSize'] != g['max_io_bytes'] or info['State'] != 'live' or info['ID'] != int(device.removeprefix('/dev/ublkb')):
@@ -130,8 +129,11 @@ def validate_complete(plan, cohort, entry, row, directory, manifest):
         expected_exe = str(Path(manifest['guest_root']) / plan['provenance']['binaries'][binary_name]['path'])
         if before['exe'] != expected_exe:
             raise ValueError('CPU interval is for another executable')
-        if before['cpu_affinity'] != after['cpu_affinity'] or before['cpu_affinity'] != manifest['marker']['cpu_affinity'] or cpu['affinity'] != manifest['marker']['cpu_affinity']:
+        if before['cpu_affinity'] != after['cpu_affinity'] or set(before['cpu_affinity']) - set(manifest['marker']['cpu_affinity']) or cpu['affinity'] != manifest['marker']['cpu_affinity']:
             raise ValueError('changed CPU budget')
+        for snapshot in (before, after):
+            if not snapshot.get('thread_affinities') or any(set(mask) - set(manifest['marker']['cpu_affinity']) for mask in snapshot['thread_affinities'].values()):
+                raise ValueError('server thread CPU budget missing/escaped')
         for key in ('user_ticks', 'system_ticks'):
             if after[key] < before[key]:
                 raise ValueError('CPU ticks decreased')
@@ -255,9 +257,17 @@ def validate_bundle(plan, cohort, directory, *, allow_fixture=False):
     if probe.get('known') is not True or probe.get('devices'):
         raise ValueError('missing kernel capability or clean-registration probe')
     p = plan['provenance']
+    tree_digest = guest.planner.hashlib.sha256(json.dumps(p['sources'], sort_keys=True).encode()).hexdigest()
+    if tree_digest != p['tree_sha256']:
+        raise ValueError('source inventory digest changed')
     build = manifest['build_receipt']
     if build['head'] != p['head'] or build['tree_sha256'] != p['tree_sha256'] or build['binaries'] != {k: v['sha256'] for k, v in p['binaries'].items()}:
         raise ValueError('binary/source build binding changed')
+    for name, data in p['binaries'].items():
+        help_text = manifest['cli_help'][name]
+        required_flags = plan['manifest']['cli_help']['required_flags'] if name != 'verify' else ('-device','-duration','-size','-seed','-direct')
+        if any(not re.search(r'^\s+' + re.escape(flag) + r'(?:\s|$)', help_text, re.M) for flag in required_flags):
+            raise ValueError('actual binary CLI help missing requested selector')
     if not manifest.get('fio_version') or not manifest['marker'].get('cpu_affinity') or manifest['marker'].get('gomaxprocs') != 2 or manifest['marker'].get('panic_on_warn') not in ('0', '1'):
         raise ValueError('missing toolchain/CPU/kernel policy provenance')
     rows = json.loads((directory / 'rows.json').read_text())
