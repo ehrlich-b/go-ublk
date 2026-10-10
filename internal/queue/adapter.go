@@ -21,7 +21,52 @@ func BackendHandler(b interfaces.Backend, obs interfaces.Observer) Handler {
 	return &backendHandler{b: b, obs: obs}
 }
 
+func (h *backendHandler) NonBlocking() bool {
+	declaration, ok := h.b.(interfaces.NonBlockingDeclarer)
+	if !ok || !declaration.NonBlocking() {
+		return false
+	}
+	if h.obs == nil {
+		return true
+	}
+	// Observers run synchronously inside the adapter and can block too.
+	observerDeclaration, observerOK := h.obs.(interfaces.NonBlockingDeclarer)
+	return observerOK && observerDeclaration.NonBlocking()
+}
+
 func (h *backendHandler) HandleRequest(r *Request) {
+	// A synchronous Backend never receives a handle. Claim this delivery once
+	// around its buffer use, result staging and copy-out, rather than borrowing
+	// and releasing buffers only to claim them again for completion.
+	handle := RequestHandle{r: r, generation: r.state.Generation()}
+	var backendPanic any
+	if err := handle.finish(func(r *Request) {
+		// Release and publish EIO even when the backend or observer panics.
+		// Re-panic after publication so the engine's usual recovery logs it.
+		defer func() {
+			if p := recover(); p != nil {
+				backendPanic = p
+				r.result = -int32(syscall.EIO)
+			}
+		}()
+		err := h.serve(r)
+		switch {
+		case err != nil:
+			r.result = -Errno(err)
+		case r.Op.carriesData():
+			r.result = int32(r.Length)
+		default:
+			r.result = 0
+		}
+	}); err != nil {
+		panic(err)
+	}
+	if backendPanic != nil {
+		panic(backendPanic)
+	}
+}
+
+func (h *backendHandler) serve(r *Request) error {
 	var start time.Time
 	if h.obs != nil {
 		start = time.Now()
@@ -78,7 +123,7 @@ func (h *backendHandler) HandleRequest(r *Request) {
 	default:
 		err = fmt.Errorf("%s: %w", r.Op, syscall.EOPNOTSUPP)
 	}
-	r.Complete(err)
+	return err
 }
 
 func readResultError(n, length int, err error) error {

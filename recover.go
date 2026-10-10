@@ -185,6 +185,9 @@ func FindDevices(tag uint64) ([]uint32, error) {
 func (d *Device) Resize(newSize int64) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
+	if err := d.stopMutationGuardLocked(); err != nil {
+		return err
+	}
 	if d.state != DeviceStateRunning {
 		return fmt.Errorf("device is %s; Resize needs a running device", d.state)
 	}
@@ -203,6 +206,9 @@ func (d *Device) Resize(newSize int64) error {
 		return fmt.Errorf("resize device %d: %w", d.ID, err)
 	}
 	d.params.Size = newSize
+	for _, q := range d.runners {
+		q.SetCapacity(newSize)
+	}
 	return nil
 }
 
@@ -223,6 +229,9 @@ const quiesceTimeout = 30 * time.Second
 func (d *Device) Detach() error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
+	if err := d.stopMutationGuardLocked(); err != nil {
+		return err
+	}
 	if d.state != DeviceStateRunning {
 		return fmt.Errorf("device is %s; Detach needs a running device", d.state)
 	}
@@ -356,6 +365,9 @@ func Recover(ctx context.Context, id uint32, params DeviceParams, options *Optio
 		return nil, fmt.Errorf("backend size %d does not match device %d's size %d", got, id, devSize)
 	}
 
+	// Keep validation tied to the adopted device, rather than future backend
+	// size changes. Resize updates each running queue explicitly.
+	params.Size = devSize
 	d := newDevice(id, params, options, info.Flags)
 	d.descSize = descSizeOf(info)
 	d.mu.Lock()
@@ -399,6 +411,11 @@ func Recover(ctx context.Context, id uint32, params DeviceParams, options *Optio
 // only writes can then match. The memory must stay mapped until
 // UnregisterSharedMemory returns. Returns the region's index.
 func (d *Device) RegisterSharedMemory(mem []byte, readOnly bool) (uint16, error) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if err := d.stopMutationGuardLocked(); err != nil {
+		return 0, err
+	}
 	if !d.Features().Has(FeatureSharedMemoryZC) {
 		return 0, fmt.Errorf("%w: the device was not created with SharedMemoryZeroCopy (kernel 7.1+)", ErrNotImplemented)
 	}
@@ -427,6 +444,11 @@ func (d *Device) RegisterSharedMemory(mem []byte, readOnly bool) (uint16, error)
 // RegisterSharedMemory. The kernel freezes the device's queue while it does,
 // so no request is using the region afterwards.
 func (d *Device) UnregisterSharedMemory(index uint16) error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if err := d.stopMutationGuardLocked(); err != nil {
+		return err
+	}
 	c, err := createController()
 	if err != nil {
 		return err

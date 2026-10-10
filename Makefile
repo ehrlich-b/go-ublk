@@ -76,10 +76,11 @@ verify: FORCE
 # Real-kernel conformance suite (test/suite): a static binary that runs every
 # device test as root and prints one JSON result per test. The matrix harness
 # boots it under each kernel. Destructive: only run it on a disposable machine.
+SUITE_BINARY ?= bin/ublk-suite
 suite: FORCE
-	@mkdir -p bin
+	@mkdir -p $(dir $(SUITE_BINARY))
 	@echo "Building ublk-suite..."
-	@CGO_ENABLED=0 GOOS=linux $(GOBUILD) -o bin/ublk-suite ./test/suite
+	@CGO_ENABLED=0 GOOS=linux $(GOBUILD) -o $(SUITE_BINARY) ./test/suite
 
 ublk-chown: FORCE
 	@mkdir -p bin
@@ -176,6 +177,43 @@ test-race:
 benchmark:
 	@echo "Running benchmarks..."
 	$(GOTEST) -bench=. -benchmem ./...
+
+# Fake-ring dispatch bookkeeping; no root or ublk device required on Linux.
+DISPATCH_PACKAGE ?= ./internal/queue
+BENCH_FLAGS ?= -count=3 -benchtime=1s
+.PHONY: benchmark-dispatch
+benchmark-dispatch:
+	$(GOTEST) -run='^TestDispatchHotPathDoesNotAllocate$$' \
+		-bench='^BenchmarkDispatch(Inline|Goroutine|Pool|Auto|Adaptive)$$' -benchmem $(BENCH_FLAGS) $(DISPATCH_PACKAGE)
+
+# Local gates for dispatch candidates on hosts that cannot run Linux ublk.
+DISPATCH_VM_DIR ?= .scratch/vm-bin
+PORTABLE_PACKAGES = ./internal/completion ./internal/logging ./internal/uapi ./internal/validation
+.PHONY: check-dispatch-linux test-dispatch-portable test-perf-cleanup dispatch-vm-binaries
+check-dispatch-linux:
+	GOOS=linux GOARCH=amd64 CGO_ENABLED=0 $(GOCMD) vet ./...
+	GOOS=linux GOARCH=amd64 CGO_ENABLED=0 $(GOBUILD) ./... ./examples/...
+
+test-dispatch-portable:
+	$(GOTEST) $(PORTABLE_PACKAGES)
+	CGO_ENABLED=1 $(GOTEST) -race $(PORTABLE_PACKAGES)
+	$(GOTEST) metrics.go metrics_test.go metrics_percentile_test.go
+	CGO_ENABLED=1 $(GOTEST) -race metrics.go metrics_test.go metrics_percentile_test.go
+
+test-perf-cleanup:
+	bash -n scripts/perf-profile.sh
+	python3 scripts/test-perf-cleanup.py
+
+dispatch-vm-binaries: check-dispatch-linux
+	@mkdir -p $(DISPATCH_VM_DIR)
+	GOOS=linux GOARCH=amd64 CGO_ENABLED=0 $(GOTEST) -c -o $(DISPATCH_VM_DIR)/queue.test ./internal/queue
+	GOOS=linux GOARCH=amd64 CGO_ENABLED=0 $(GOTEST) -c -o $(DISPATCH_VM_DIR)/ublk.test .
+	GOOS=linux GOARCH=amd64 CGO_ENABLED=0 $(GOTEST) -c -o $(DISPATCH_VM_DIR)/ublk-mem.test ./examples/ublk-mem
+	GOOS=linux GOARCH=amd64 CGO_ENABLED=0 $(GOTEST) -c -o $(DISPATCH_VM_DIR)/ublk-loop.test ./examples/ublk-loop
+	GOOS=linux GOARCH=amd64 CGO_ENABLED=0 $(GOBUILD) -o $(DISPATCH_VM_DIR)/ublk-mem ./examples/ublk-mem
+	GOOS=linux GOARCH=amd64 CGO_ENABLED=0 $(GOBUILD) -o $(DISPATCH_VM_DIR)/ublk-loop ./examples/ublk-loop
+	cd $(DISPATCH_VM_DIR) && shasum -a 256 \
+		queue.test ublk.test ublk-mem.test ublk-loop.test ublk-mem ublk-loop > SHA256SUMS
 
 coverage:
 	@echo "Generating coverage report..."

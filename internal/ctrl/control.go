@@ -81,6 +81,7 @@ type InFlightError struct {
 
 	done   chan struct{}
 	result error
+	reaped bool
 }
 
 func (e *InFlightError) Error() string {
@@ -89,17 +90,30 @@ func (e *InFlightError) Error() string {
 
 func (e *InFlightError) Unwrap() error { return e.Err }
 
-// Done is closed when the kernel completes the abandoned command.
+// Done is closed when the abandoned command's transport returns. Reaped must
+// also be true before treating this as a final kernel outcome.
 func (e *InFlightError) Done() <-chan struct{} { return e.done }
 
-// Result is the abandoned command's outcome once Done is closed (nil on
-// success); before that it returns nil.
+// Result is the abandoned command's transport outcome once Done is closed
+// (nil on success); before that it returns nil. Check Reaped before allowing
+// another mutation: an unreaped transport error leaves the kernel outcome unknown.
 func (e *InFlightError) Result() error {
 	select {
 	case <-e.done:
 		return e.result
 	default:
 		return nil
+	}
+}
+
+// Reaped reports whether the command's final kernel CQE was received. A
+// transport return with no Result is still uncertain even after Done closes.
+func (e *InFlightError) Reaped() bool {
+	select {
+	case <-e.done:
+		return e.reaped
+	default:
+		return false
 	}
 }
 
@@ -326,6 +340,7 @@ func (c *Controller) exec(ctx context.Context, req request) (int32, error) {
 		finished = true
 		if abandoned != nil {
 			abandoned.result = result.err
+			abandoned.reaped = res != nil
 			close(abandoned.done)
 		}
 		mu.Unlock()

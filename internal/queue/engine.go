@@ -12,9 +12,11 @@ import (
 
 	"golang.org/x/sys/unix"
 
+	"github.com/ehrlich-b/go-ublk/internal/completion"
 	"github.com/ehrlich-b/go-ublk/internal/interfaces"
 	"github.com/ehrlich-b/go-ublk/internal/uapi"
 	"github.com/ehrlich-b/go-ublk/internal/uring"
+	"github.com/ehrlich-b/go-ublk/internal/validation"
 )
 
 // ring is the part of uring.IoUring the engine uses, so tests can substitute
@@ -24,6 +26,7 @@ type ring interface {
 	Submit() (int, error)
 	SubmitAndWait(minComplete uint32, timeout time.Duration) (int, error)
 	PeekCQE() *uring.CQE
+	CQReady() uint32
 	CQAdvance(n uint32)
 	Close() error
 }
@@ -92,18 +95,20 @@ type bufRegistrar interface {
 // engineConfig describes the tags one engine serves: [tagLo, tagHi) of one
 // queue. Without UBLK_F_PER_IO_DAEMON an engine serves its whole queue.
 type engineConfig struct {
-	queueID      uint16
-	tagLo, tagHi int
-	charFd       int
-	desc         unsafe.Pointer // the queue's descriptor array
-	descStride   uintptr
-	bufs         unsafe.Pointer // the queue's data buffers, bufSize bytes per tag
-	bufSize      int
-	userCopy     bool // UBLK_F_USER_COPY: data moves by pread/pwrite on charFd
-	zeroCopy     *zeroCopyConfig
-	batch        bool          // UBLK_F_BATCH_IO
-	zoned        bool          // batch elements carry the zone-append LBA
-	shmem        *SharedMemory // UBLK_F_SHMEM_ZC regions, or nil
+	capacity         func() int64 // atomic accepted capacity, including online resize
+	logicalBlockSize int
+	queueID          uint16
+	tagLo, tagHi     int
+	charFd           int
+	desc             unsafe.Pointer // the queue's descriptor array
+	descStride       uintptr
+	bufs             unsafe.Pointer // the queue's data buffers, bufSize bytes per tag
+	bufSize          int
+	userCopy         bool // UBLK_F_USER_COPY: data moves by pread/pwrite on charFd
+	zeroCopy         *zeroCopyConfig
+	batch            bool          // UBLK_F_BATCH_IO
+	zoned            bool          // batch elements carry the zone-append LBA
+	shmem            *SharedMemory // UBLK_F_SHMEM_ZC regions, or nil
 	// UBLK_F_INTEGRITY: per-tag metadata buffers of integSize bytes, holding
 	// integMeta bytes per integInterval bytes of data.
 	integ         unsafe.Pointer
@@ -112,6 +117,7 @@ type engineConfig struct {
 	integMeta     int
 	handler       Handler
 	inline        bool
+	dispatch      DispatchMode
 	cpus          []int // CPUs to run on; empty: no affinity
 	logger        interfaces.Logger
 	newRing       func(entries uint32) (ring, error)
@@ -152,12 +158,20 @@ type engine struct {
 	commitBufs    [batchCommitBufs][]byte
 	commitSent    [batchCommitBufs][]*Request // nil slot: buffer free
 	pendingCommit []*Request
+	batchLedger   *completion.Batch
 
 	// testBeforeSleep, if set, runs between draining completions and publishing
 	// sleeping: the window a lost-wakeup bug lives in. Tests only.
 	testBeforeSleep func()
 	err             error
 	done            chan struct{}
+	// Keep pool-only state after the existing completion handoff fields so
+	// opting in does not change their placement in goroutine/inline engines.
+	work       chan *Request // pool jobs; allocated once, sized to the tag range
+	workClosed bool          // engine-owned teardown guard
+	autoInline bool          // sampled handler declaration; excludes user copy
+	crowded    bool          // current CQE batch contains multiple ready requests
+	cqeBatch   []uring.CQE   // adaptive CQE snapshot, allocated once per engine
 }
 
 func newEngine(cfg engineConfig) *engine {
@@ -178,6 +192,7 @@ func newEngine(cfg engineConfig) *engine {
 	if e.cfg.waitInterval == 0 {
 		e.cfg.waitInterval = time.Second
 	}
+	e.startDispatch()
 	return e
 }
 
@@ -330,6 +345,7 @@ func (e *engine) setupBatch() error {
 	flags := e.batchFlags()
 	eb := int(uapi.BatchElemBytes(flags))
 	n := e.cfg.tagHi - e.cfg.tagLo
+	e.batchLedger = completion.NewBatch(e.cfg.tagLo, e.cfg.tagHi, batchCommitBufs)
 	if e.prepBuf, err = uring.AllocOffHeap(n * eb); err != nil {
 		return err
 	}
@@ -371,11 +387,24 @@ func setMultishot(sqe *uring.SQE) {
 
 func (e *engine) handleFetch(res int32, flags uint32) {
 	bid, hasBuf := uint16(flags>>uring.IORING_CQE_BUFFER_SHIFT), flags&uring.IORING_CQE_F_BUFFER != 0
+	tags, err := completion.FetchTags(e.tagBufs, batchTagBufs, batchTagBufSize, bid, res, hasBuf)
+	if err != nil {
+		e.fail(fmt.Errorf("queue %d: %w", e.cfg.queueID, err))
+		return
+	}
+	tokens, err := e.batchLedger.Deliver(tags)
+	if err != nil {
+		e.fail(fmt.Errorf("queue %d: %w", e.cfg.queueID, err))
+		return
+	}
+	wasCrowded := e.crowded
+	e.crowded = e.crowded || len(tokens) > 1
+	defer func() { e.crowded = wasCrowded }()
 	if hasBuf {
 		buf := e.tagBufs[int(bid)*batchTagBufSize : (int(bid)+1)*batchTagBufSize]
-		if res > 0 {
-			for k := 0; k+1 < int(res); k += 2 {
-				tag := int(buf[k]) | int(buf[k+1])<<8
+		if len(tokens) > 0 {
+			for _, token := range tokens {
+				tag := int(token.Tag)
 				i := tag - e.cfg.tagLo
 				if i < 0 || i >= len(e.tags) || e.tags[i] != tagFetching {
 					st := -1
@@ -389,6 +418,7 @@ func (e *engine) handleFetch(res int32, flags uint32) {
 					e.tags[i] = tagOrphaned
 					continue
 				}
+				e.reqs[i].generation = token.Generation
 				e.dispatch(i)
 			}
 		}
@@ -435,14 +465,25 @@ func (e *engine) flushBatchCommits() {
 	eb := int(uapi.BatchElemBytes(flags))
 	n := min(len(e.pendingCommit), len(e.commitBufs[slot])/eb)
 	sent := append([]*Request(nil), e.pendingCommit[:n]...)
+	tokens := make([]completion.Token, n)
 	for k, r := range sent {
+		tokens[k] = completion.Token{Tag: r.Tag, Generation: r.generation}
 		lba := uint64(0)
 		if r.Op == OpZoneAppend && r.result >= 0 {
 			lba = r.lba
 		}
 		e.putElem(e.commitBufs[slot][k*eb:], flags, r.Tag, r.result, lba)
 	}
-	if err := e.prepBatchCmd(uapi.UBLK_U_IO_COMMIT_IO_CMDS, flags, n, uint8(eb), e.commitBufs[slot], kindBatch|uint64(slot)); err != nil {
+	id, err := e.batchLedger.NextID(slot)
+	if err != nil {
+		e.fail(err)
+		return
+	}
+	if err := e.prepBatchCmd(uapi.UBLK_U_IO_COMMIT_IO_CMDS, flags, n, uint8(eb), e.commitBufs[slot], kindBatch|id); err != nil {
+		e.fail(err)
+		return
+	}
+	if err := e.batchLedger.Submit(id, tokens); err != nil {
 		e.fail(err)
 		return
 	}
@@ -460,24 +501,31 @@ func (e *engine) flushBatchCommits() {
 // committed handles a COMMIT_IO_CMDS completion: res is the bytes of the
 // element buffer consumed; elements after the first failure were not
 // committed and go back on the pending list.
-func (e *engine) committed(slot int, res int32) {
-	sent := e.commitSent[slot]
-	e.commitSent[slot] = nil
-	eb := int32(uapi.BatchElemBytes(e.batchFlags()))
-	done := 0
-	if res > 0 {
-		done = int(res / eb)
-	}
-	if done < len(sent) {
-		for _, r := range sent[done:] {
-			e.tags[int(r.Tag)-e.cfg.tagLo] = tagHandling // not consumed: still ours
+func (e *engine) committed(id uint64, res int32) {
+	retry, err := e.batchLedger.Complete(id, res, int(uapi.BatchElemBytes(e.batchFlags())))
+	if err != nil {
+		// Never retransmit a completion whose consumed prefix is unknown.
+		if e.batchLedger.Forget(id) {
+			e.commitSent[int(id&0xff)] = nil
 		}
-		if res < 0 && done == 0 && res != -int32(syscall.EBUSY) {
-			e.fail(fmt.Errorf("queue %d: COMMIT_IO_CMDS failed: %w", e.cfg.queueID, syscall.Errno(-res)))
-		}
-		// Not consumed: still owned by us; send them again.
-		e.pendingCommit = append(append([]*Request(nil), sent[done:]...), e.pendingCommit...)
+		e.fail(fmt.Errorf("queue %d: %w", e.cfg.queueID, err))
+		return
 	}
+	e.commitSent[int(id&0xff)] = nil
+	if res < 0 && res != -int32(syscall.EBUSY) {
+		e.fail(fmt.Errorf("queue %d: COMMIT_IO_CMDS failed: %w", e.cfg.queueID, syscall.Errno(-res)))
+		return
+	}
+	if len(retry) == 0 {
+		return // A fully consumed command must not copy unrelated pending commits.
+	}
+	unsent := make([]*Request, len(retry))
+	for k, token := range retry {
+		i := int(token.Tag) - e.cfg.tagLo
+		e.tags[i] = tagHandling // not consumed: still ours, in this generation
+		unsent[k] = &e.reqs[i]
+	}
+	e.pendingCommit = append(unsent, e.pendingCommit...)
 }
 
 // teardown runs on the engine thread. Closing the ring cancels any command
@@ -485,6 +533,7 @@ func (e *engine) committed(slot int, res int32) {
 // Data buffers are not touched here: the Queue frees them only once every
 // engine has exited and no handler holds a request.
 func (e *engine) teardown() {
+	e.stopDispatch()
 	e.retireWake()
 	e.wakeMu.Lock()
 	if e.wakeFd >= 0 {
@@ -563,15 +612,7 @@ func (e *engine) loop() {
 			e.fail(fmt.Errorf("queue %d: io_uring wait: %w", e.cfg.queueID, err))
 			return
 		}
-		for {
-			cqe := e.ring.PeekCQE()
-			if cqe == nil {
-				break
-			}
-			ud, res, flags := cqe.UserData, cqe.Res, cqe.Flags
-			e.ring.CQAdvance(1)
-			e.handleCQE(ud, res, flags)
-		}
+		e.drainCQEs()
 	}
 }
 
@@ -595,14 +636,26 @@ func (e *engine) finished() bool {
 func (e *engine) handleCQE(ud uint64, res int32, flags uint32) {
 	switch ud & kindMask {
 	case kindPrep:
+		if !e.cfg.batch || ud != kindPrep {
+			e.fail(fmt.Errorf("queue %d: invalid PREP completion identity %#x", e.cfg.queueID, ud))
+			return
+		}
 		if res < 0 {
 			e.fail(fmt.Errorf("queue %d: PREP_IO_CMDS failed: %w", e.cfg.queueID, syscall.Errno(-res)))
 			e.live = 0
 		}
 	case kindFetch:
+		if !e.cfg.batch || ud != kindFetch {
+			e.fail(fmt.Errorf("queue %d: invalid FETCH completion identity %#x", e.cfg.queueID, ud))
+			return
+		}
 		e.handleFetch(res, flags)
 	case kindBatch:
-		e.committed(int(ud&0xff), res)
+		if !e.cfg.batch {
+			e.fail(fmt.Errorf("queue %d: batch completion on a non-batch engine", e.cfg.queueID))
+			return
+		}
+		e.committed(ud&^kindMask, res)
 	case kindWake:
 		e.wakeArmed = false
 		if !e.stopping.Load() || e.handlers.Load() != 0 {
@@ -690,6 +743,15 @@ func (e *engine) dispatch(i int) {
 	tag := i + e.cfg.tagLo
 	d := e.descriptor(tag)
 	r := &e.reqs[i]
+	inline := e.dispatchInline()
+	phase := reqAsync
+	if inline {
+		phase = reqDispatching
+	}
+	if err := r.state.BeginPhase(phase); err != nil {
+		e.fail(err)
+		return
+	}
 	r.Op = Op(d.OpFlags & 0xff)
 	r.Flags = RequestFlags(d.OpFlags &^ 0xff)
 	r.DescriptorExtra = nil
@@ -697,26 +759,43 @@ func (e *engine) dispatch(i int) {
 		base := unsafe.Add(e.cfg.desc, uintptr(tag)*e.cfg.descStride+24)
 		r.DescriptorExtra = unsafe.Slice((*byte)(base), int(e.cfg.descStride-24))
 	}
-	r.Offset = int64(d.StartSector) << uapi.SectorShift
-	r.Length = int64(d.NrSectors) << uapi.SectorShift
 	r.NrZones = 0
-	r.Data = nil
+	r.Data, r.Integrity = nil, nil
 	r.result, r.lba = 0, 0
 	e.tags[i] = tagHandling
 	e.handlers.Add(1)
 
+	base := int64(0)
+	if e.cfg.zeroCopy != nil {
+		base = e.cfg.zeroCopy.base
+	}
+	err := validation.DispatchRequest(validation.RequestParams{
+		Op: uint8(r.Op), StartSector: d.StartSector, Sectors: uint64(d.NrSectors),
+		Limits: validation.RequestLimits{Capacity: e.cfg.capacity(), FileBase: base,
+			LogicalBlockSize: uint64(e.cfg.logicalBlockSize), MaxPayload: uint64(e.cfg.bufSize)},
+	}, func(bounds validation.RequestRange) {
+		r.Offset, r.Length = bounds.Offset, bounds.Length
+		e.dispatchValidated(i, r, d, inline)
+	})
+	if err != nil {
+		r.Offset, r.Length = 0, 0
+		r.state.Store(reqAsync)
+		r.Complete(fmt.Errorf("invalid request range: %v: %w", err, syscall.EIO))
+	}
+}
+
+// dispatchValidated is reachable only through the central range guard.
+func (e *engine) dispatchValidated(i int, r *Request, d uapi.UblksrvIODesc, inline bool) {
+	tag := i + e.cfg.tagLo
 	if e.cfg.zeroCopy != nil {
 		e.dispatchZeroCopy(i, r)
 		return
 	}
 	if r.Op == OpReportZones {
-		// nr_sectors carries the number of zones asked for; the report is
-		// that many 64-byte struct blk_zone entries, pre-zeroed so a short
-		// report ends with a zero-length zone as the kernel expects.
 		r.NrZones = d.NrSectors
-		r.Length = min(int64(d.NrSectors)*BlkZoneSize, int64(e.cfg.bufSize))
 	}
-	if r.Flags&FlagSharedMemory != 0 {
+
+	if r.Op != OpFlush && r.Flags&FlagSharedMemory != 0 {
 		// The request's pages are in a region we registered: no copy either
 		// way, Data is that memory.
 		var ok bool
@@ -730,37 +809,35 @@ func (e *engine) dispatch(i int) {
 			return
 		}
 	} else if r.Op.carriesData() {
-		if r.Length > int64(e.cfg.bufSize) {
-			r.state.Store(reqAsync)
-			r.Complete(fmt.Errorf("%d-byte request exceeds the %d-byte tag buffer: %w",
-				r.Length, e.cfg.bufSize, syscall.EIO))
-			return
-		}
 		r.Data = unsafe.Slice((*byte)(e.buffer(tag)), int(r.Length))
 		if r.Op == OpReportZones {
 			clear(r.Data)
 		}
 	}
 	r.Integrity = nil
-	if r.Flags&FlagIntegrity != 0 && e.cfg.integ != nil {
-		n := int(r.Length) / e.cfg.integInterval * e.cfg.integMeta
-		if n > e.cfg.integSize {
+	if r.Op != OpFlush && r.Flags&FlagIntegrity != 0 && e.cfg.integ != nil {
+		n, err := validation.MetadataLength(uint64(r.Length), uint64(e.cfg.integInterval), uint64(e.cfg.integMeta), uint64(e.cfg.integSize))
+		if err != nil {
 			r.state.Store(reqAsync)
-			r.Complete(fmt.Errorf("%d-byte integrity buffer exceeds %d: %w", n, e.cfg.integSize, syscall.EIO))
+			r.Complete(fmt.Errorf("invalid integrity span: %v: %w", err, syscall.EIO))
 			return
 		}
 		r.Integrity = unsafe.Slice((*byte)(unsafe.Add(e.cfg.integ, tag*e.cfg.integSize)), n)
 	}
 
-	if e.cfg.inline {
-		r.state.Store(reqDispatching)
+	if inline {
 		e.call(r)
-		if !r.state.CompareAndSwap(reqDispatching, reqAsync) {
+		if completion.ReturnInline(&r.state) {
 			e.commit(r) // completed before the handler returned
 		}
 		return
 	}
-	r.state.Store(reqAsync)
+	if e.cfg.dispatch == DispatchPool {
+		// At most one uncompleted job per tag can be queued. The depth-sized
+		// channel keeps the engine running even while every worker blocks.
+		e.work <- r
+		return
+	}
 	go e.call(r)
 }
 
@@ -768,14 +845,18 @@ func (e *engine) dispatch(i int) {
 // the handler fails the request with EIO instead of killing the server with
 // I/O in flight.
 func (e *engine) call(r *Request) {
+	// Recovery only needs identity and log fields. Avoid copying the full
+	// public metadata snapshot onto every handler goroutine's stack.
+	generation := r.state.Generation()
+	queue, tag, op := r.Queue, r.Tag, r.Op
 	defer func() {
 		if p := recover(); p != nil {
 			if e.cfg.logger != nil {
-				e.cfg.logger.Printf("ublk: handler panic on queue %d tag %d %s: %v", r.Queue, r.Tag, r.Op, p)
+				e.cfg.logger.Printf("ublk: handler panic on queue %d tag %d %s: %v", queue, tag, op, p)
 			}
-			if s := r.state.Load(); s == reqDispatching || s == reqAsync {
-				r.finish(-int32(syscall.EIO))
-			}
+			// The handler may have completed before panicking, allowing reuse.
+			// Recovery must never fail a later delivery on its behalf.
+			_ = (RequestHandle{r: r, generation: generation}).Complete(syscall.EIO)
 		}
 	}()
 	if e.cfg.userCopy && r.Data != nil && r.Flags&FlagSharedMemory == 0 && (r.Op == OpWrite || r.Op == OpZoneAppend) {
@@ -917,6 +998,10 @@ func (e *engine) commit(r *Request) {
 				e.fail(err)
 			}
 			r.zcManual = false
+		}
+		if err := e.batchLedger.Queue(completion.Token{Tag: r.Tag, Generation: r.generation}); err != nil {
+			e.fail(err)
+			return
 		}
 		r.state.Store(reqIdle)
 		r.Data, r.Integrity = nil, nil

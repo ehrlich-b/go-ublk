@@ -6,9 +6,9 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"sync/atomic"
 	"syscall"
 
+	"github.com/ehrlich-b/go-ublk/internal/completion"
 	"github.com/ehrlich-b/go-ublk/internal/uapi"
 )
 
@@ -75,6 +75,8 @@ type Handler interface {
 }
 
 // HandlerFunc adapts a function to Handler.
+//
+// Deprecated: use RequestHandlerFunc for checked generation-bound values.
 type HandlerFunc func(*Request)
 
 func (f HandlerFunc) HandleRequest(r *Request) { f(r) }
@@ -82,6 +84,9 @@ func (f HandlerFunc) HandleRequest(r *Request) { f(r) }
 // Request is one block request the kernel handed to the server. Its fields are
 // valid, and Data may be used, only until a Complete method is called; the
 // engine reuses the Request and its buffer for the tag's next request.
+//
+// Deprecated: retain RequestHandle values and use WithBuffers for checked
+// access. A recycled pointer or an exported slice cannot identify its delivery.
 type Request struct {
 	Queue uint16
 	Tag   uint16
@@ -95,21 +100,25 @@ type Request struct {
 	// Data is the request's payload buffer: the bytes to write for OpWrite,
 	// where to put the bytes read for OpRead. Nil for operations without data
 	// and in zero-copy mode, where the bytes never pass through the server.
+	// Deprecated: use RequestHandle.WithBuffers; raw slices cannot be revoked.
 	Data []byte
 	// Integrity is the request's integrity metadata (FlagIntegrity, on a
 	// device with integrity parameters): what to store for a write, where to
 	// put the stored metadata for a read. MetadataSize bytes per interval.
+	// Deprecated: use RequestHandle.WithBuffers.
 	Integrity []byte
 	// DescriptorExtra is the part of the kernel's I/O descriptor beyond the
 	// standard 24 bytes, on a device created with a larger IODescSize
 	// (UBLK_F_IO_DESC_SIZE, kernel 7.3+); nil otherwise. Read-only.
+	// Deprecated: use RequestHandle.WithBuffers.
 	DescriptorExtra []byte
 
-	e      *engine
-	state  atomic.Uint32
-	result int32
-	lba    uint64 // zone append result, in sectors
-	next   *Request
+	e          *engine
+	state      completion.Ownership
+	result     int32
+	lba        uint64 // zone append result, in sectors
+	next       *Request
+	generation uint64 // batch ledger generation; never inferred from a reused pointer
 
 	zcManual      bool // zero copy: we registered the request's buffer and must unregister it
 	zcUnsupported bool // zero copy: the op has no file equivalent
@@ -117,20 +126,22 @@ type Request struct {
 }
 
 // Request completion states. A request is handed to the handler in
-// reqDispatching (inline mode) or reqAsync (goroutine mode); Complete moves it
+// reqDispatching (inline mode) or reqAsync (goroutine/pool mode); Complete moves it
 // to reqDone (inline: the engine commits it when the handler returns) or
 // reqQueued (pushed to the engine's completion list).
 const (
-	reqIdle uint32 = iota
-	reqDispatching
-	reqAsync
-	reqDone
-	reqQueued
+	reqIdle        = completion.Idle
+	reqDispatching = completion.Dispatching
+	reqAsync       = completion.Async
+	reqDone        = completion.Done
+	reqQueued      = completion.Queued
 )
 
 // Complete finishes the request. On success a data operation reports its full
 // Length; anything else reports zero. A non-nil err fails it with the errno
 // from Errno(err).
+//
+// Deprecated: use RequestHandle.Complete.
 func (r *Request) Complete(err error) {
 	if err != nil {
 		r.finish(-Errno(err))
@@ -150,6 +161,8 @@ func (r *Request) Complete(err error) {
 // non-negative result for it as complete success (__ublk_complete_rq) — a
 // short write, or a short read in user-copy or zero-copy mode, reported as
 // success would silently lose or invent data.
+//
+// Deprecated: use RequestHandle.CompleteN.
 func (r *Request) CompleteN(n int, err error) {
 	switch {
 	case err != nil:
@@ -166,32 +179,30 @@ func (r *Request) CompleteN(n int, err error) {
 }
 
 // CompleteZoneAppend finishes an OpZoneAppend that wrote its data at sector.
+//
+// Deprecated: use RequestHandle.CompleteZoneAppend.
 func (r *Request) CompleteZoneAppend(sector uint64, err error) {
 	if err != nil {
 		r.finish(-Errno(err))
 		return
 	}
-	r.lba = sector
-	r.finish(int32(r.Length))
+	r.finishResult(int32(r.Length), sector, true)
 }
 
 func (r *Request) finish(res int32) {
-	r.result = res
-	r.e.beforeCommit(r)
-	for {
-		switch s := r.state.Load(); s {
-		case reqDispatching:
-			if r.state.CompareAndSwap(reqDispatching, reqDone) {
-				return // the engine commits it when the handler returns
-			}
-		case reqAsync:
-			if r.state.CompareAndSwap(reqAsync, reqQueued) {
-				r.e.push(r)
-				return
-			}
-		default:
-			panic(fmt.Sprintf("ublk: request queue %d tag %d completed twice", r.Queue, r.Tag))
+	r.finishResult(res, 0, false)
+}
+
+func (r *Request) finishResult(res int32, lba uint64, appendResult bool) {
+	err := completion.Finish(&r.state, func() {
+		r.result = res
+		if appendResult {
+			r.lba = lba
 		}
+		r.e.beforeCommit(r)
+	}, func() { r.e.push(r) })
+	if err != nil {
+		panic(fmt.Sprintf("ublk: request queue %d tag %d completed twice", r.Queue, r.Tag))
 	}
 }
 
@@ -201,10 +212,19 @@ func (r *Request) finish(res int32) {
 // Kernels before errno_to_blk_status support in ublk report every failure to
 // the block layer as EIO regardless.
 func Errno(err error) int32 {
+	if err == nil {
+		return 0
+	}
+	// Plain errno values are common handler failures. Avoid allocating the
+	// errors.As target unless the error actually needs unwrapping.
+	if errno, ok := err.(syscall.Errno); ok {
+		if errno > 0 && errno < 4096 {
+			return int32(errno)
+		}
+		return int32(syscall.EIO)
+	}
 	var errno syscall.Errno
 	switch {
-	case err == nil:
-		return 0
 	case errors.As(err, &errno) && errno > 0 && errno < 4096:
 		return int32(errno)
 	case errors.Is(err, context.DeadlineExceeded), errors.Is(err, os.ErrDeadlineExceeded):
