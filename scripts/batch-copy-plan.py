@@ -67,7 +67,7 @@ def make_cohort(group, kernel, backend, queues, depth, block, rw, fio_depth, b_m
                 'requires': required, 'support': 'requires_guest_probe',
                 'semantics': 'retained volatile RAM', 'eligible_for_winner': target != 'brd'}
     a = variant('per-tag', 'default')
-    b = variant('batch' if group == 'G4' else 'per-tag', 'default' if group == 'G4' else b_mode,
+    b = variant('batch' if group == 'G4' else 'per-tag', 'default' if group == 'G4' or b_mode == 'brd' else b_mode,
                 'brd' if b_mode == 'brd' else backend)
     if backend == 'mem' and b_mode == 'zero':
         b.update(support='unsupported', reason='RAM example has no ZeroCopyFile')
@@ -95,6 +95,12 @@ def generate(*, rounds=3, kernels=('7.0', '7.1', '7.2', '7.3'), binary_dir='.scr
                     for fio_depth in sorted({1, min(depth, 32)}):
                         cohorts.append(make_cohort('G4', kernel, backend, queues, depth, 4096,
                                                    'randread', fio_depth, 'batch'))
+                    if include_g7:
+                        for block in (128 * 1024, 256 * 1024):
+                            for rw in ('read', 'write', 'randrw'):
+                                for mode in ('user', 'zero', 'brd'):
+                                    cohorts.append(make_cohort('G7', kernel, backend, queues, depth,
+                                                               block, rw, min(depth, 8), mode))
     for cohort in cohorts:
         cohort['schedule'] = schedule(cohort, rounds)
     manifest = json.loads(MANIFEST.read_text())

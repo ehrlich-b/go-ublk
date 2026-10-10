@@ -56,6 +56,20 @@ class PlanTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             plan.generate(kernels=('6.12',))
 
+    def test_g7_blocks_mixtures_and_explicit_unsupported_context(self):
+        result = plan.generate(kernels=('7.2',))
+        rows = [c for c in result['cohorts'] if c['group'] == 'G7']
+        self.assertEqual(len(rows), 432)
+        self.assertEqual({c['geometry']['block_bytes'] for c in rows}, {131072, 262144})
+        self.assertEqual({c['geometry']['read_percent'] for c in rows}, {0, 70, 100})
+        for c in rows:
+            b = c['variants']['B']
+            if c['variants']['A']['backend'] == 'mem' and b['copy'] == 'zero':
+                self.assertEqual(b['support'], 'unsupported')
+            if b['backend'] == 'brd':
+                self.assertEqual(b['support'], 'context')
+                self.assertFalse(b['eligible_for_winner'])
+        self.assertIn('logical', result['policy']['copy_bytes']['transport_copy_bytes'])
 
 
 if __name__ == '__main__':
