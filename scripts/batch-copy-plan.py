@@ -25,7 +25,7 @@ def provenance(binary_dir):
     sources = {p: digest(ROOT / p) for p in sorted(set(paths)) if (ROOT / p).is_file()}
     tree = hashlib.sha256(json.dumps(sources, sort_keys=True).encode()).hexdigest()
     binaries = {}
-    for name in ('ublk-mem', 'ublk-loop'):
+    for name in ('ublk-mem', 'ublk-loop', 'verify'):
         path = Path(binary_dir) / name
         binaries[name] = {'path': str(path), 'sha256': digest(path) if path.is_file() else None}
     return {'head': git('rev-parse', 'HEAD'), 'tree_sha256': tree, 'sources': sources,
@@ -113,10 +113,10 @@ def generate(*, rounds=3, kernels=('7.0', '7.1', '7.2', '7.3'), binary_dir='.scr
                        'precondition': 'full-device CRC32C write and readback before each trial; bounded 120s each',
                        'warmup': 'separate 3s direct read or workload warmup; excluded from accounting',
                        'latency': 'fio clat_ns pooled histogram p50/p99/p99.9; completion latency, not full round-trip',
-                       'cpu': 'server /proc/PID/stat + fio worker CPU; optional separately attributed kernel contribution; no system-busy attribution',
+                       'cpu': 'server /proc/PID/stat + fio worker CPU; optional residual kernel CPU from pre-staged exclusive cgroup cpu.stat; absent kernel accounting is inconclusive; no system-busy attribution',
                        'copy_bytes': manifest['copy_accounting'],
                        'noise': 'maximum pilot A/A gap and RMS interleaved A/A gaps; winner strictly beyond twice the floor',
-                       'profile': 'separate fresh-device passes after timed schedule; server syscall and io_uring_enter counts only',
+                       'profile': 'separate fresh-device passes after timed schedule; 4096 completed I/Os per job; strace summary plus submission-argument trace, one collector only',
                        'brd': 'explicit pre-staged guest-owned RAM baseline; no module load, fallback or matched-geometry claim'}}
 
 

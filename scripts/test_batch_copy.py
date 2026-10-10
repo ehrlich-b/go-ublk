@@ -157,6 +157,264 @@ class GuestTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             guest.parse_perf('90.00 0.001 500 2 io_uring_enter')
 
+checker = load('batch-copy-check')
+
+
+def fio_fixture(g, runtime_ms=10000):
+    count = g['number_ios_per_job']
+    def stream(n):
+        return {'total_ios': n, 'io_bytes': n*g['block_bytes'],
+                'clat_ns': {'N': n, 'bins': {'1000': n-n//100, '1000000': n//100}} if n else {}}
+    reads = count if g['read_percent'] == 100 else 0 if g['read_percent'] == 0 else count*7//10
+    return {'jobs': [{'jobname': 'synthetic-functional-fixture', 'error': 0, 'job_runtime': runtime_ms,
+                      'usr_cpu': 2, 'sys_cpu': 3, 'read': stream(reads), 'write': stream(count-reads)}
+                     for _ in range(g['fio_jobs'])]}
+
+
+def result_fixture(directory, *, group='G4', backend='mem', mode='batch'):
+    """Constant-sized fake histograms; counts are metadata, no I/O is run."""
+    directory = Path(directory)
+    cohort = plan.make_cohort(group, '7.1', backend, 1, 32, 4096 if group == 'G4' else 131072,
+                              'randread' if group == 'G4' else 'read', 32 if group == 'G4' else 8, mode)
+    cohort['schedule'] = plan.schedule(cohort, 3)
+    data = plan.generate(kernels=('7.1',), include_g7=False)
+    data['cohorts'] = [cohort]
+    p = data['provenance']
+    p['dirty'] = False
+    for index, binary in enumerate(p['binaries'].values()):
+        binary['sha256'] = chr(ord('a')+index)*64
+    data['dependency']['final_wave3_dispatch_head'] = p['head']
+    path = directory / 'plan.json'
+    path.write_text(json.dumps(data))
+    data['_path'] = str(path)
+    marker = {'schema': 1, 'disposable_ublk_guest': True, 'production': False, 'hostname': 'fixture-only',
+              'kernel_release': '7.1.9-fixture', 'guest_id': 'synthetic', 'source_head': p['head'],
+              'tree_sha256': p['tree_sha256'], 'binary_sha256': {k: v['sha256'] for k,v in p['binaries'].items()},
+              'dispatch_head': p['head'], 'quiet_window': {'confirmed': True, 'physical_core_note': 'fixture only'},
+              'cpu_affinity': [0,1], 'gomaxprocs': 2, 'panic_on_warn': '0', 'boot_id': 'fixture'}
+    manifest = {'schema': 1, 'fixture': True, 'status': 'complete', 'cohort': cohort['id'],
+                'plan_sha256': plan.digest(path), 'provenance': p, 'marker': marker, 'guest_kind': 'kvm',
+                'kernel_release': marker['kernel_release'], 'guest_root': str(ROOT),
+                'probe': {'known': True, 'features': 34817 | 128, 'devices': []}, 'tools': {'strace': True},
+                'fio_version': 'synthetic fixture', 'build_receipt': {'head': p['head'], 'tree_sha256': p['tree_sha256'],
+                         'binaries': {k:v['sha256'] for k,v in p['binaries'].items()}}}
+    rows = []
+    for sequence, entry in enumerate(cohort['schedule']):
+        v = cohort['variants'][entry['variant']]
+        row = dict(entry, sequence=sequence, source_head=p['head'], tree_sha256=p['tree_sha256'],
+                   kernel_release=marker['kernel_release'], geometry=cohort['geometry'], variant_spec=v,
+                   latency_type='fio_completion_clat')
+        reason, required = checker.expected_unsupported(entry, cohort, manifest)
+        if reason:
+            row.update(status='unsupported', reason=reason, capability_required=required,
+                       capability_actual=manifest['probe']['features'])
+            rows.append(row)
+            continue
+        g = dict(cohort['geometry'])
+        if entry['phase'] == 'profile':
+            g['number_ios_per_job'] = 4096
+        trial = directory / entry['id']
+        trial.mkdir()
+        raw_fio = fio_fixture(g, 8800 if entry['variant']=='B' else 10020 if entry['kind']=='pilot' and sequence==1 else 10000)
+        metrics = guest.fio_metrics(raw_fio, g)
+        before = {'start_ticks': 42, 'exe': str(ROOT / p['binaries']['ublk-'+backend]['path']),
+                  'monotonic_ns': 1000000, 'cpu_affinity': [0,1], 'user_ticks': 5, 'system_ticks': 5,
+                  'rss_bytes': 1024, 'hwm_bytes': 4096}
+        after = dict(before, monotonic_ns=10000000001, user_ticks=15, system_ticks=15)
+        cpu = {'before': before, 'after': after, 'clock_ticks': 100, 'kernel_attributed_ns': None,
+               'scope': 'fio worker + server process; kernel CPU unmeasured', 'affinity': [0,1],
+               'block_before': '0 0 0 0 0 0 0 0 0 0 0', 'block_after': '0 0 0 0 0 0 0 0 0 0 0'}
+        bits = data['manifest']['feature_bits']
+        info = {'ID': 7, 'State': 'live', 'ServerPID': 4242, 'NumQueues': g['queues'], 'QueueDepth': g['depth'],
+                'MaxIOSize': g['max_io_bytes'], 'Features': sum(bits[k] for k in v['requires'])}
+        effective = {k:g[k] for k in ('queues','depth','size_bytes','max_io_bytes')}
+        receipt = {'device': '/dev/ublkb7', 'info': info, 'effective_geometry': effective,
+                   'char_inode': 999, 'registration_inode': 888, 'diskseq': '1'}
+        cleanup = {'verified': True, 'status': 0, 'stuck': 0, 'registrations_remaining': [], 'method': 'fixture'}
+        correctness = {'jobs': [{'error': 0, 'read': {'io_bytes': g['size_bytes']}, 'write': {'io_bytes': g['size_bytes']}}]}
+        for name, value in [('timed.fio.json',raw_fio), ('cpu.json',cpu), ('device.json',receipt), ('cleanup.json',cleanup),
+                            ('precondition.fio.json',correctness), ('postcondition.fio.json',correctness)]:
+            (trial / name).write_text(json.dumps(value))
+        metrics.update(kernel_cpu_ns=None, raw_kernel_residual_ns=None,
+                       kernel_read_completions=0, kernel_read_bytes=0, kernel_write_completions=0, kernel_write_bytes=0,
+                       server_cpu_ns=200000000., cpu_ns_io=(200000000.+metrics['fio_user_ns']+metrics['fio_system_ns'])/metrics['ios'],
+                       cpu_scope=cpu['scope'], rss_before_bytes=1024, rss_after_bytes=1024, server_peak_rss_bytes=4096,
+                       logical_transport_copy_bytes=metrics['io_bytes'] if v['copy']!='zero' else 0,
+                       backend_transfer_bytes=metrics['io_bytes'], measured_memcpy_bytes=None, copy_bytes_status='logical_estimate')
+        profile = None
+        if entry['phase']=='profile':
+            trace = '4242 io_uring_enter(6, 32, 1, IORING_ENTER_GETEVENTS, NULL, 8) = 32\n'
+            trace += '90.00 0.001 500 2 io_uring_enter\n10.00 0.0001 100 1 write\n'
+            (trial / 'syscalls.txt').write_text(trace)
+            profile = guest.parse_perf(trace)
+            profile.update(syscalls_per_io=3/metrics['ios'], io_uring_enter_per_io=2/metrics['ios'])
+        oracle_text = 'PASS: 42 random ops, final full-device read-back byte-exact (seed=20261010)\n'
+        for stage in ('before','after'):
+            (trial / f'{stage}.oracle.log').write_text(oracle_text)
+        commands = {name:guest.fio_command('/dev/ublkb7',g,trial/(name+'.fio.json'),stage=stage)
+                    for name,stage in [('timed','timed'),('warmup','warmup'),('precondition','precondition'),('postcondition','precondition')]}
+        commands.update({f'oracle_{stage}':guest.oracle_command(ROOT/p['binaries']['verify']['path'],'/dev/ublkb7',data['manifest']) for stage in ('before','after')})
+        row.update(status='complete', oracle_before=guest.oracle_receipt(oracle_text,data['manifest']),
+                   oracle_after=guest.oracle_receipt(oracle_text,data['manifest']), oracle_binary_sha256=p['binaries']['verify']['sha256'], metrics=metrics, profile=profile, commands=commands,
+                   precondition=guest.correctness(correctness,g['size_bytes']), postcondition=guest.correctness(correctness,g['size_bytes']),
+                   cleanup=cleanup, device_receipt=receipt, effective_geometry=effective,
+                   binary_sha256=p['binaries']['ublk-'+backend]['sha256'],
+                   raw={file.name: {'path':str(file.relative_to(directory)), 'sha256':plan.digest(file)} for file in trial.iterdir()})
+        rows.append(row)
+    (directory/'manifest.json').write_text(json.dumps(manifest))
+    (directory/'rows.json').write_text(json.dumps(rows))
+    return data, cohort, rows, manifest
+
+
+class CheckerTests(unittest.TestCase):
+    def fixture(self, directory, **kwargs):
+        return result_fixture(directory, **kwargs)
+
+    def test_valid_fixture_inconclusive_and_aa_measured(self):
+        with tempfile.TemporaryDirectory(dir=ROOT/'.scratch') as directory:
+            data,c,rows,m = self.fixture(directory)
+            report = checker.validate_bundle(data,c,directory,allow_fixture=True)
+            self.assertEqual(report['evidence'],'pass')
+            self.assertEqual(report['outcome'],'inconclusive')
+            self.assertTrue(report['throughput_signal_beyond_noise'])
+            self.assertGreater(report['aa_floor_percent'],0)
+            self.assertEqual(report['timed_rows'],11)
+            self.assertEqual(report['profile_rows'],2)
+            self.assertEqual(report['actual_completed_ios'],11*1048576+2*4096)
+            self.assertTrue(report['optimization_retention'].startswith('REQUIRED-UNRUN'))
+            with self.assertRaisesRegex(ValueError,'synthetic fixture'):
+                checker.validate_bundle(data,c,directory)
+
+    def test_required_rejections(self):
+        cases = ['head','binary','queue','capability','clat','row','aa','order','cleanup','cpu','copy','profile','rawhash','planhash','build']
+        with tempfile.TemporaryDirectory(dir=ROOT/'.scratch') as directory:
+            data,c,original,manifest = self.fixture(directory)
+            for case in cases:
+                rows = copy.deepcopy(original)
+                m = copy.deepcopy(manifest)
+                row = rows[2]
+                if case=='head': row['source_head']='f'*40
+                elif case=='binary': row['binary_sha256']='f'*64
+                elif case=='queue': row['effective_geometry']['queues']=2
+                elif case=='capability': rows[3]['device_receipt']['info']['Features']=0
+                elif case=='clat': row['metrics']['latency_type']='full_round_trip'
+                elif case=='row': rows.pop()
+                elif case=='aa': rows[4]['kind']='primary'
+                elif case=='order': rows[2],rows[3]=rows[3],rows[2]
+                elif case=='cleanup': row['cleanup']['verified']=False
+                elif case=='cpu': row['metrics']['cpu_ns_io']+=1
+                elif case=='copy': row['metrics']['measured_memcpy_bytes']=row['metrics']['io_bytes']
+                elif case=='profile': row['profile']={'syscalls':0}
+                elif case=='rawhash': row['raw']['timed.fio.json']['sha256']='f'*64
+                elif case=='planhash': m['plan_sha256']='f'*64
+                elif case=='build': m['build_receipt']['head']='f'*40
+                (Path(directory)/'rows.json').write_text(json.dumps(rows))
+                (Path(directory)/'manifest.json').write_text(json.dumps(m))
+                with self.subTest(case=case), self.assertRaises(ValueError):
+                    checker.validate_bundle(data,c,directory,allow_fixture=True)
+
+    def test_zero_copy_unsupported_cannot_fall_back(self):
+        with tempfile.TemporaryDirectory(dir=ROOT/'.scratch') as directory:
+            data,c,rows,m = self.fixture(directory,group='G7',mode='zero')
+            report=checker.validate_bundle(data,c,directory,allow_fixture=True)
+            self.assertEqual(report['outcome'],'unsupported')
+            self.assertEqual(report['unsupported_rows'],4)
+            rows[3]['status']='complete'
+            (Path(directory)/'rows.json').write_text(json.dumps(rows))
+            with self.assertRaises(ValueError):
+                checker.validate_bundle(data,c,directory,allow_fixture=True)
+
+    def test_floor_suppresses_small_ab_gap(self):
+        c=plan.make_cohort('G4','7.1','mem',1,32,4096,'randread',32,'batch')
+        c['schedule']=plan.schedule(c,3)
+        rows=[]
+        for index,e in enumerate(c['schedule']):
+            value=100 if e['variant']=='A' else 101
+            if e['kind']=='pilot' and index==1: value=103
+            rows.append(dict(e,status='complete',metrics={'iops':value}))
+        report=checker.compare(c,rows,3)
+        self.assertFalse(report['throughput_signal_beyond_noise'])
+        self.assertIsNone(report['faster_variant'])
+
+    def test_absent_results_and_mixed_bundle_nonzero(self):
+        with tempfile.TemporaryDirectory(dir=ROOT/'.scratch') as directory:
+            data,c,rows,m=self.fixture(directory)
+            with self.assertRaisesRegex(ValueError,'absent results'):
+                checker.check(data,Path(directory)/'absent')
+            m['cohort']='unknown-cohort'
+            (Path(directory)/'manifest.json').write_text(json.dumps(m))
+            report,code=checker.check(data,directory)
+            self.assertNotEqual(code,0)
+            self.assertEqual(report['outcome'],'fail')
+
+    def test_latency_raw_clat_required_and_counts_complete(self):
+        g=plan.make_cohort('G4','7.1','mem',1,32,4096,'randread',32,'batch')['geometry']
+        raw=fio_fixture(g)
+        guest.fio_metrics(raw,g)
+        raw['jobs'][0]['read']['lat_ns']=raw['jobs'][0]['read'].pop('clat_ns')
+        with self.assertRaisesRegex(ValueError,'clat_ns'):
+            guest.fio_metrics(raw,g)
+        raw=fio_fixture(g)
+        raw['jobs'][0]['read']['total_ios']-=1
+        with self.assertRaises(ValueError):
+            guest.fio_metrics(raw,g)
+
+class AccountingTests(unittest.TestCase):
+    def test_scoped_kernel_cpu_residual_and_no_double_count(self):
+        g=plan.make_cohort('G4','7.1','mem',1,32,4096,'randread',32,'batch')['geometry']
+        m=guest.fio_metrics(fio_fixture(g,1000),g)
+        before={'start_ticks':42,'exe':'/owned/server','user_ticks':10,'system_ticks':20,'rss_bytes':4096,'hwm_bytes':8192}
+        after=dict(before,user_ticks=12,system_ticks=23)
+        cg1={'path':'/sys/fs/cgroup/measurement','monotonic_ns':1,
+             'counters':{'usage_usec':0,'user_usec':0,'system_usec':0}}
+        cg2={'path':cg1['path'],'monotonic_ns':2,
+             'counters':{'usage_usec':130000,'user_usec':50000,'system_usec':80000}}
+        cpu={'before':before,'after':after,'clock_ticks':100,'kernel_attributed_ns':20000000.,
+             'cgroup_before':cg1,'cgroup_after':cg2,
+             'scope':'fio worker + server + residual kernel in pre-staged exclusive cgroup',
+             'block_before':'0 0 0 0 0 0 0 0 0 0 0','block_after':'10 0 80 0 20 0 160 0 0 0 0'}
+        value=guest.accounted_metrics(m,cpu,{'backend':'mem','copy':'default'})
+        self.assertEqual(value['server_cpu_ns'],50000000.)
+        self.assertEqual(value['kernel_cpu_ns'],20000000.)
+        self.assertAlmostEqual(value['cpu_ns_io']*m['ios'],120000000.)
+        self.assertEqual(value['kernel_read_completions'],10)
+        self.assertEqual(value['kernel_read_bytes'],40960)
+        self.assertEqual(value['kernel_write_bytes'],81920)
+        cpu['cgroup_after']['counters']['system_usec']=50000
+        cpu['kernel_attributed_ns']=0
+        value=guest.accounted_metrics(m,cpu,{'backend':'loop','copy':'zero'})
+        self.assertEqual(value['raw_kernel_residual_ns'],-10000000.)
+        self.assertEqual(value['kernel_cpu_ns'],0)
+        self.assertEqual(value['logical_transport_copy_bytes'],0)
+        self.assertIsNone(value['measured_memcpy_bytes'])
+        cpu['cgroup_after']['path']='/sys/fs/cgroup/other'
+        with self.assertRaises(ValueError):
+            guest.accounted_metrics(m,cpu,{'backend':'loop','copy':'zero'})
+
+    def test_block_counter_reset_and_oracle_failure(self):
+        with self.assertRaises(ValueError):
+            guest.block_metrics({'block_before':'2 0 1 0 0 0 0 0 0 0 0', 'block_after':'1 0 1 0 0 0 0 0 0 0 0'})
+        manifest=json.loads(plan.MANIFEST.read_text())
+        command=guest.oracle_command('verify','/dev/ublkb7',manifest)
+        self.assertIn('16777216',command)
+        self.assertIn('3s',command)
+        self.assertIn('2',command)
+        for text in ['FAIL (seed=20261010): corruption',
+                     'PASS: 0 random ops, final full-device read-back byte-exact (seed=20261010)',
+                     'PASS: 42 random ops, final full-device read-back byte-exact (seed=7)']:
+            with self.subTest(text=text), self.assertRaises(ValueError):
+                guest.oracle_receipt(text,manifest)
+
+    def test_source_and_binary_hash_rejection(self):
+        data=plan.generate(kernels=('7.1',),include_g7=False)
+        data['provenance']['sources']['backend.go']='f'*64
+        with self.assertRaisesRegex(ValueError,'source hash changed'):
+            guest.verify_sources(data,clean=False)
+        data=plan.generate(kernels=('7.1',),include_g7=False)
+        data['provenance']['binaries']['ublk-mem']['sha256']='f'*64
+        with self.assertRaisesRegex(ValueError,'binary hash missing or changed'):
+            guest.verify_sources(data,clean=False)
+
 
 if __name__ == '__main__':
     unittest.main()

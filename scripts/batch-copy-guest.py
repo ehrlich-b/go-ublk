@@ -127,6 +127,8 @@ def signal_owned(request_path, pid, operation):
             assert_identity(pid, identity['binary'], identity['start_ticks'])
         except (FileNotFoundError, ProcessLookupError):
             return False
+        if proc_stat(pid)['state'] == 'Z':
+            return False
         if operation == '-0':
             return True
         if operation != '-INT':
@@ -140,7 +142,8 @@ def signal_owned(request_path, pid, operation):
 def proc_stat(pid):
     text = Path(f'/proc/{pid}/stat').read_text()
     fields = text[text.rindex(')') + 2:].split()
-    return {'user_ticks': int(fields[11]), 'system_ticks': int(fields[12]), 'start_ticks': int(fields[19])}
+    return {'user_ticks': int(fields[11]), 'system_ticks': int(fields[12]), 'start_ticks': int(fields[19]),
+            'state': fields[0], 'ppid': int(fields[1])}
 
 
 def process_snapshot(pid):
@@ -157,9 +160,11 @@ def process_snapshot(pid):
 
 def assert_identity(pid, executable, start_ticks):
     if Path(f'/proc/{pid}').exists():
-        current = process_snapshot(pid)
-        if current['exe'] != str(Path(executable).resolve()) or current['start_ticks'] != start_ticks:
+        current = proc_stat(pid)
+        if current['start_ticks'] != start_ticks:
             raise ValueError('refusing signal/reap for changed process identity')
+        if current['state'] != 'Z' and str(Path(f'/proc/{pid}/exe').resolve(strict=True)) != str(Path(executable).resolve()):
+            raise ValueError('refusing signal/reap for changed executable')
 
 
 def owned_device(pid, executable, log):
@@ -182,6 +187,115 @@ def owned_device(pid, executable, log):
     return f'/dev/ublkb{device_id}'
 
 
+def cgroup_snapshot(marker, controller_pid):
+    path = marker.get('cpu_cgroup')
+    if not path:
+        return None
+    path = under(path, '/sys/fs/cgroup')
+    if path == Path('/sys/fs/cgroup') or marker.get('cpu_cgroup_exclusive') is not True:
+        raise ValueError('kernel CPU accounting requires a pre-staged exclusive non-root cgroup')
+    membership = Path('/proc/self/cgroup').read_text().strip().removeprefix('0::')
+    if path != Path('/sys/fs/cgroup' + membership):
+        raise ValueError('accounting cgroup differs from current inherited cgroup')
+    if any(p.is_dir() for p in path.iterdir()):
+        raise ValueError('accounting cgroup must be a dedicated leaf')
+    ancestors = {controller_pid}
+    current = controller_pid
+    while current > 1:
+        current = proc_stat(current)['ppid']
+        ancestors.add(current)
+    for text in (path / 'cgroup.procs').read_text().split():
+        current = int(text)
+        visited = set()
+        while current != controller_pid and int(text) not in ancestors and current > 1 and current not in visited:
+            visited.add(current)
+            try:
+                current = proc_stat(current)['ppid']
+            except FileNotFoundError:
+                current = controller_pid  # An already-exited member contributes no future CPU.
+        if current != controller_pid and int(text) not in ancestors:
+            raise ValueError('unrelated process in CPU-accounting cgroup')
+    counters = {line.split()[0]: int(line.split()[1]) for line in (path / 'cpu.stat').read_text().splitlines()}
+    return {'path': str(path), 'counters': counters, 'monotonic_ns': time.monotonic_ns()}
+
+
+def block_metrics(cpu):
+    before = [int(n) for n in cpu['block_before'].split()]
+    after = [int(n) for n in cpu['block_after'].split()]
+    if min(len(before), len(after)) < 11 or any(n < 0 for n in before + after):
+        raise ValueError('invalid block-layer completion counters')
+    deltas = [after[i] - before[i] for i in (0, 2, 4, 6)]
+    if min(deltas) < 0:
+        raise ValueError('block device counters reset/replaced')
+    return dict(zip(('kernel_read_completions', 'kernel_read_bytes', 'kernel_write_completions', 'kernel_write_bytes'),
+                    (deltas[0], deltas[1]*512, deltas[2], deltas[3]*512)))
+
+
+def accounted_metrics(metrics, cpu, variant):
+    metrics = dict(metrics)
+    before, after = cpu['before'], cpu['after']
+    server_user_ns = server_system_ns = 0
+    if before:
+        if before['start_ticks'] != after['start_ticks'] or before['exe'] != after['exe']:
+            raise ValueError('server identity changed during measurement')
+        scale = 1e9 / cpu['clock_ticks']
+        server_user_ns = (after['user_ticks'] - before['user_ticks']) * scale
+        server_system_ns = (after['system_ticks'] - before['system_ticks']) * scale
+        if min(server_user_ns, server_system_ns) < 0:
+            raise ValueError('server CPU ticks decreased')
+    kernel_ns = residual_ns = None
+    cg_before, cg_after = cpu.get('cgroup_before'), cpu.get('cgroup_after')
+    if bool(cg_before) != bool(cg_after):
+        raise ValueError('incomplete kernel CPU interval')
+    if cg_before:
+        if cg_before['path'] != cg_after['path'] or cg_after['monotonic_ns'] <= cg_before['monotonic_ns']:
+            raise ValueError('changed kernel CPU cgroup/interval')
+        deltas = {k: cg_after['counters'][k] - cg_before['counters'][k] for k in ('usage_usec', 'user_usec', 'system_usec')}
+        if min(deltas.values()) < 0:
+            raise ValueError('kernel CPU counters decreased')
+        residual_ns = deltas['system_usec']*1000 - metrics['fio_system_ns'] - server_system_ns
+        kernel_ns = max(0, residual_ns)
+        expected_scope = 'fio worker + server + residual kernel in pre-staged exclusive cgroup'
+    else:
+        expected_scope = 'fio worker + server process; kernel CPU unmeasured'
+    if cpu['scope'] != expected_scope or cpu['kernel_attributed_ns'] != kernel_ns:
+        raise ValueError('CPU scope/attribution differs from interval evidence')
+    server_ns = server_user_ns + server_system_ns
+    metrics.update(server_cpu_ns=server_ns, kernel_cpu_ns=kernel_ns, raw_kernel_residual_ns=residual_ns,
+                   cpu_ns_io=(server_ns + metrics['fio_user_ns'] + metrics['fio_system_ns'] + (kernel_ns or 0)) / metrics['ios'],
+                   cpu_scope=expected_scope, rss_before_bytes=before['rss_bytes'] if before else None,
+                   rss_after_bytes=after['rss_bytes'] if after else None,
+                   server_peak_rss_bytes=after['hwm_bytes'] if after else None,
+                   logical_transport_copy_bytes=None if variant['backend'] == 'brd' else metrics['io_bytes'] if variant['copy'] != 'zero' else 0,
+                   backend_transfer_bytes=metrics['io_bytes'], measured_memcpy_bytes=None, copy_bytes_status='logical_estimate',
+                   **block_metrics(cpu))
+    return metrics
+
+
+def assert_device_receipt(receipt, pid):
+    device = receipt['device']
+    if not re.fullmatch('/dev/(ublkb|ram)[0-9]+', device) or not stat.S_ISBLK(Path(device).stat().st_mode):
+        raise ValueError('refusing I/O to an unowned/non-block path')
+    if pid:
+        info = receipt['info']
+        char = Path(f"/dev/ublkc{info['ID']}")
+        registration = Path(f"/sys/class/ublk-char/ublkc{info['ID']}")
+        if char.stat().st_ino != receipt['char_inode'] or registration.stat().st_ino != receipt['registration_inode']:
+            raise ValueError('owned device identity changed before I/O')
+        assert_identity(pid, receipt['exe'], receipt['start_ticks'])
+    else:
+        if Path(device).stat().st_rdev != receipt['brd']['rdev']:
+            raise ValueError('brd device identity changed before I/O')
+    expected_sequence = receipt['diskseq'] if pid else receipt['brd']['diskseq']
+    if Path(f'/sys/class/block/{Path(device).name}/diskseq').read_text().strip() != expected_sequence:
+        raise ValueError('owned device replaced before I/O')
+    major_minor = f'{os.major(Path(device).stat().st_rdev)}:{os.minor(Path(device).stat().st_rdev)}'
+    if any(line.split()[2] == major_minor for line in Path('/proc/self/mountinfo').read_text().splitlines()):
+        raise ValueError('refusing I/O to mounted device')
+    if list(Path(f'/sys/class/block/{Path(device).name}/holders').iterdir()):
+        raise ValueError('refusing I/O to device with holders')
+
+
 def parse_perf(text):
     """strace -f -c is diagnostic only; io_uring_enter != total syscalls."""
     counts = {}
@@ -190,7 +304,7 @@ def parse_perf(text):
         if len(fields) in (5, 6) and re.fullmatch(r'[0-9]+', fields[3]) and re.fullmatch(r'[a-z_][a-z_0-9]*', fields[-1]):
             if fields[-1] != 'total':
                 counts[fields[-1]] = int(fields[3])
-    if not counts or 'io_uring_enter' not in counts:
+    if not counts or counts.get('io_uring_enter', 0) <= 0:
         raise ValueError('syscall profile missing io_uring_enter counter')
     calls = [tuple(map(int, match)) for match in re.findall(r'io_uring_enter\(\d+, (\d+), (\d+),', text)]
     if not calls:
@@ -288,7 +402,8 @@ def fio_command(device, geometry, output, *, stage='timed'):
     return args + [f"--number_ios={g['number_ios_per_job']}", '--runtime=110', '--time_based=0']
 
 
-def run_fio(command, directory, name, deadline):
+def run_fio(command, directory, name, deadline, receipt, pid):
+    assert_device_receipt(receipt, pid)
     remaining = min(120, deadline - time.monotonic())
     if remaining <= 0:
         raise TimeoutError('cohort deadline exhausted')
@@ -308,6 +423,34 @@ def correctness(data, size, *, post=False):
             'scope': 'independent full-device fixture; timed write content not checked by this receipt'}
 
 
+def oracle_command(binary, device, manifest):
+    c = manifest['correctness_oracle']
+    return [str(binary), '-device', device, '-workers', str(c['workers']),
+            '-duration', f"{c['duration_seconds']}s", '-maxio', str(c['max_io_bytes']),
+            '-direct', '-seed', str(c['seed']), '-size', str(c['size_bytes'])]
+
+
+def oracle_receipt(text, manifest):
+    c = manifest['correctness_oracle']
+    match = re.search(r'^PASS: ([0-9]+) random ops, final full-device read-back byte-exact \(seed=([0-9]+)\)$', text, re.M)
+    if not match or int(match[1]) <= 0 or int(match[2]) != c['seed']:
+        raise ValueError('byte-exact oracle missing PASS, random ops or exact seed')
+    return {'status': 'passed', 'random_ops': int(match[1]), **c}
+
+
+def run_oracle(request, directory, stage, device, receipt, pid):
+    binary = under(ROOT / request['plan']['provenance']['binaries']['verify']['path'])
+    command = oracle_command(binary, device, request['plan']['manifest'])
+    assert_device_receipt(receipt, pid)
+    remaining = min(30, request['deadline_monotonic'] - time.monotonic())
+    if remaining <= 0:
+        raise TimeoutError('deadline before correctness oracle')
+    log_path = directory / f'{stage}.oracle.log'
+    with log_path.open('w') as log:
+        subprocess.run(command, stdout=log, stderr=subprocess.STDOUT, timeout=remaining, check=True)
+    return oracle_receipt(log_path.read_text(), request['plan']['manifest']), command
+
+
 def worker(request_path, device, pid, info_path):
     request = json.loads(Path(request_path).read_text())
     directory = Path(request_path).parent
@@ -316,7 +459,10 @@ def worker(request_path, device, pid, info_path):
         g['number_ios_per_job'] = 4096
     deadline = request['deadline_monotonic']
     pid = int(pid) if pid else None
+    under(info_path, directory)
     receipt = json.loads(Path(info_path).read_text())
+    if device != receipt['device']:
+        raise ValueError('worker device differs from ownership receipt')
     if v['backend'] != 'brd':
         info = receipt['info']
         if info['NumQueues'] != g['queues'] or info['QueueDepth'] != g['depth'] or info['MaxIOSize'] < g['block_bytes'] or info['ServerPID'] != pid or info['State'] != 'live':
@@ -327,17 +473,20 @@ def worker(request_path, device, pid, info_path):
             raise ValueError('negotiated mode missing; refusing fallback')
         if bool(info['Features'] & bits['USER_COPY']) != (v['copy'] == 'user') or bool(info['Features'] & bits['SUPPORT_ZERO_COPY']) != (v['copy'] == 'zero') or bool(info['Features'] & bits['BATCH_IO']) != (v['protocol'] == 'batch'):
             raise ValueError('negotiated mode differs')
-    commands = {}
+    oracle_before, oracle_before_command = run_oracle(request, directory, 'before', device, receipt, pid)
+    commands = {'oracle_before': oracle_before_command}
     for stage in ('precondition', 'warmup'):
         output = directory / f'{stage}.fio.json'
         command = fio_command(device, g, output, stage=stage)
         commands[stage] = command
-        run_fio(command, directory, stage, deadline)
+        run_fio(command, directory, stage, deadline, receipt, pid)
     precondition = correctness(json.loads((directory / 'precondition.fio.json').read_text()), g['size_bytes'])
+    cgroup_before = cgroup_snapshot(request['marker'], request['controller_pid'])
     before = process_snapshot(pid) if pid else None
     block_before = Path(f'/sys/class/block/{Path(device).name}/stat').read_text()
     cpu = {'before': before, 'clock_ticks': os.sysconf('SC_CLK_TCK'), 'kernel_attributed_ns': None,
-           'scope': 'fio worker + server process; kernel CPU unmeasured', 'affinity': sorted(os.sched_getaffinity(0))}
+           'scope': 'fio worker + server process; kernel CPU unmeasured', 'affinity': sorted(os.sched_getaffinity(0)),
+           'cgroup_before': cgroup_before}
     profile = None
     phase = request['entry']['phase']
     collector = None
@@ -363,41 +512,39 @@ def worker(request_path, device, pid, info_path):
     output = directory / 'timed.fio.json'
     commands['timed'] = fio_command(device, g, output)
     try:
-        run_fio(commands['timed'], directory, 'timed', deadline)
+        run_fio(commands['timed'], directory, 'timed', deadline, receipt, pid)
     finally:
         if collector:
             collector.send_signal(signal.SIGINT)
             collector.wait(timeout=10)
             collector_log.close()
     after = process_snapshot(pid) if pid else None
+    cpu['cgroup_after'] = cgroup_snapshot(request['marker'], request['controller_pid'])
     cpu.update(after=after, block_before=block_before,
                block_after=Path(f'/sys/class/block/{Path(device).name}/stat').read_text())
     metrics = fio_metrics(json.loads(output.read_text()), g)
-    server_ns = 0
-    if before:
-        if before['start_ticks'] != after['start_ticks'] or before['exe'] != after['exe']:
-            raise ValueError('server identity changed during measurement')
-        server_ns = ((after['user_ticks'] + after['system_ticks']) - (before['user_ticks'] + before['system_ticks'])) * 1e9 / cpu['clock_ticks']
-    metrics.update(server_cpu_ns=server_ns,
-                   cpu_ns_io=(server_ns + metrics['fio_user_ns'] + metrics['fio_system_ns']) / metrics['ios'],
-                   cpu_scope=cpu['scope'], rss_before_bytes=before['rss_bytes'] if before else None,
-                   rss_after_bytes=after['rss_bytes'] if after else None,
-                   server_peak_rss_bytes=after['hwm_bytes'] if after else None,
-                   logical_transport_copy_bytes=None if v['backend'] == 'brd' else metrics['io_bytes'] if v['copy'] != 'zero' else 0,
-                   backend_transfer_bytes=metrics['io_bytes'], measured_memcpy_bytes=None, copy_bytes_status='logical_estimate')
+    if cgroup_before:
+        server_system_ns = (after['system_ticks'] - before['system_ticks'])*1e9/cpu['clock_ticks'] if before else 0
+        delta_system_ns = (cpu['cgroup_after']['counters']['system_usec'] - cgroup_before['counters']['system_usec'])*1000
+        cpu['kernel_attributed_ns'] = max(0, delta_system_ns - metrics['fio_system_ns'] - server_system_ns)
+        cpu['scope'] = 'fio worker + server + residual kernel in pre-staged exclusive cgroup'
+    metrics = accounted_metrics(metrics, cpu, v)
     if phase == 'profile':
         profile = parse_perf((directory / 'syscalls.txt').read_text())
         profile.update(syscalls_per_io=profile['syscalls'] / metrics['ios'],
                        io_uring_enter_per_io=profile['io_uring_enter'] / metrics['ios'])
+    oracle_after, commands['oracle_after'] = run_oracle(request, directory, 'after', device, receipt, pid)
     # Writes in timed/warmup passes replace CRC headers. Re-seed and verify AFTER
     # every trial, rather than claiming an earlier readback verifies later writes.
     command = fio_command(device, g, directory / 'postcondition.fio.json', stage='precondition')
     commands['postcondition'] = command
-    run_fio(command, directory, 'postcondition', deadline)
+    run_fio(command, directory, 'postcondition', deadline, receipt, pid)
     postcondition = correctness(json.loads((directory / 'postcondition.fio.json').read_text()), g['size_bytes'])
     save(directory / 'cpu.json', cpu)
     save(directory / 'measurement.json', {'metrics': metrics, 'profile': profile,
                                          'precondition': precondition, 'postcondition': postcondition,
+                                         'oracle_before': oracle_before, 'oracle_after': oracle_after,
+                                         'oracle_binary_sha256': planner.digest(under(ROOT / request['plan']['provenance']['binaries']['verify']['path'])),
                                          'commands': commands, 'effective_geometry': receipt['effective_geometry'],
                                          'device_receipt': receipt})
 
@@ -458,6 +605,7 @@ def await_owned(request_path, pid, log):
                 raise ValueError('owned device is not a block device')
             char = Path(f"/dev/ublkc{info['ID']}")
             receipt = {'device': device, 'info': info, 'char_inode': char.stat().st_ino,
+                       'exe': binary, 'start_ticks': identity,
                        'diskseq': Path(f'/sys/class/block/{Path(device).name}/diskseq').read_text().strip(),
                        'registration_inode': Path(f"/sys/class/ublk-char/ublkc{info['ID']}").stat().st_ino,
                        'effective_geometry': {'queues': info['NumQueues'], 'depth': info['QueueDepth'],
@@ -596,12 +744,21 @@ def execute(args, plan):
         raise ValueError('ublk-char sysfs class missing')
     if marker.get('panic_on_warn') != Path('/proc/sys/kernel/panic_on_warn').read_text().strip():
         raise ValueError('kernel warning policy differs from disclosed marker')
+    cli_help = {}
+    for name, data in plan['provenance']['binaries'].items():
+        help_result = subprocess.run([str(under(ROOT / data['path'])), '-help'], capture_output=True, text=True, timeout=10, check=True)
+        help_text = help_result.stdout + help_result.stderr
+        for flag in (plan['manifest']['cli_help']['required_flags'] if name != 'verify' else ('-device','-duration','-size','-seed','-direct')):
+            if not re.search(r'^\s+' + re.escape(flag) + r'(?:\s|$)', help_text, re.M):
+                raise ValueError(f'CLI help missing selector {flag}: {name}')
+        cli_help[name] = help_text
+    cgroup_snapshot(marker, os.getpid())
     manifest = {'schema': 1, 'plan_sha256': planner.digest(args.plan), 'cohort': cohort['id'],
                 'provenance': plan['provenance'], 'marker': marker, 'probe': probe, 'guest_kind': guest_kind,
-                'kernel_release': platform.release(), 'status': 'running', 'build_receipt': build,
+                'kernel_release': platform.release(), 'guest_root': str(ROOT), 'status': 'running', 'build_receipt': build,
                 'fio_version': subprocess.check_output(['fio', '--version'], text=True).strip(),
                 'tools': {'strace': bool(shutil.which('strace'))},
-                'euid': os.geteuid(), 'started_ns': time.time_ns()}
+                'euid': os.geteuid(), 'cli_help': cli_help, 'started_ns': time.time_ns()}
     save(directory / 'manifest.json', manifest)
     deadline = time.monotonic() + args.max_seconds
     session_token = secrets.token_hex(32)
@@ -633,14 +790,16 @@ def execute(args, plan):
                 trial.mkdir()
                 name = 'ublk-' + variant['backend']
                 selected_binary = None if name == 'ublk-brd' else str(under(ROOT / plan['provenance']['binaries'][name]['path']))
-                request = {'plan': plan, 'cohort': cohort, 'entry': entry, 'variant': variant,
+                request = {'plan': {k:plan[k] for k in ('schema','manifest','provenance','dependency')}, 'cohort': cohort, 'entry': entry, 'variant': variant,
                            'binary': selected_binary, 'deadline_monotonic': deadline, 'session_token': session_token,
-                           'bundle_directory': str(directory)}
+                           'bundle_directory': str(directory), 'marker': marker, 'controller_pid': os.getpid()}
                 request_path = trial / 'request.json'
                 save(request_path, request)
                 backing = None
                 if variant['backend'] == 'brd':
                     brd = marker['brd']
+                    if brd.get('exclusive') is not True or brd.get('purpose') != 'batch-copy-context':
+                        raise ValueError('brd requires an explicit exclusive measurement lease')
                     device = brd['device']
                     if not re.fullmatch('/dev/ram[0-9]+', device) or not stat.S_ISBLK(Path(device).stat().st_mode):
                         raise ValueError('brd marker must name a pre-staged RAM block device')
@@ -696,7 +855,7 @@ def execute(args, plan):
                 row.update(status='complete', **measurement, cleanup=cleanup,
                            binary_sha256=None if not selected_binary else planner.digest(selected_binary),
                            raw={p.name: {'path': str(p.relative_to(directory)), 'sha256': planner.digest(p)}
-                                for p in trial.iterdir() if p.is_file() and p.name in ('timed.fio.json', 'cpu.json', 'precondition.fio.json', 'postcondition.fio.json', 'cleanup.json', 'device.json', 'syscalls.txt')})
+                                for p in trial.iterdir() if p.is_file() and p.name in ('timed.fio.json', 'cpu.json', 'precondition.fio.json', 'postcondition.fio.json', 'cleanup.json', 'device.json', 'syscalls.txt', 'before.oracle.log', 'after.oracle.log')})
             rows.append(row)
             save(directory / 'rows.json', rows)
         manifest.update(status='complete', ended_ns=time.time_ns())

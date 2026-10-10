@@ -5,26 +5,143 @@
   "dispatch": "goroutine",
   "threads_per_queue": 1,
   "selectors": {
-    "per-tag": {"args": [], "requires": [], "since": "6.4", "semantics": "one ublk command per tag; existing io_uring SQ submission coalescing remains enabled"},
-    "batch": {"args": ["-measure-batch"], "requires": ["BATCH_IO"], "since": "7.0", "semantics": "per-queue PREP, multishot FETCH and bulk COMMIT; provided-buffer ring required; no NEED_GET_DATA or multiple threads per queue"},
-    "default": {"args": [], "requires": [], "since": "6.4", "semantics": "kernel request-to-server copy plus backend transfer; buffer contents visible to Go"},
-    "user": {"args": ["-measure-copy", "user"], "requires": ["USER_COPY"], "since": "6.5", "semantics": "pread/pwrite on owned ublk character device plus backend transfer; trusted full-byte completion required"},
-    "zero": {"args": ["-measure-copy", "zero"], "requires": ["SUPPORT_ZERO_COPY"], "since": "6.15", "semantics": "loop ZeroCopyFile only; READ_FIXED/WRITE_FIXED bypass Go handler; automatic registration when available, manual registration otherwise; underlying tmpfs data transfer remains"}
+    "per-tag": {
+      "args": [],
+      "requires": [],
+      "since": "6.4",
+      "semantics": "one ublk command per tag; existing io_uring SQ submission coalescing remains enabled"
+    },
+    "batch": {
+      "args": [
+        "-measure-batch"
+      ],
+      "requires": [
+        "BATCH_IO"
+      ],
+      "since": "7.0",
+      "semantics": "per-queue PREP, multishot FETCH and bulk COMMIT; provided-buffer ring required; no NEED_GET_DATA or multiple threads per queue"
+    },
+    "default": {
+      "args": [],
+      "requires": [],
+      "since": "6.4",
+      "semantics": "kernel request-to-server copy plus backend transfer; buffer contents visible to Go"
+    },
+    "user": {
+      "args": [
+        "-measure-copy",
+        "user"
+      ],
+      "requires": [
+        "USER_COPY"
+      ],
+      "since": "6.5",
+      "semantics": "pread/pwrite on owned ublk character device plus backend transfer; trusted full-byte completion required"
+    },
+    "zero": {
+      "args": [
+        "-measure-copy",
+        "zero"
+      ],
+      "requires": [
+        "SUPPORT_ZERO_COPY"
+      ],
+      "since": "6.15",
+      "semantics": "loop ZeroCopyFile only; READ_FIXED/WRITE_FIXED bypass Go handler; automatic registration when available, manual registration otherwise; underlying tmpfs data transfer remains"
+    }
   },
-  "feature_bits": {"SUPPORT_ZERO_COPY": 1, "USER_COPY": 128, "AUTO_BUF_REG": 2048, "BATCH_IO": 32768},
+  "feature_bits": {
+    "SUPPORT_ZERO_COPY": 1,
+    "USER_COPY": 128,
+    "AUTO_BUF_REG": 2048,
+    "BATCH_IO": 32768
+  },
   "backends": {
-    "mem": {"retains_data": true, "copy_modes": ["default", "user"], "args": ["-backend", "ram"], "semantics": "volatile sharded Go RAM, no compression; backend memcpy plus ublk copy; no durability claim"},
-    "loop": {"retains_data": true, "copy_modes": ["default", "user", "zero"], "args": [], "semantics": "owned materialized tmpfs file; buffered pread/pwrite or fixed-buffer io_uring; volatile write cache; no durable storage claim"},
-    "brd": {"retains_data": true, "copy_modes": ["default"], "args": [], "semantics": "pre-staged disposable kernel RAM block device; fixed geometry, one kernel data transfer; context only, excluded from matched ublk winners"}
+    "mem": {
+      "retains_data": true,
+      "copy_modes": [
+        "default",
+        "user"
+      ],
+      "args": [
+        "-backend",
+        "ram"
+      ],
+      "semantics": "volatile sharded Go RAM, no compression; backend memcpy plus ublk copy; no durability claim"
+    },
+    "loop": {
+      "retains_data": true,
+      "copy_modes": [
+        "default",
+        "user",
+        "zero"
+      ],
+      "args": [],
+      "semantics": "owned materialized tmpfs file; buffered pread/pwrite or fixed-buffer io_uring; volatile write cache; no durable storage claim"
+    },
+    "brd": {
+      "retains_data": true,
+      "copy_modes": [
+        "default"
+      ],
+      "args": [],
+      "semantics": "pre-staged disposable kernel RAM block device; fixed geometry, one kernel data transfer; context only, excluded from matched ublk winners"
+    }
   },
-  "excluded": {"shared_memory_zero_copy": "ordinary fio does not share registered pages with server; no silent fallback comparison", "need_get_data": "extra write round trip, not G7 user copy", "null": "does not retain bytes, excluded from correctness comparisons"},
+  "excluded": {
+    "shared_memory_zero_copy": "ordinary fio does not share registered pages with server; no silent fallback comparison",
+    "need_get_data": "extra write round trip, not G7 user copy",
+    "null": "does not retain bytes, excluded from correctness comparisons"
+  },
   "copy_accounting": {
     "io_bytes": "sum actual fio read.io_bytes + write.io_bytes, never requested size times estimated IOPS",
     "transport_copy_bytes": "logical path estimate: actual I/O bytes for default/user; zero for fixed-buffer zero copy; unavailable for brd",
     "backend_transfer_bytes": "actual I/O bytes; tmpfs/brd internal copying not directly instrumented",
     "actual_memcpy_bytes": "unmeasured unless a separately supplied counter proves it; logical estimates never labelled hardware measured memcpy bytes"
   },
-  "kernel_diagnostics": {"source": "site/content/guide/kernel-bugs.md", "status": "pre-existing diagnostics, not findings from this worker", "notes": ["zero-copy registration UBSAN warning documented on 7.2 and earlier matrix kernels; panic_on_warn must be disclosed; never change kernel settings", "batch requires feature readback and successful provided-buffer registration, kernel version alone is insufficient", "no restart/recovery or kernel reproducer campaign"]},
-  "evidence": ["backend.go: DeviceParams and requested feature validation", "recover.go: Probe, KernelInfo and feature versions", "internal/queue/engine.go: setupBatch, loop, getSQE, copyIn/copyOut and startFileIO", "internal/queue/queue.go: ring setup and negotiated data mode", "internal/ctrl/features.go: negotiation rejects unavailable requested features", "examples/ublk-mem/main.go: flag registrations", "examples/ublk-loop/main.go: flag registrations and legacy -zero-copy", "site/content/guide/batch-io.md", "site/content/guide/data-copy.md"],
-  "cli_help": {"local_status": "source flag registrations inspected; Linux CLI execution REQUIRED-UNRUN on Darwin", "guest_commands": [".scratch/vm-bin/ublk-mem -help", ".scratch/vm-bin/ublk-loop -help"], "required_flags": ["-measure-batch", "-measure-copy", "-measure-probe", "-measure-info", "-queues", "-depth", "-size"]}
+  "kernel_diagnostics": {
+    "source": "site/content/guide/kernel-bugs.md",
+    "status": "pre-existing diagnostics, not findings from this worker",
+    "notes": [
+      "zero-copy registration UBSAN warning documented on 7.2 and earlier matrix kernels; panic_on_warn must be disclosed; never change kernel settings",
+      "batch requires feature readback and successful provided-buffer registration, kernel version alone is insufficient",
+      "no restart/recovery or kernel reproducer campaign"
+    ]
+  },
+  "evidence": [
+    "backend.go: DeviceParams and requested feature validation",
+    "recover.go: Probe, KernelInfo and feature versions",
+    "internal/queue/engine.go: setupBatch, loop, getSQE, copyIn/copyOut and startFileIO",
+    "internal/queue/queue.go: ring setup and negotiated data mode",
+    "internal/ctrl/features.go: negotiation rejects unavailable requested features",
+    "examples/ublk-mem/main.go: flag registrations",
+    "examples/ublk-loop/main.go: flag registrations and legacy -zero-copy",
+    "site/content/guide/batch-io.md",
+    "site/content/guide/data-copy.md"
+  ],
+  "cli_help": {
+    "local_status": "source flag registrations inspected; Linux CLI execution REQUIRED-UNRUN on Darwin",
+    "guest_commands": [
+      ".scratch/vm-bin/ublk-mem -help",
+      ".scratch/vm-bin/ublk-loop -help"
+    ],
+    "required_flags": [
+      "-measure-batch",
+      "-measure-copy",
+      "-measure-probe",
+      "-measure-info",
+      "-queues",
+      "-depth",
+      "-size"
+    ]
+  },
+  "correctness_oracle": {
+    "binary": "verify",
+    "size_bytes": 16777216,
+    "workers": 2,
+    "duration_seconds": 3,
+    "seed": 20261010,
+    "max_io_bytes": 262144,
+    "semantics": "Existing byte-exact shadow oracle over a bounded 16 MiB stripe, before and after each timed/profile trial; full 512 MiB CRC32C preconditioning is separate"
+  }
 }
