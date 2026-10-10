@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"flag"
 	"fmt"
 	"log"
@@ -49,17 +50,42 @@ func main() {
 		inline      = flag.Bool("inline", false, "Run handlers on the queue's I/O thread")
 		dispatch    = flag.String("dispatch", "goroutine",
 			"Handler dispatch: goroutine, pool, auto or adaptive (ignored with -inline)")
-		zip        = flag.Bool("zip", false, "Compress the contents in RAM (flate, 64KB chunks)")
-		verbose    = flag.Bool("v", false, "Verbose output")
-		minimal    = flag.Bool("minimal", false, "Use minimal resource parameters for debugging")
-		numQueues  = flag.Int("queues", 0, "Number of I/O queues (0 = auto-detect based on CPU count)")
-		queueDepth = flag.Int("depth", 64, "Queue depth (number of concurrent I/Os per queue)")
-		cpuprofile = flag.String("cpuprofile", "", "Write CPU profile to file")
-		memprofile = flag.String("memprofile", "", "Write memory profile to file")
-		delSpec    = flag.String("del", "",
+		zip          = flag.Bool("zip", false, "Compress the contents in RAM (flate, 64KB chunks)")
+		verbose      = flag.Bool("v", false, "Verbose output")
+		minimal      = flag.Bool("minimal", false, "Use minimal resource parameters for debugging")
+		numQueues    = flag.Int("queues", 0, "Number of I/O queues (0 = auto-detect based on CPU count)")
+		queueDepth   = flag.Int("depth", 64, "Queue depth (number of concurrent I/Os per queue)")
+		cpuprofile   = flag.String("cpuprofile", "", "Write CPU profile to file")
+		memprofile   = flag.String("memprofile", "", "Write memory profile to file")
+		measureBatch = flag.Bool("measure-batch", false, "Measurement only: use UBLK_F_BATCH_IO (kernel 7.0+)")
+		measureCopy  = flag.String("measure-copy", "default", "Measurement only: default or user copy")
+		measureProbe = flag.Bool("measure-probe", false, "Print kernel capabilities and registered device IDs as JSON, then exit")
+		measureInfo  = flag.Bool("measure-info", false, "Print negotiated kernel device information as Measurement: JSON")
+		delSpec      = flag.String("del", "",
 			"Delete stuck device(s) and exit: a device ID (e.g. 3) or 'all' to reap every registered device")
 	)
 	flag.Parse()
+
+	if *measureProbe {
+		support, err := ublk.Probe()
+		if err != nil {
+			log.Fatal(err)
+		}
+		ids, err := ublk.ListDevices()
+		if err != nil {
+			log.Fatal(err)
+		}
+		if err := json.NewEncoder(os.Stdout).Encode(map[string]any{
+			"known": support.Known, "features": uint64(support.Features), "devices": ids,
+		}); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
+	userCopy, zeroCopyMode, err := measurementCopy(*measureCopy, false)
+	if err != nil {
+		log.Fatal(err)
+	}
 
 	// Cleanup mode: reap devices left registered by an ungracefully-killed
 	// daemon (which pin the ublk_drv module), then exit without serving.
@@ -115,6 +141,9 @@ func main() {
 	}
 
 	// Create device parameters
+	params.EnableUserCopy = userCopy
+	params.EnableZeroCopy = zeroCopyMode
+	params.BatchIO = *measureBatch
 	params.Inline = *inline
 	switch *dispatch {
 	case "goroutine":
@@ -180,6 +209,20 @@ func main() {
 		"char_device", device.CharPath,
 		"size", formatSize(size),
 		"size_bytes", size)
+
+	if *measureInfo {
+		info, err := device.KernelInfo()
+		if err != nil {
+			_ = device.Close()
+			log.Fatal(err)
+		}
+		encoded, err := json.Marshal(info)
+		if err != nil {
+			_ = device.Close()
+			log.Fatal(err)
+		}
+		fmt.Printf("Measurement: %s\n", encoded)
+	}
 
 	fmt.Printf("Device created: %s\n", device.Path)
 	fmt.Printf("Character device: %s\n", device.CharPath)

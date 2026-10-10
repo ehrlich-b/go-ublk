@@ -9,6 +9,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"flag"
 	"fmt"
 	"log"
@@ -32,15 +33,40 @@ func main() {
 		inline     = flag.Bool("inline", false, "Run handlers on the queue's I/O thread")
 		dispatch   = flag.String("dispatch", "goroutine",
 			"Handler dispatch: goroutine, pool, auto or adaptive (ignored with -inline)")
-		syncWrites = flag.Bool("sync", false, "Open the file O_DSYNC and advertise a write-through device")
-		readOnly   = flag.Bool("read-only", false, "Export the file read-only")
-		verbose    = flag.Bool("v", false, "Verbose output")
-		delSpec    = flag.String("del", "", "Delete stuck device(s) and exit: a device ID (e.g. 3) or 'all'")
-		devID      = flag.Int("id", -1, "Device ID to request, giving a stable /dev/ublkbN (-1 = first free)")
-		zeroCopy   = flag.Bool("zero-copy", false, "Serve requests zero-copy: the kernel moves data between requests and the file with io_uring (kernel 6.15+)")
-		recovery   = flag.Bool("recovery", false, "Keep the block device across server restarts: requeue in-flight I/O if the server dies, take an existing device -id over on start, and Detach on SIGUSR2 for upgrades")
+		syncWrites   = flag.Bool("sync", false, "Open the file O_DSYNC and advertise a write-through device")
+		readOnly     = flag.Bool("read-only", false, "Export the file read-only")
+		verbose      = flag.Bool("v", false, "Verbose output")
+		measureBatch = flag.Bool("measure-batch", false, "Measurement only: use UBLK_F_BATCH_IO (kernel 7.0+)")
+		measureCopy  = flag.String("measure-copy", "default", "Measurement only: default or user copy or zero copy")
+		measureProbe = flag.Bool("measure-probe", false, "Print kernel capabilities and registered device IDs as JSON, then exit")
+		measureInfo  = flag.Bool("measure-info", false, "Print negotiated kernel device information as Measurement: JSON")
+		delSpec      = flag.String("del", "", "Delete stuck device(s) and exit: a device ID (e.g. 3) or 'all'")
+		devID        = flag.Int("id", -1, "Device ID to request, giving a stable /dev/ublkbN (-1 = first free)")
+		zeroCopy     = flag.Bool("zero-copy", false, "Serve requests zero-copy: the kernel moves data between requests and the file with io_uring (kernel 6.15+)")
+		recovery     = flag.Bool("recovery", false, "Keep the block device across server restarts: requeue in-flight I/O if the server dies, take an existing device -id over on start, and Detach on SIGUSR2 for upgrades")
 	)
 	flag.Parse()
+
+	if *measureProbe {
+		support, err := ublk.Probe()
+		if err != nil {
+			log.Fatal(err)
+		}
+		ids, err := ublk.ListDevices()
+		if err != nil {
+			log.Fatal(err)
+		}
+		if err := json.NewEncoder(os.Stdout).Encode(map[string]any{
+			"known": support.Known, "features": uint64(support.Features), "devices": ids,
+		}); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
+	userCopy, zeroCopyMode, err := measurementCopy(*measureCopy, *zeroCopy)
+	if err != nil {
+		log.Fatal(err)
+	}
 
 	// Cleanup mode: reap devices left registered by an ungracefully-killed
 	// server, which stay in the kernel and pin the ublk_drv module.
@@ -81,7 +107,9 @@ func main() {
 	params.EnableIoctlEncode = true
 	params.ReadOnly = *readOnly
 	params.DeviceID = int32(*devID)
-	params.EnableZeroCopy = *zeroCopy
+	params.EnableZeroCopy = zeroCopyMode
+	params.EnableUserCopy = userCopy
+	params.BatchIO = *measureBatch
 	params.Inline = *inline
 	switch *dispatch {
 	case "goroutine":
@@ -125,6 +153,20 @@ func main() {
 	if *syncWrites {
 		cache = "write-through (O_DSYNC: every write is durable before it completes)"
 	}
+	if *measureInfo {
+		info, err := device.KernelInfo()
+		if err != nil {
+			_ = device.Close()
+			log.Fatal(err)
+		}
+		encoded, err := json.Marshal(info)
+		if err != nil {
+			_ = device.Close()
+			log.Fatal(err)
+		}
+		fmt.Printf("Measurement: %s\n", encoded)
+	}
+
 	fmt.Printf("Device created: %s\n", device.Path)
 	fmt.Printf("Backing file:   %s\n", *path)
 	fmt.Printf("Size:           %s (%d bytes)\n", formatSize(device.Size()), device.Size())
