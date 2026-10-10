@@ -4,6 +4,7 @@ import importlib.util
 import json
 from pathlib import Path
 import unittest
+from unittest import mock
 import subprocess
 import tempfile
 
@@ -485,6 +486,11 @@ class FinalContractTests(unittest.TestCase):
             (Path(directory)/'rows.json').write_text(json.dumps(rows))
             with self.assertRaisesRegex(ValueError,'missing negotiated kernel capability'):
                 checker.validate_bundle(data,c,directory,allow_fixture=True)
+
+    def test_missing_pidfd_is_a_precreation_staging_blocker(self):
+        with mock.patch.object(guest.os, 'pidfd_open', None, create=True):
+            with self.assertRaisesRegex(ValueError,'offline staging blocker before device creation'):
+                guest.check_guest_runtime()
 
     def test_coordinator_contract_and_environment_syntax(self):
         contract=json.loads((ROOT/'scripts/batch-copy-coordinator.json').read_text())

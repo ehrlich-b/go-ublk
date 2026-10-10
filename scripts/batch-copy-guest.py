@@ -151,7 +151,9 @@ def process_snapshot(pid):
     text = Path(f'/proc/{pid}/status').read_text()
     for name, key in (('VmRSS', 'rss_bytes'), ('VmHWM', 'hwm_bytes')):
         match = re.search(rf'^{name}:\s+(\d+) kB$', text, re.M)
-        result[key] = int(match[1]) * 1024 if match else 0
+        if not match:
+            raise ValueError(f'actual server {name} unavailable')
+        result[key] = int(match[1]) * 1024
     result['cpu_affinity'] = sorted(os.sched_getaffinity(pid))
     result['thread_affinities'] = {}
     for task in Path(f'/proc/{pid}/task').iterdir():
@@ -715,9 +717,15 @@ def dry_run(plan_path, plan, cohort_id=None):
         print('Schedule: ' + ','.join(f"{e['phase']}:{e['round']}:{e['kind']}:{e['variant']}" for e in c['schedule']))
 
 
+def check_guest_runtime():
+    if not callable(getattr(os, 'pidfd_open', None)) or not callable(getattr(signal, 'pidfd_send_signal', None)):
+        raise ValueError('guest Python pidfd APIs are missing; offline staging blocker before device creation')
+
+
 def execute(args, plan):
     if platform.system() != 'Linux' or platform.machine() not in ('x86_64', 'amd64'):
         raise ValueError('guest execution requires Linux amd64; dry-run is portable')
+    check_guest_runtime()
     if not args.marker or not args.cohort or not args.results or not 60 <= args.max_seconds <= 1800:
         raise ValueError('guest requires marker, exactly one cohort, new results directory and 60..1800s bound')
     verify_sources(plan)
