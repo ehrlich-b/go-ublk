@@ -1,30 +1,36 @@
 ---
 title: "ublk"
-description: "How Linux ublk userspace block devices work, from the control plane to zero copy, and the documentation for go-ublk, a pure-Go ublk library."
-heroTitle: "Userspace block devices, explained and built in pure Go"
-heroLede: "**ublk** is FUSE for block devices: a userspace process serves `/dev/ublkbN` over io_uring, in mainline since Linux 6.0. This site explains how it works for any language, and is home to **go-ublk**, a ublk library in pure Go with no cgo and no liburing. Its earlier inline engine reached **1.37M 4 KiB random-read IOPS** on a four-vCPU VM ([conditions](/go-ublk/performance/); the current engine is being re-benchmarked)."
+description: "The Linux ublk guide, go-ublk's pure-Go engine, lib-ublk's Zig core and language bindings, and comparative benchmarks with evidence."
+heroTitle: "Userspace block devices, with Go and Zig libraries"
+heroLede: "**ublk** is FUSE for block devices: a userspace process serves `/dev/ublkbN` over io_uring, in mainline since Linux 6.0. This site explains the kernel protocol and documents **go-ublk**, a pure-Go library, and **lib-ublk**, a Zig core with a C ABI and language bindings. The benchmarks report measured RAM workloads with their evidence. lib-ublk's source release is pending."
 heroLinks:
   - label: "Learn how ublk works"
     url: "/guide/"
     primary: true
   - label: "Get started with go-ublk"
     url: "/go-ublk/getting-started/"
-  - label: "UAPI reference"
-    url: "/reference/uapi/"
+  - label: "Explore lib-ublk"
+    url: "/lib-ublk/"
+  - label: "Read the benchmarks"
+    url: "/reference/benchmarks/"
 ---
 
 <div class="cards">
 <a class="card" href="/guide/">
 <p class="card-title">The ublk guide</p>
-<p>Language-agnostic: architecture, control commands, FETCH/COMMIT, copy modes, batch I/O, recovery, and kernel versions.</p>
+<p>The kernel protocol, from control commands to request delivery, copy modes, recovery, and feature availability. For server authors working in any language.</p>
 </a>
 <a class="card" href="/go-ublk/">
 <p class="card-title">go-ublk</p>
-<p>Implement a <code>Backend</code> with <code>io.ReaderAt</code>-style methods or a raw request <code>Handler</code>. The library handles io_uring, the kernel protocol, recovery, and device lifecycle.</p>
+<p>A pure-Go engine with a <code>Backend</code> or raw request <code>Handler</code> interface. No cgo or liburing. The library handles io_uring, feature negotiation, and the device lifecycle.</p>
 </a>
-<a class="card" href="/reference/">
-<p class="card-title">Reference</p>
-<p>Kernel UAPI, introducing releases, go-ublk support, and test results per kernel.</p>
+<a class="card" href="/lib-ublk/">
+<p class="card-title">lib-ublk</p>
+<p>A Zig core with a C ABI and caller-owned step/poll queues. Bindings for C, C++, Rust, Go, Python, Zig, and lang. Source release pending.</p>
+</a>
+<a class="card" href="/reference/benchmarks/">
+<p class="card-title">Comparative benchmarks</p>
+<p>An overhead ladder from the kernel floor through userspace null and RAM targets. Completion latency, throughput, and CPU cost, with evidence and qualification limits.</p>
 </a>
 </div>
 
@@ -32,7 +38,7 @@ heroLinks:
 
 ## How it fits together
 
-ublk has served userspace block devices through io_uring since Linux 6.0. Applications use `/dev/ublkbN` like any disk: `ublk_drv` delivers request descriptors to the server, which handles storage in files, network services, compressed RAM, or object stores. Committing a result re-arms the slot. No socket protocol or SCSI emulation is required. Follow a request through the [architecture](/guide/architecture/).
+An application reads and writes `/dev/ublkbN` like any disk. The kernel's `ublk_drv` turns each block request into a descriptor and completes an io_uring command that your server left waiting. The server handles the request against its backend, then commits the result and re-arms the slot. The [architecture chapter](/guide/architecture/) walks a request through the path. The [UAPI reference](/reference/uapi/) lists the kernel commands and features.
 
 ## Quick start with go-ublk
 
@@ -78,15 +84,12 @@ sudo dd if=/dev/ublkb0 of=/dev/null bs=4K count=1 iflag=direct
 
 [Getting started](/go-ublk/getting-started/): requirements, RAM and file servers, and cleanup after a killed process.
 
-## Status
+## Library status and testing
 
-go-ublk v0.2.0 implements the Linux 7.3-rc5 control commands, features, and parameters, including recovery, zero copy, batch I/O, zoned devices, and integrity metadata.
+[go-ublk v0.2.0](https://github.com/ehrlich-b/go-ublk/commit/e4e39b07522919fbe2ba11bb594c9c05e998ae24) implements the kernel interface through [Linux 7.3-rc5](https://github.com/ehrlich-b/go-ublk/blob/e4e39b07522919fbe2ba11bb594c9c05e998ae24/backend.go), including recovery and zero copy. Its API can change between minor releases. [Releases](/go-ublk/releases/) and [testing](/go-ublk/testing/) describe its current scope.
 
-- The [compatibility matrix](/reference/matrix/) records integrity, queue/block-size combinations, filesystems, supported features, crash recovery, upgrade handoffs, teardown, and chaos tests across dozens of kernels.
-- The queue engine is unit-tested and fuzzed against a driver model.
-- Recovery preserves devices and mounted filesystems across crashes and upgrades, tested under systemd with verified writes and zero I/O errors.
-- [Known kernel bugs](/guide/kernel-bugs/) records failures affecting ublk servers.
+lib-ublk's RAM and multi-queue device stages passed on [six kernels](/evidence/2026-10-10/lib-ublk-validation.md). Its bindings passed RAM data-integrity stages on [Linux 6.12](/evidence/2026-10-10/lib-ublk-validation.md), and the property campaign passed [200,000 cases per property](/evidence/2026-10-10/lib-ublk-property-tests.md). Its [source release is pending](/lib-ublk/status/), and a license hasn't been selected.
 
-The pre-1.0 API may change between minor releases. See [releases](/go-ublk/releases/) and [roadmap](/go-ublk/roadmap/).
+The [compatibility matrix](/reference/matrix/) keeps the libraries' test scopes separate. [Known kernel bugs](/guide/kernel-bugs/) includes the zero-copy UBSAN finding and the source analysis behind it.
 
 </div>

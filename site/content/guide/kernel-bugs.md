@@ -87,14 +87,18 @@ These matrix findings concern the kernel paths used by ublk servers:
 
 **Provided-buffer registration fails on Ubuntu 6.8.** On 6.8.0-146 (24.04 GA) and 6.8.0-138 (22.04 HWE), valid `IORING_REGISTER_PBUF_RING` calls return `-EINVAL` for any size, with user memory or `IOU_PBUF_RING_MMAP`. Invalid non-zero reserved fields are accepted instead. Ubuntu's 6.8.0-146 backport of "io_uring/kbuf: use mem_is_zero()" inverted the check. Mainline 6.8.12/6.9 and Ubuntu 6.11/7.0 are unaffected. ublk batch I/O needs these rings only on 7.0+, but backends using them, e.g. through liburing's `io_uring_setup_buf_ring`, fail on these builds.
 
-**UBSAN `array-index-out-of-bounds` in `io_buffer_register_bvec`.** Zero copy, through `UBLK_U_IO_REGISTER_IO_BUF` or automatic buffer registration, logs this on Fedora 42 (6.19.14) and Fedora 43 and 44 (7.2.8):
+**UBSAN `array-index-out-of-bounds` in `io_buffer_register_bvec`.** New zero-copy runs logged this on [Ubuntu 7.0.0-38, mainline 7.2.6, and Fedora 7.2.9](/evidence/2026-10-10/kernel-zero-copy-ubsan.md). The feature test still passed, with no oops or data mismatch observed:
 
 ```text
 UBSAN: array-index-out-of-bounds in io_uring/rsrc.c:1070:12
 index 0 is out of range for type 'bio_vec [*]'
 ```
 
-The recorded cause is a false positive, present through 7.3-rc5: `io_alloc_imu` leaves `nr_bvecs` uninitialized, then `io_buffer_register_bvec` fills `io_mapped_ubuf.bvec[] __counted_by(nr_bvecs)` before setting the count. Compilers supporting `__counted_by` with `CONFIG_UBSAN_BOUNDS` flag data-bearing registrations, although allocation covers `blk_rq_nr_phys_segments(rq)` entries. With `panic_on_warn`, the warning can panic the host; avoid zero copy there until the kernel sets the count before filling the array.
+**Likely cause.** In [7.2.6](/evidence/2026-10-10/kernel-zero-copy-ubsan.md), `struct io_mapped_ubuf` declares `bvec[] __counted_by(nr_bvecs)`, and `io_buffer_register_bvec` fills the array before assigning its count. A zero count can make UBSAN reject the first indexed write. The [7.3-rc3 source refactor](/evidence/2026-10-10/kernel-zero-copy-ubsan.md) initializes the count before filling the entries, which matches the clean observed run: [62/62 tests, zero warnings](/evidence/2026-10-10/kernel-zero-copy-ubsan.md). The allocation-bound assumption and exact upstream fixing commit still need verification, so this remains a likely annotation-ordering issue.
+
+**Reproduction.** On a freshly booted kernel with bounds-sanitizer instrumentation, create a zero-copy ublk device, use automatic buffer registration, and issue data I/O. go-ublk's `ublk-suite -run '^features/zero-copy$'` reproduced it on [mainline 7.2.6](/evidence/2026-10-10/kernel-zero-copy-ubsan.md), including the older base revision. UBSAN reports once per boot per site, so repeat observations need fresh boots. [6.8 and 6.12](/evidence/2026-10-10/kernel-zero-copy-ubsan.md) lack the zero-copy feature used here.
+
+**Workaround.** Use the copy data path when this report prevents a usable zero-copy run. The clean [7.3-rc3](/evidence/2026-10-10/kernel-zero-copy-ubsan.md) result doesn't establish that every later distribution build carries the same change. The [hosted evidence](/evidence/2026-10-10/kernel-zero-copy-ubsan.md) includes the signature, kernel versions, trigger, and source analysis.
 
 ## Smaller fixes worth having
 
