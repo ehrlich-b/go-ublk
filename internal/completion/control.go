@@ -4,7 +4,8 @@ import "errors"
 
 // ControlResult is an operation that outlived its caller's wait. Done alone
 // means the transport returned; Reaped distinguishes a final kernel result
-// from an uncertain transport failure. A timeout is not cancellation.
+// from an uncertain transport failure. An explicit unsubmitted outcome can
+// also resolve the receipt without a CQE. A timeout is not cancellation.
 type ControlResult interface {
 	error
 	Done() <-chan struct{}
@@ -15,11 +16,12 @@ type ControlResult interface {
 }
 
 // ReconcileControl is deliberately nonblocking. Only a reaped final result
-// permits a lifecycle transition or a new conflicting command.
+// or a proven pre-submission rejection permits a lifecycle transition or a
+// new conflicting command.
 func ReconcileControl(p ControlResult) (resolved bool, result error) {
 	select {
 	case <-p.Done():
-		if p.Reaped() {
+		if p.Reaped() || !ControlSubmitted(p, p.Operation(), p.DeviceID()) {
 			return true, p.Result()
 		}
 	default:
@@ -31,14 +33,15 @@ func ReconcileControl(p ControlResult) (resolved bool, result error) {
 // A timed-out GET_DEV_INFO permission probe is not a submitted START/STOP/DEL.
 func PendingControl(err error, operation string, deviceID uint32) ControlResult {
 	var pending ControlResult
-	if errors.As(err, &pending) && pending.Operation() == operation && pending.DeviceID() == deviceID {
+	if errors.As(err, &pending) && pending.Operation() == operation && pending.DeviceID() == deviceID &&
+		ControlSubmitted(pending, operation, deviceID) {
 		return pending
 	}
 	return nil
 }
 
-// submittedControl records whether a request reached the command transport.
-// Errors from acquisition or a permission probe have not submitted the mutation.
+// submittedControl records whether a mutation may have reached the kernel.
+// Explicit pre-submission failures permit cleanup or retry without a CQE.
 type submittedControl interface {
 	error
 	Operation() string

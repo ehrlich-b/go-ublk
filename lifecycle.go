@@ -264,8 +264,11 @@ func (d *Device) Close() error {
 		}
 		d.pendingDelete = nil
 		if err != nil {
-			d.deleteFailure = err
-			return d.deleteMutationGuardLocked()
+			if completion.ControlSubmitted(err, "DEL_DEV", d.ID) {
+				d.deleteFailure = err
+				return d.deleteMutationGuardLocked()
+			}
+			return fmt.Errorf("failed to delete device: %w", err)
 		}
 		d.completeCloseLocked()
 		return nil

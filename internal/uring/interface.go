@@ -18,6 +18,11 @@ var ErrRingFull = errors.New("submission queue full")
 // ErrRingClosed is returned by Ring methods called after Close.
 var ErrRingClosed = errors.New("ring closed")
 
+// ErrCtrlNotSubmitted means the control transport rejected the command before
+// submitting an SQE. No later CQE or kernel access to its buffer is possible.
+// The error also wraps the rejection cause, such as context.Canceled.
+var ErrCtrlNotSubmitted = errors.New("control command not submitted")
+
 // ErrCtrlTimeout means SubmitCtrlCmd submitted the command but stopped
 // waiting before its completion arrived (deadline, Close, or a failed wait).
 // The command may still execute; the kernel never touches the caller's
@@ -34,10 +39,12 @@ type Ring interface {
 	// Close closes the ring and releases resources
 	Close() error
 
-	// SubmitCtrlCmd submits a control command and returns the result
+	// SubmitCtrlCmd submits a control command and returns its final kernel result.
+	// A nil result is uncertain unless the error wraps ErrCtrlNotSubmitted.
 	SubmitCtrlCmd(cmd uint32, ctrlCmd *uapi.UblksrvCtrlCmd, userData uint64) (Result, error)
 
-	// SubmitCtrlCmdContext is SubmitCtrlCmd that cancels the command when ctx is done
+	// SubmitCtrlCmdContext is SubmitCtrlCmd that cancels the command when ctx is done.
+	// Pre-submission rejections wrap ErrCtrlNotSubmitted and the original cause.
 	SubmitCtrlCmdContext(ctx context.Context, cmd uint32, ctrlCmd *uapi.UblksrvCtrlCmd,
 		userData uint64) (Result, error)
 

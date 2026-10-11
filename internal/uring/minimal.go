@@ -230,17 +230,18 @@ func (r *minimalRing) SubmitCtrlCmd(cmd uint32, ctrlCmd *uapi.UblksrvCtrlCmd, us
 // ErrCtrlTimeout: the command may still execute. Its staging buffer is then
 // abandoned, never reused or unmapped, so a late kernel write lands nowhere
 // live, and its eventual CQE is recognised by an internal user_data tag and
-// discarded by the next command. Errors before submission wrap neither.
+// discarded by the next command. Errors before submission wrap
+// ErrCtrlNotSubmitted and their original cause, rather than either wait error.
 //
 // Not safe for concurrent use: one command at a time per ring.
 // Result.UserData returns userData.
 func (r *minimalRing) SubmitCtrlCmdContext(ctx context.Context, cmd uint32, ctrlCmd *uapi.UblksrvCtrlCmd,
 	userData uint64) (Result, error) {
 	if err := ctx.Err(); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%w: %w", ErrCtrlNotSubmitted, err)
 	}
 	if !r.acquire() {
-		return nil, ErrRingClosed
+		return nil, fmt.Errorf("%w: %w", ErrCtrlNotSubmitted, ErrRingClosed)
 	}
 	defer r.release()
 	// An 8-aligned copy of the 32-byte command, so its u64 addr can be read
@@ -255,7 +256,7 @@ func (r *minimalRing) SubmitCtrlCmdContext(ctx context.Context, cmd uint32, ctrl
 		if r.ctrlScratch == nil {
 			scratch, err := AllocOffHeap(ctrlScratchSize)
 			if err != nil {
-				return nil, fmt.Errorf("control command staging buffer: %w", err)
+				return nil, fmt.Errorf("control command staging buffer: %w: %w", ErrCtrlNotSubmitted, err)
 			}
 			r.ctrlScratch = scratch
 		}
@@ -269,14 +270,14 @@ func (r *minimalRing) SubmitCtrlCmdContext(ctx context.Context, cmd uint32, ctrl
 	tag := ctrlTagBase | r.ctrlSeq&ctrlTagSeqMask
 	sqe := r.core.GetSQE128()
 	if sqe == nil {
-		return nil, fmt.Errorf("submit control command %#x: %w", cmd, ErrRingFull)
+		return nil, fmt.Errorf("submit control command %#x: %w: %w", cmd, ErrCtrlNotSubmitted, ErrRingFull)
 	}
 	PrepUringCmd128(sqe, int32(r.targetFd), cmd, payload)
 	sqe.Len = uint32(length) // ignored by the kernel; kept from earlier versions
 	sqe.UserData = tag
 	if _, err := r.core.Submit(); err != nil {
 		r.core.withdrawUnsubmitted()
-		return nil, fmt.Errorf("io_uring_enter submit failed: %w", err)
+		return nil, fmt.Errorf("io_uring_enter submit failed: %w: %w", ErrCtrlNotSubmitted, err)
 	}
 	res, reaped, err := r.waitCtrlCompletion(ctx, tag)
 	if !reaped {

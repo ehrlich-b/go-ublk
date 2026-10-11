@@ -817,6 +817,16 @@ test-pending-control-model: test-lifecycle-portable
 	CGO_ENABLED=1 $(GOTEST) -race -count=1 -parallel=2 -timeout=30s ./internal/completion
 	CGO_ENABLED=1 $(GOTEST) -race -count=1 -parallel=2 -timeout=30s -run='^Test(PendingControl|ContextAbandons|CancellingRing|AbandonedCommand|LateAddDev)' ./internal/ctrl
 
+# Independent retained-review probes: synthetic transport branches only.
+# The build tag includes acquisition adapters without adding them to normal builds.
+.PHONY: test-review-control-model test-review-public-race
+test-review-control-model:
+	$(GOTEST) -json -count=1 -parallel=2 -timeout=30s -run='^TestReviewMinimizedHistories$$' lifecycle.go lifecycle_resources.go lifecycle_review_model_test.go
+	$(GOTEST) -json -tags=ublk_review -count=1 -parallel=2 -timeout=30s -run='^TestReviewRealTransportSQFull$$' .
+
+test-review-public-race:
+	CGO_ENABLED=1 $(GOTEST) -race -json -tags=ublk_review -count=1 -parallel=2 -timeout=30s -run='^TestReview' .
+
 # Fixture-only Linux adapter execution; separate from real-kernel acceptance.
 test-lifecycle-linux:
 	$(GOTEST) -count=1 -parallel=2 -timeout=2m -run='^(TestLifecycle|TestFailedConstructor|TestDevice(PendingStop|ReapedStop|UnreapedStop|LifecycleAPIPreconditions))' .

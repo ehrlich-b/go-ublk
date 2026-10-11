@@ -71,8 +71,9 @@ func (e *Error) Operation() string { return e.Op }
 // DeviceID identifies the device addressed by the request.
 func (e *Error) DeviceID() uint32 { return e.DevID }
 
-// Submitted reports whether the request reached the transport. False means
-// acquisition or a preliminary probe failed before this mutation was submitted.
+// Submitted reports whether the mutation may have been submitted to the kernel.
+// False means acquisition, a preliminary probe or transport submission failed
+// before this mutation was submitted.
 func (e *Error) Submitted() bool { return e.submitted }
 
 // IsUnsupported reports whether err means the running kernel does not know
@@ -83,28 +84,41 @@ func IsUnsupported(err error) bool {
 
 // InFlightError retains a command whose final kernel outcome is unknown. It
 // is returned when the caller's context ends first, or the transport returns
-// without a CQE. A timeout is not proof of cancellation: the Controller keeps
-// storage alive while waiting, or quarantines the scratch mapping on an unreaped
+// without a CQE or a definite pre-submission rejection. A timeout is not proof
+// of cancellation: the Controller keeps storage alive while waiting, or
+// quarantines the scratch mapping on an unreaped
 // transport failure. errors.Is preserves the context or original transport error.
 type InFlightError struct {
 	Op    string
 	DevID uint32
 	Err   error // the context's error
 
-	done   chan struct{}
-	result error
-	reaped bool
+	done         chan struct{}
+	result       error
+	reaped       bool
+	notSubmitted bool
 }
 
 func (e *InFlightError) Error() string {
+	if !e.Submitted() {
+		return fmt.Sprintf("ublk %s dev %d: %v (command was not submitted)", e.Op, e.DevID, e.Err)
+	}
 	return fmt.Sprintf("ublk %s dev %d: %v (command still running in the kernel)", e.Op, e.DevID, e.Err)
 }
 
 // Operation identifies the submitted command, including a permission probe.
 func (e *InFlightError) Operation() string { return e.Op }
 
-// Submitted is true because the receipt owns a command handed to the transport.
-func (e *InFlightError) Submitted() bool { return true }
+// Submitted is conservative until Done publishes the transport's verdict.
+// A known pre-submission rejection clears ownership without claiming a CQE.
+func (e *InFlightError) Submitted() bool {
+	select {
+	case <-e.done:
+		return !e.notSubmitted
+	default:
+		return true
+	}
+}
 
 // DeviceID identifies the device addressed by the submitted command.
 func (e *InFlightError) DeviceID() uint32 { return e.DevID }
@@ -112,12 +126,13 @@ func (e *InFlightError) DeviceID() uint32 { return e.DevID }
 func (e *InFlightError) Unwrap() error { return e.Err }
 
 // Done is closed when the abandoned command's transport returns. Reaped must
-// also be true before treating this as a final kernel outcome.
+// also be true before treating this as a final kernel outcome. Submitted may
+// instead be false when the transport proves that no command was submitted.
 func (e *InFlightError) Done() <-chan struct{} { return e.done }
 
 // Result is the abandoned command's transport outcome once Done is closed
-// (nil on success); before that it returns nil. Check Reaped before allowing
-// another mutation: an unreaped transport error leaves the kernel outcome unknown.
+// (nil on success); before that it returns nil. Another mutation requires a
+// reaped result or proof that Submitted is false; other errors stay uncertain.
 func (e *InFlightError) Result() error {
 	select {
 	case <-e.done:
@@ -365,6 +380,7 @@ func (c *Controller) exec(ctx context.Context, req request) (int32, error) {
 		if abandoned != nil {
 			abandoned.result = result.err
 			abandoned.reaped = res != nil
+			abandoned.notSubmitted = res == nil && errors.Is(terr, uring.ErrCtrlNotSubmitted)
 			close(abandoned.done)
 		}
 		mu.Unlock()
@@ -387,9 +403,13 @@ func (c *Controller) exec(ctx context.Context, req request) (int32, error) {
 }
 
 // controlOutcome retains uncertainty even if the transport returned before
-// exec observed the deadline. No final CQE means no safe conflicting mutation.
+// exec observed the deadline, unless the transport proves no SQE was submitted.
 func controlOutcome(req request, res uring.Result, err error) error {
 	if res != nil {
+		return err
+	}
+	var failure *Error
+	if errors.As(err, &failure) && !failure.Submitted() {
 		return err
 	}
 	pending := &InFlightError{Op: req.name, DevID: req.devID, Err: err,
@@ -404,8 +424,8 @@ func controlOutcome(req request, res uring.Result, err error) error {
 // waiting for FETCHes, DEL_DEV waiting for the last reference, QUIESCE_DEV)
 // return EINTR, and it reaps the command's own completion before returning.
 // It then returns a non-nil Result together with an error wrapping the
-// context's; a nil Result with an error means the completion was not reaped
-// and the command may still be running. Rings without it are only waited on.
+// context's; a nil Result leaves the command uncertain unless the error wraps
+// ErrCtrlNotSubmitted. Rings without it are only waited on.
 type ctxRing interface {
 	SubmitCtrlCmdContext(ctx context.Context, cmd uint32, ctrlCmd *uapi.UblksrvCtrlCmd, userData uint64) (uring.Result, error)
 }
@@ -413,9 +433,10 @@ type ctxRing interface {
 // finish turns a completion into an outcome, decodes the payload (read for a
 // waiting caller, late for an abandoned one) and only then releases the slot.
 // A non-nil Result is the kernel's verdict even when it comes with an error
-// (a reaped cancellation); only a nil Result with an error leaves the
-// command's fate unknown and retires the slot.
+// (a reaped cancellation). A known pre-submission rejection also releases the
+// slot safely; other nil Results leave the command unknown and retire the slot.
 func (c *Controller) finish(s *slot, req request, res uring.Result, terr error, payload []byte, late bool) outcome {
+	notSubmitted := res == nil && errors.Is(terr, uring.ErrCtrlNotSubmitted)
 	if res == nil && terr == nil {
 		terr = syscall.EIO // A transport return without a CQE cannot prove success.
 	}
@@ -439,9 +460,13 @@ func (c *Controller) finish(s *slot, req request, res uring.Result, terr error, 
 			o.err = req.read(payload, o.res)
 		}
 	}
-	c.release(s, terr)
+	if notSubmitted {
+		c.release(s, nil)
+	} else {
+		c.release(s, terr)
+	}
 	if o.err != nil {
-		o.err = &Error{Op: req.name, DevID: req.devID, Err: o.err, submitted: true}
+		o.err = &Error{Op: req.name, DevID: req.devID, Err: o.err, submitted: !notSubmitted}
 	}
 	if late {
 		c.logger.Info("abandoned control command completed", "op", req.name, "dev_id", req.devID, "res", o.res, "err", o.err)
