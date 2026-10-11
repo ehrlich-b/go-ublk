@@ -1,0 +1,34 @@
+{
+  "fixture_only": true,
+  "description": "Hand-built complete selected packet; validates the consumer, supplies no Linux evidence.",
+  "kernel": "Linux fixture 6.12.111+deb13-cloud-amd64 #1 SMP x86_64 GNU/Linux\n",
+  "go": "go version go1.25.1 linux/amd64\n",
+  "suite": [
+    "io/integrity/q1-d1-bs512", "io/integrity/q1-d64-bs512", "io/integrity/q2-d32-bs4096",
+    "io/integrity/q4-d128-bs512", "io/integrity/q4-d16-bs4096-maxio64k", "io/integrity-buffered",
+    "io/boundaries", "io/flush", "io/discard", "io/write-zeroes", "io/error-propagation", "params/geometry", "fs/ext4",
+    "lifecycle/create-close", "lifecycle/create-start-stop-close", "lifecycle/ctx-cancel-idle", "lifecycle/churn-leaks",
+    "lifecycle/close-under-load", "features/probe", "features/zero-copy", "features/zero-copy-close-under-load",
+    "features/handler-async", "features/fua", "features/resize", "recovery/kill-and-recover", "recovery/detach-handoff"
+  ],
+  "model_passes": [
+    "TestFailedConstructorPendingActivationOwnsCleanup", "TestFailedConstructorFinalFailureClosesBeforeReturningNil",
+    "TestFailedConstructorRetainsOwnerWhenCleanupControllerFails", "TestDevicePendingStopLateSuccessClose",
+    "TestDeviceReapedStopCancellationAllowsRetry", "TestDeviceUnreapedStopTransportReturnStaysPending",
+    "TestBackendNoUnmapRejectsBeforeZeroing", "TestBackendNoUnmapUsesAllocationPreservingMethod",
+    "TestEngineZeroCopyNoUnmapRejectsPunchFallback", "TestLoopNoUnmapRetainsPreallocation",
+    "TestShutdownLoopClosesBackendAfterTeardown", "TestShutdownLoopTimeoutRetainsBackendUntilTeardownCompletes",
+    "TestShutdownLoopRetainsBackendOnTeardownError", "TestReviewPoolStartupFailureClosesUnstartedWorkers"
+  ],
+  "fuzz_targets": ["FuzzRingLayout", "FuzzRequestRange", "FuzzCompletionSchedule"],
+  "fuzz_log": "fuzz: elapsed: 15s, execs: 450 (30/sec), new interesting: 0 (total: 8)\nPASS\nok fixture 15.010s\n",
+  "packet_log": "allocation retained: 131072 -> 131072 blocks\nverified 37 acknowledged writes across both handoffs\nPASS loop mounted detach/crash recovery, acknowledged bytes and clean Close\nallocation retained: 131072 -> 131072 blocks\nPASS zero-copy forced ZERO_RANGE failure without deallocation\nCorrectness commands completed; inspect kernel logs and skips before accepting PASS.\nPacket exit=0; receipts: FIXTURE-ONLY\n",
+  "dmesg_before": "[1.0] fixture boot\n",
+  "dmesg_new": "[2.0] fixture clean completion\n",
+  "loop_resources": [
+    {"pid": 1001, "fd_count": 8, "map_count": 13},
+    {"pid": 1002, "fd_count": 8, "map_count": 13},
+    {"pid": 1003, "fd_count": 8, "map_count": 13},
+    {"pid": 1004, "fd_count": 8, "map_count": 13}
+  ]
+}

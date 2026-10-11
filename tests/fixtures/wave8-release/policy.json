@@ -1,0 +1,409 @@
+{
+  "architecture": "amd64",
+  "binary_identity_required": true,
+  "candidate_commit": "04d2988d7a95fe582b7b06a27edd6e9fa51379f0",
+  "candidate_git_tree": "12c51a58effdc909d244c8da04f9fc941fe72512",
+  "default_dispatch": "goroutine",
+  "inline_default": false,
+  "kernels": [
+    "6.8",
+    "6.12",
+    "7.0",
+    "7.2.6",
+    "7.2.9",
+    "7.3-rc3"
+  ],
+  "minimum_go": "1.25",
+  "new_performance_claim": false,
+  "packet_deadline_seconds": 1620,
+  "packet_fuzz": [
+    "FuzzRingLayout",
+    "FuzzRequestRange",
+    "FuzzCompletionSchedule"
+  ],
+  "packet_is_full_matrix": false,
+  "permitted_packet_skips": [
+    "features/resize",
+    "features/zero-copy",
+    "features/zero-copy-close-under-load"
+  ],
+  "release_fuzz": [
+    "FuzzFixedUAPI",
+    "FuzzParamsUAPI",
+    "FuzzUAPIEncodings",
+    "FuzzEngine"
+  ],
+  "required_model_tests": [
+    "TestFailedConstructorPendingActivationOwnsCleanup",
+    "TestFailedConstructorFinalFailureClosesBeforeReturningNil",
+    "TestFailedConstructorRetainsOwnerWhenCleanupControllerFails",
+    "TestDevicePendingStopLateSuccessClose",
+    "TestDeviceReapedStopCancellationAllowsRetry",
+    "TestDeviceUnreapedStopTransportReturnStaysPending",
+    "TestBackendNoUnmapRejectsBeforeZeroing",
+    "TestBackendNoUnmapUsesAllocationPreservingMethod",
+    "TestEngineZeroCopyNoUnmapRejectsPunchFallback",
+    "TestLoopNoUnmapRetainsPreallocation",
+    "TestShutdownLoopClosesBackendAfterTeardown",
+    "TestShutdownLoopTimeoutRetainsBackendUntilTeardownCompletes",
+    "TestShutdownLoopRetainsBackendOnTeardownError",
+    "TestReviewPoolStartupFailureClosesUnstartedWorkers"
+  ],
+  "schema": 1,
+  "scope_gates": {
+    "broad_kernel_matrix": {
+      "requires": [
+        "fresh_broad_matrix"
+      ],
+      "trace": [
+        "release_gates",
+        "features"
+      ]
+    },
+    "constructor_kernel_fault_injection": {
+      "requires": [
+        "late_START_END_RECOVERY",
+        "held_handler_cleanup",
+        "pre_queue_control_failure"
+      ],
+      "trace": [
+        "packet",
+        "migration"
+      ]
+    },
+    "constructor_models": {
+      "requires": [
+        "TestFailedConstructorPendingActivationOwnsCleanup",
+        "TestFailedConstructorFinalFailureClosesBeforeReturningNil",
+        "TestFailedConstructorRetainsOwnerWhenCleanupControllerFails",
+        "TestDevicePendingStopLateSuccessClose",
+        "TestDeviceReapedStopCancellationAllowsRetry",
+        "TestDeviceUnreapedStopTransportReturnStaysPending"
+      ],
+      "trace": [
+        "constructors",
+        "stop",
+        "migration"
+      ]
+    },
+    "default_copy": {
+      "requires": [
+        "six_kernel_packets"
+      ],
+      "trace": [
+        "packet",
+        "features"
+      ]
+    },
+    "minimum_go": {
+      "requires": [
+        "native_go_1_25"
+      ],
+      "trace": [
+        "minimum_go",
+        "release"
+      ]
+    },
+    "mounted_detach_crash_cleanup": {
+      "requires": [
+        "mounted_writer",
+        "all_loop_processes_exited",
+        "registration_cleanup",
+        "dmesg_comparison"
+      ],
+      "trace": [
+        "packet",
+        "loop_runner"
+      ]
+    },
+    "native_arm64": {
+      "requires": [
+        "fresh_native_arm64"
+      ],
+      "trace": [
+        "packet",
+        "features"
+      ]
+    },
+    "performance": {
+      "requires": [
+        "same_binary",
+        "quiet",
+        "matched_geometry",
+        "aa_noise"
+      ],
+      "trace": [
+        "performance",
+        "release"
+      ]
+    },
+    "quiesced_resize": {
+      "requires": [
+        "features/resize"
+      ],
+      "trace": [
+        "packet",
+        "resize"
+      ]
+    },
+    "release_check": {
+      "requires": [
+        "format",
+        "vet",
+        "unit",
+        "race",
+        "extended_fuzz",
+        "suite_build"
+      ],
+      "trace": [
+        "make",
+        "release_gates"
+      ]
+    },
+    "release_mechanics": {
+      "requires": [
+        "notes",
+        "classification",
+        "experimental_labels"
+      ],
+      "trace": [
+        "workflow",
+        "notes",
+        "notes_extractor",
+        "migration"
+      ]
+    },
+    "shipped_systemd": {
+      "requires": [
+        "mounted_writer",
+        "crash",
+        "upgrade",
+        "shutdown_reboot",
+        "zero_io_errors"
+      ],
+      "trace": [
+        "release_gates",
+        "packet"
+      ]
+    },
+    "zero_copy": {
+      "requires": [
+        "features/zero-copy",
+        "features/zero-copy-close-under-load",
+        "allocation_retention"
+      ],
+      "trace": [
+        "packet",
+        "features"
+      ]
+    }
+  },
+  "selected_tests": [
+    "io/integrity/q1-d1-bs512",
+    "io/integrity/q1-d64-bs512",
+    "io/integrity/q2-d32-bs4096",
+    "io/integrity/q4-d128-bs512",
+    "io/integrity/q4-d16-bs4096-maxio64k",
+    "io/integrity-buffered",
+    "io/boundaries",
+    "io/flush",
+    "io/discard",
+    "io/write-zeroes",
+    "io/error-propagation",
+    "params/geometry",
+    "fs/ext4",
+    "lifecycle/create-close",
+    "lifecycle/create-start-stop-close",
+    "lifecycle/ctx-cancel-idle",
+    "lifecycle/churn-leaks",
+    "lifecycle/close-under-load",
+    "features/probe",
+    "features/zero-copy",
+    "features/zero-copy-close-under-load",
+    "features/handler-async",
+    "features/fua",
+    "features/resize",
+    "recovery/kill-and-recover",
+    "recovery/detach-handoff"
+  ],
+  "trace": {
+    "adapter": {
+      "anchor": "func TestBackendNoUnmapRejectsBeforeZeroing",
+      "line": 34,
+      "path": "internal/queue/adapter_flags_test.go",
+      "sha256": "5c59a89096c7340fc1b22c504fb92420599213c052c1552b3b298fbe598a13ea"
+    },
+    "closeout_checker": {
+      "anchor": "def check_kernel(",
+      "line": 65,
+      "path": "scripts/check_closeout.py",
+      "sha256": "c23a1bafdd7bf6e3e938da6fe33dc16f327cc3174fbf9ad79fbd0d7eac8e480c"
+    },
+    "constructors": {
+      "anchor": "func TestFailedConstructor",
+      "line": 16,
+      "path": "constructor_ownership_test.go",
+      "sha256": "4a989ededbf94cbff8d761602c0b3d1f141eff311700cbe7aaeb3c2adcb95847"
+    },
+    "default": {
+      "anchor": "DispatchGoroutine DispatchMode = iota",
+      "line": 14,
+      "path": "internal/queue/dispatch.go",
+      "sha256": "779890f1e51bd774dc1cd184f8098a5ca02b094b9cd717f1507bb9fe3e1bceef"
+    },
+    "features": {
+      "anchor": "## Baseline",
+      "line": 62,
+      "path": "docs/FEATURES.md",
+      "sha256": "3af75d36901a61c0bf03d394fa473de4d4fcfdde2b0e5151f7c885b65da56ba4"
+    },
+    "historical": {
+      "anchor": "| go-ublk-null-inline |",
+      "line": 21,
+      "path": "site/static/evidence/2026-10-10/ladder-report.md",
+      "sha256": "77b7f9c3a733d7a5eab97387c1896bb7b20c92eaf70c07d21910395e7649c019"
+    },
+    "historical_manifest": {
+      "anchor": "\"quiet_window_confirmed\": false",
+      "line": 29,
+      "path": "site/static/evidence/2026-10-10/ladder-manifest.json",
+      "sha256": "7d93dcaa6c5274585380060f95ac6dbb9176a6eb98771a2e5babe61bf6a38a0b"
+    },
+    "kernel_runner": {
+      "anchor": "suite_re=",
+      "line": 63,
+      "path": "scripts/check-v03-kernel.sh",
+      "sha256": "a5e04c9a7145e9a1a7e7e25bc4820b00f28d4d666d0f64b165681253af06ad1a"
+    },
+    "kernel_slots": {
+      "anchor": "KERNELS =",
+      "line": 11,
+      "path": "scripts/closeout_common.py",
+      "sha256": "aef12a442934d42ad6129896d4babf2c71c38c8da28b149c4c84418b40ad3486"
+    },
+    "loop_allocation": {
+      "anchor": "func TestLoopNoUnmapRetainsPreallocation",
+      "line": 13,
+      "path": "examples/ublk-loop/nounmap_test.go",
+      "sha256": "5d1cf7647ea1953492d73e7dade710eb6d5175296fe1fe560617a988ae7f5ad1"
+    },
+    "loop_cleanup": {
+      "anchor": "func TestShutdownLoopClosesBackendAfterTeardown",
+      "line": 49,
+      "path": "examples/ublk-loop/shutdown_test.go",
+      "sha256": "72ca8267ef60f0356759ee127558a522f632ef1986ea289eecbc7bdb96d9692e"
+    },
+    "loop_runner": {
+      "anchor": "def main()",
+      "line": 22,
+      "path": "scripts/check-v03-loop.py",
+      "sha256": "2cd7887d7b6bc8e2b82b445d6c8df76113788eece44f4069faa7b7064cb049d4"
+    },
+    "make": {
+      "anchor": "release-check:",
+      "line": 144,
+      "path": "Makefile",
+      "sha256": "2b3cddc59abc392257ccc098d2fde87f1b799dad2bd54f9f84dac9d18af02829"
+    },
+    "migration": {
+      "anchor": "## Control timeouts and constructor ownership",
+      "line": 67,
+      "path": "MIGRATING.md",
+      "sha256": "de0dc72c730299593832cda6c0fb018f1628a03b469fa3ab79ab976d6fdebad0"
+    },
+    "minimum_go": {
+      "anchor": "go 1.25",
+      "line": 3,
+      "path": "go.mod",
+      "sha256": "b9007ea4c96c0fed776dee0b2327b288a6b25a51fe72a03c70caf548e24a8d0d"
+    },
+    "notes": {
+      "anchor": "## v0.3.0",
+      "line": 3,
+      "path": "CHANGELOG.md",
+      "sha256": "6686f7bdd4f8f4c54d51fbcdae4ace4908e6fe7cff7e16ef561e609999095036"
+    },
+    "notes_extractor": {
+      "anchor": "extract()",
+      "line": 10,
+      "path": "scripts/release-notes.sh",
+      "sha256": "d90f809746c1c810c3acbe0a999df379c43dc5374278614631c8292d4e27e06e"
+    },
+    "packet": {
+      "anchor": "## Expected output and acceptance",
+      "line": 106,
+      "path": "docs/V03-KERNEL-TEST-PLAN.md",
+      "sha256": "deee560bd284eb39bb36ba74fccddc709dbf8da3e4a87d0364e663b2fb5cf88d"
+    },
+    "performance": {
+      "anchor": "**v0.3.0 decision:**",
+      "line": 92,
+      "path": "docs/PERFORMANCE.md",
+      "sha256": "e9442517cbb7e067f0773e37512c470f25f35e6ed0beaa41cfdf7052cfc2c519"
+    },
+    "release": {
+      "anchor": "### Pre-v1 release policy",
+      "line": 14,
+      "path": "site/content/go-ublk/releases.md",
+      "sha256": "350a012f55326657537df07f85108130d7d464b4e9f0dfcacf0f5a3e284a4315"
+    },
+    "release_gates": {
+      "anchor": "## How releases are made",
+      "line": 50,
+      "path": "site/content/go-ublk/releases.md",
+      "sha256": "350a012f55326657537df07f85108130d7d464b4e9f0dfcacf0f5a3e284a4315"
+    },
+    "resize": {
+      "anchor": "## Resize disposition and guard limits",
+      "line": 125,
+      "path": "MIGRATING.md",
+      "sha256": "de0dc72c730299593832cda6c0fb018f1628a03b469fa3ab79ab976d6fdebad0"
+    },
+    "stop": {
+      "anchor": "func TestDevicePendingStopLateSuccessClose",
+      "line": 139,
+      "path": "pending_stop_test.go",
+      "sha256": "a9995fdb380515454442ccc87e71beb1ebcf45d34302dcc5c9e7402a1df9f333"
+    },
+    "suite_features": {
+      "anchor": "func init()",
+      "line": 28,
+      "path": "test/suite/tests_v1.go",
+      "sha256": "988b1191b5dce2f914f56f73da42a2e8b0afe84817e5b887ca7868a15ec95558"
+    },
+    "suite_io": {
+      "anchor": "func init()",
+      "line": 23,
+      "path": "test/suite/tests_io.go",
+      "sha256": "02f05d6da96d9348c2606ae1172a7bad9b82eab91f3f87b4364a76e80f7075e8"
+    },
+    "suite_lifecycle": {
+      "anchor": "func init()",
+      "line": 18,
+      "path": "test/suite/tests_lifecycle.go",
+      "sha256": "92007e25b60e4fef7b21137b139283ead5a5bc77b95d3749195d5e9b2901bfbf"
+    },
+    "suite_schema": {
+      "anchor": "// Output contract:",
+      "line": 10,
+      "path": "test/suite/main.go",
+      "sha256": "5d9fc0f1ddb60a4bb1072d2aced04c5b91619bbb33de93c0e5b791869e87e018"
+    },
+    "workflow": {
+      "anchor": "      - name: Publish release",
+      "line": 51,
+      "path": ".github/workflows/release.yml",
+      "sha256": "00f345b96649a33a16fb9d851ea36d2b8639094c33070d4feaff02414222dbba"
+    },
+    "zc": {
+      "anchor": "func TestEngineZeroCopyNoUnmapRejectsPunchFallback",
+      "line": 727,
+      "path": "internal/queue/engine_test.go",
+      "sha256": "17db30150fb20164d455db4ae652d107d97f924535b369f7e9a917a334a55fa5"
+    }
+  },
+  "unresolved_inputs": [
+    "../ublk-release/SECOND-OPINION.md",
+    "../go-ublk-v1/V1.md"
+  ]
+}
