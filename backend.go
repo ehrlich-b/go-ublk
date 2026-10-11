@@ -56,10 +56,12 @@ type Device struct {
 	leaving atomic.Bool
 	// pendingStop retains the exact STOP receipt across timeout and Close.
 	// While unresolved, queues/char fd stay owned and mutations are refused.
-	pendingStop  completion.ControlResult
-	pendingStart completion.ControlResult
-	startContext context.Context
-	startFailure error
+	pendingStop   completion.ControlResult
+	pendingStart  completion.ControlResult
+	pendingDelete completion.ControlResult
+	deleteFailure error
+	startContext  context.Context
+	startFailure  error
 
 	// done is closed and err set (at most once) when serving ends.
 	doneOnce sync.Once

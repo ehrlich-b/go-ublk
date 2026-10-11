@@ -36,3 +36,22 @@ func PendingControl(err error, operation string, deviceID uint32) ControlResult 
 	}
 	return nil
 }
+
+// submittedControl records whether a request reached the command transport.
+// Errors from acquisition or a permission probe have not submitted the mutation.
+type submittedControl interface {
+	error
+	Operation() string
+	DeviceID() uint32
+	Submitted() bool
+}
+
+// ControlSubmitted treats an unclassified error conservatively. Only explicit
+// evidence that this mutation was not submitted permits a retry by device ID.
+func ControlSubmitted(err error, operation string, deviceID uint32) bool {
+	var receipt submittedControl
+	if errors.As(err, &receipt) {
+		return receipt.Submitted() && receipt.Operation() == operation && receipt.DeviceID() == deviceID
+	}
+	return true
+}

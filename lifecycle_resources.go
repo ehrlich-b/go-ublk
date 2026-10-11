@@ -35,19 +35,23 @@ func (d *Device) abandonQueues() error {
 // rather than freed under a live engine or handler (Critical Bug #19).
 func (d *Device) releaseQueues(timeout time.Duration) error {
 	var errs []error
+	retained := d.runners[:0]
 	deadline := time.Now().Add(timeout)
 	for i, q := range d.runners {
 		if !q.Wait(time.Until(deadline)) {
 			q.Abandon()
 			if !q.Wait(5 * time.Second) {
 				errs = append(errs, fmt.Errorf("queue %d did not exit", i))
+				retained = append(retained, q)
 				continue
 			}
 		}
 		if err := q.Close(); err != nil {
 			errs = append(errs, fmt.Errorf("queue %d: %w", i, err))
+			retained = append(retained, q)
 		}
 	}
+	d.runners = retained
 	if len(errs) == 0 {
 		d.runners = nil
 		if d.charFd >= 0 {

@@ -50,9 +50,10 @@ var ErrClosed = errors.New("ublk controller closed")
 // as a syscall.Errno, or the transport error from io_uring. Use errors.Is on
 // it, e.g. errors.Is(err, syscall.EBUSY).
 type Error struct {
-	Op    string // command name, e.g. "STOP_DEV"
-	DevID uint32
-	Err   error
+	Op        string // command name, e.g. "STOP_DEV"
+	DevID     uint32
+	Err       error
+	submitted bool
 }
 
 func (e *Error) Error() string {
@@ -64,16 +65,27 @@ func (e *Error) Error() string {
 
 func (e *Error) Unwrap() error { return e.Err }
 
+// Operation identifies the requested command.
+func (e *Error) Operation() string { return e.Op }
+
+// DeviceID identifies the device addressed by the request.
+func (e *Error) DeviceID() uint32 { return e.DevID }
+
+// Submitted reports whether the request reached the transport. False means
+// acquisition or a preliminary probe failed before this mutation was submitted.
+func (e *Error) Submitted() bool { return e.submitted }
+
 // IsUnsupported reports whether err means the running kernel does not know
 // the command: EOPNOTSUPP (v7.x) or ENOTSUPP (v6.x drivers).
 func IsUnsupported(err error) bool {
 	return errors.Is(err, syscall.EOPNOTSUPP) || errors.Is(err, ENOTSUPP)
 }
 
-// InFlightError is returned when a command's context ends before the kernel
-// completes it. The command is NOT cancelled: the kernel keeps executing it,
-// and the Controller keeps its ring and buffer alive until the completion
-// arrives. errors.Is(err, context.DeadlineExceeded) (or Canceled) holds.
+// InFlightError retains a command whose final kernel outcome is unknown. It
+// is returned when the caller's context ends first, or the transport returns
+// without a CQE. A timeout is not proof of cancellation: the Controller keeps
+// storage alive while waiting, or quarantines the scratch mapping on an unreaped
+// transport failure. errors.Is preserves the context or original transport error.
 type InFlightError struct {
 	Op    string
 	DevID uint32
@@ -90,6 +102,9 @@ func (e *InFlightError) Error() string {
 
 // Operation identifies the submitted command, including a permission probe.
 func (e *InFlightError) Operation() string { return e.Op }
+
+// Submitted is true because the receipt owns a command handed to the transport.
+func (e *InFlightError) Submitted() bool { return true }
 
 // DeviceID identifies the device addressed by the submitted command.
 func (e *InFlightError) DeviceID() uint32 { return e.DevID }
@@ -426,7 +441,7 @@ func (c *Controller) finish(s *slot, req request, res uring.Result, terr error, 
 	}
 	c.release(s, terr)
 	if o.err != nil {
-		o.err = &Error{Op: req.name, DevID: req.devID, Err: o.err}
+		o.err = &Error{Op: req.name, DevID: req.devID, Err: o.err, submitted: true}
 	}
 	if late {
 		c.logger.Info("abandoned control command completed", "op", req.name, "dev_id", req.devID, "res", o.res, "err", o.err)

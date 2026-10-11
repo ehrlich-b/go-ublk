@@ -82,7 +82,9 @@ func scanDevices(getInfo func(uint32) (*uapi.UblksrvCtrlDevInfo, error)) ([]uint
 // by a server process that never got to run Device.Close — such a device stays
 // registered, cannot serve I/O, and pins the ublk_drv module. A device this
 // process still owns should be torn down with Device.Close instead, which also
-// drains in-flight I/O.
+// drains in-flight I/O. In particular, do not use DeleteDevice to retry a
+// timed-out Device.Close: keep that Device and retry its Close so the original
+// DELETE receipt is reconciled without submitting another command by ID.
 //
 // The STOP step is best effort: a device whose server is already gone is
 // quiesced, and the error STOP_DEV reports for it is not interesting here.

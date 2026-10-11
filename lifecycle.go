@@ -16,6 +16,12 @@ import (
 // a stopped device must be closed and a new one created.
 var ErrStopped = errors.New("ublk: device was stopped; close it and create a new one")
 
+// ErrDeleteOutcomeUnknown means DELETE completed with an error after submission.
+// It may already have removed the device. Close will not send another DELETE
+// against a possibly reused ID; inspect kernel device ownership before reusing
+// that number. The original control error remains wrapped.
+var ErrDeleteOutcomeUnknown = errors.New("ublk: DELETE failed after submission; device identity requires inspection")
+
 // Start begins serving I/O requests for a device created with Create().
 // Cancelling ctx later stops the device gracefully, like Stop.
 // Returns an error if the device is already started, stopped or closed.
@@ -120,6 +126,9 @@ func (d *Device) Stop() error {
 }
 
 func (d *Device) stopLocked() error {
+	if err := d.deleteMutationGuardLocked(); err != nil {
+		return err
+	}
 	if d.pendingStart != nil {
 		if err := d.reconcileStartLocked(); err != nil {
 			return err
@@ -202,9 +211,12 @@ func (d *Device) completeStopLocked() error {
 	return nil
 }
 
-// Only Stop/Close may reconcile a pending STOP. Other mutations must wait,
-// including after a late success but before the queues have been released.
+// Lifecycle mutations must wait until Start/Stop/Close reconcile the pending
+// operation, including after a late success but before resources are released.
 func (d *Device) stopMutationGuardLocked() error {
+	if err := d.deleteMutationGuardLocked(); err != nil {
+		return err
+	}
 	if d.pendingStart != nil {
 		return fmt.Errorf("START_DEV outcome pending; retry Start, Stop or Close: %w", d.pendingStart)
 	}
@@ -214,8 +226,23 @@ func (d *Device) stopMutationGuardLocked() error {
 	return nil
 }
 
+// Only Close can reconcile DELETE. A final error is terminal for this handle:
+// a cancelled DEL may have removed its target before the wait was interrupted.
+func (d *Device) deleteMutationGuardLocked() error {
+	if d.pendingDelete != nil {
+		return fmt.Errorf("DEL_DEV outcome pending; retry Close before reusing the device ID: %w", d.pendingDelete)
+	}
+	if d.deleteFailure != nil {
+		return errors.Join(ErrDeleteOutcomeUnknown, d.deleteFailure)
+	}
+	return nil
+}
+
 // Close performs full cleanup: stops the device if it is running, then deletes
-// it. After Close the device cannot be reused. Close on a detached device only
+// it. A pending DELETE is reconciled by retrying Close, without resubmission.
+// A final DELETE error after submission returns ErrDeleteOutcomeUnknown and
+// quarantines this handle, since the device ID could already be reused.
+// After successful Close the device cannot be reused. Close on a detached device only
 // releases this process's handle; the kernel device stays for Recover.
 func (d *Device) Close() error {
 	if d == nil {
@@ -223,6 +250,22 @@ func (d *Device) Close() error {
 	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
+	if d.pendingDelete != nil {
+		resolved, err := completion.ReconcileControl(d.pendingDelete)
+		if !resolved {
+			return d.deleteMutationGuardLocked()
+		}
+		d.pendingDelete = nil
+		if err != nil {
+			d.deleteFailure = err
+			return d.deleteMutationGuardLocked()
+		}
+		d.completeCloseLocked()
+		return nil
+	}
+	if d.deleteFailure != nil {
+		return d.deleteMutationGuardLocked()
+	}
 	var startErr error
 	if d.pendingStart != nil {
 		startErr = d.reconcileStartLocked()
@@ -260,14 +303,26 @@ func (d *Device) Close() error {
 	ctx, cancel := context.WithTimeout(context.Background(), d.stopTimeout())
 	defer cancel()
 	if err := controller.DelDev(ctx, d.ID); err != nil {
+		if pending := completion.PendingControl(err, "DEL_DEV", d.ID); pending != nil {
+			d.pendingDelete = pending
+		} else if completion.ControlSubmitted(err, "DEL_DEV", d.ID) {
+			d.deleteFailure = err
+		}
+		if guarded := d.deleteMutationGuardLocked(); guarded != nil {
+			return errors.Join(startErr, guarded)
+		}
 		return errors.Join(startErr, fmt.Errorf("failed to delete device: %w", err))
 	}
+	d.completeCloseLocked()
+	return startErr
+}
+
+func (d *Device) completeCloseLocked() {
 	d.state = DeviceStateClosed
 	d.finish(nil)
 	if d.options != nil && d.options.Logger != nil {
 		d.options.Logger.Printf("Device %s closed", d.Path)
 	}
-	return startErr
 }
 
 // This private seam drives the high-level lifecycle through a fake control

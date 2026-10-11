@@ -16,25 +16,27 @@ import (
 )
 
 type Device struct {
-	ID           uint32
-	Path         string
-	mu           sync.Mutex
-	state        DeviceState
-	queues       int
-	charFd       int
-	runners      []deviceQueue
-	unwatch      chan struct{}
-	leaving      atomic.Bool
-	pendingStop  completion.ControlResult
-	pendingStart completion.ControlResult
-	startContext context.Context
-	startFailure error
-	doneOnce     sync.Once
-	done         chan struct{}
-	err          error
-	params       DeviceParams
-	options      *Options
-	metrics      *Metrics
+	ID            uint32
+	Path          string
+	mu            sync.Mutex
+	state         DeviceState
+	queues        int
+	charFd        int
+	runners       []deviceQueue
+	unwatch       chan struct{}
+	leaving       atomic.Bool
+	pendingStop   completion.ControlResult
+	pendingStart  completion.ControlResult
+	pendingDelete completion.ControlResult
+	deleteFailure error
+	startContext  context.Context
+	startFailure  error
+	doneOnce      sync.Once
+	done          chan struct{}
+	err           error
+	params        DeviceParams
+	options       *Options
+	metrics       *Metrics
 }
 
 type DeviceParams struct{ SafeStop bool }

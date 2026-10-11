@@ -64,3 +64,31 @@ func TestPendingControlRequiresExactOperationAndDevice(t *testing.T) {
 		}
 	}
 }
+
+type submittedReply struct {
+	controlReply
+	submitted bool
+}
+
+func (p *submittedReply) Submitted() bool { return p.submitted }
+func TestControlSubmittedRequiresEvidenceForRetry(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		err  error
+		op   string
+		id   uint32
+		want bool
+	}{
+		{"submitted", &submittedReply{submitted: true}, "STOP_DEV", 7, true},
+		{"before submission", &submittedReply{}, "STOP_DEV", 7, false},
+		{"probe", &submittedReply{submitted: true}, "START_DEV", 7, false},
+		{"other device", &submittedReply{submitted: true}, "STOP_DEV", 8, false},
+		{"unclassified", syscall.EIO, "DEL_DEV", 7, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := ControlSubmitted(tc.err, tc.op, tc.id); got != tc.want {
+				t.Fatalf("submitted=%v want %v", got, tc.want)
+			}
+		})
+	}
+}

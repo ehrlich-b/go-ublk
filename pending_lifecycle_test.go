@@ -31,6 +31,7 @@ type lifecycleReply struct {
 	reaped bool
 }
 
+func (p *lifecycleReply) Submitted() bool       { return true }
 func (p *lifecycleReply) Operation() string     { return p.op }
 func (p *lifecycleReply) DeviceID() uint32      { return p.id }
 func (p *lifecycleReply) Error() string         { return p.op + " pending" }
@@ -274,5 +275,87 @@ func TestLifecycleStartupKeepsHandleWhenCleanupPending(t *testing.T) {
 	l.startPending.finish(nil, true)
 	if err := got.Close(); err != nil || l.starts != 1 || l.stops != 1 || l.deletes != 1 {
 		t.Fatalf("startup cleanup retry: %v", err)
+	}
+}
+
+func TestLifecyclePendingDeleteNeverResubmits(t *testing.T) {
+	d, l := newLifecycleFixture(t, false)
+	if err := d.Start(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	l.deletePending = &lifecycleReply{op: "DEL_DEV", id: 7, done: make(chan struct{})}
+	l.deleteReply = l.deletePending
+	if err := d.Close(); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatal(err)
+	}
+	for i := 0; i < 3; i++ {
+		if err := d.Close(); !errors.Is(err, context.DeadlineExceeded) {
+			t.Fatal(err)
+		}
+		if l.deletes != 1 || d.State() == DeviceStateClosed {
+			t.Fatalf("pending DELETE resubmitted or forgot identity: deletes=%d state=%s", l.deletes, d.State())
+		}
+	}
+}
+
+func TestLifecyclePendingDeleteLateSuccessClosesExactlyOnce(t *testing.T) {
+	d, l := newLifecycleFixture(t, false)
+	if err := d.Start(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	l.deletePending = &lifecycleReply{op: "DEL_DEV", id: 7, done: make(chan struct{})}
+	l.deleteReply = l.deletePending
+	if err := d.Close(); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatal(err)
+	}
+	if l.owners != 0 || l.mappedBytes != 0 || d.charFd != -1 {
+		t.Fatal("DELETE preceded queue cleanup")
+	}
+	l.deletePending.finish(nil, true)
+	if err := d.Stop(); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("Stop must direct DELETE reconciliation to Close: %v", err)
+	}
+	if err := d.Start(context.Background()); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatal(err)
+	}
+	if err := d.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.Close(); err != nil || l.deletes != 1 || l.starts != 1 || l.stops != 1 || d.State() != DeviceStateClosed {
+		t.Fatalf("DELETE repeated: %v", err)
+	}
+}
+func TestLifecyclePendingDeleteFinalFailureQuarantinesIdentity(t *testing.T) {
+	for _, result := range []error{syscall.EIO, errors.Join(syscall.EINTR, context.DeadlineExceeded)} {
+		t.Run(result.Error(), func(t *testing.T) {
+			d, l := newLifecycleFixture(t, false)
+			l.deletePending = &lifecycleReply{op: "DEL_DEV", id: 7, done: make(chan struct{})}
+			l.deleteReply = l.deletePending
+			_ = d.Close()
+			l.deletePending.finish(result, true)
+			for _, call := range []func() error{d.Close, d.Close, d.Stop, func() error { return d.Start(context.Background()) }} {
+				if err := call(); !errors.Is(err, ErrDeleteOutcomeUnknown) || !errors.Is(err, result) {
+					t.Fatalf("lost DELETE final failure: %v", err)
+				}
+			}
+			if l.deletes != 1 || l.starts != 0 || l.stops != 0 {
+				t.Fatal("submitted a command against quarantined identity")
+			}
+		})
+	}
+}
+func TestLifecyclePendingDeleteUnreapedFailureStaysPending(t *testing.T) {
+	d, l := newLifecycleFixture(t, false)
+	l.deletePending = &lifecycleReply{op: "DEL_DEV", id: 7, done: make(chan struct{})}
+	l.deleteReply = l.deletePending
+	_ = d.Close()
+	l.deletePending.finish(syscall.EIO, false)
+	for i := 0; i < 3; i++ {
+		if err := d.Close(); !errors.Is(err, context.DeadlineExceeded) || errors.Is(err, ErrDeleteOutcomeUnknown) {
+			t.Fatal(err)
+		}
+	}
+	if l.deletes != 1 || d.State() == DeviceStateClosed {
+		t.Fatal("unreaped DELETE was treated as complete")
 	}
 }
