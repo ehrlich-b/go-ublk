@@ -802,10 +802,11 @@ FORCE:
 
 # Portable lifecycle state/resource fixtures use production transition and
 # cleanup files with platform declarations supplied by the test adapter.
-LIFECYCLE_PORTABLE_FILES = lifecycle.go lifecycle_resources.go errors.go lifecycle_portable_test.go pending_lifecycle_test.go pending_stop_test.go
+LIFECYCLE_PORTABLE_FILES = lifecycle.go lifecycle_resources.go errors.go lifecycle_portable_test.go pending_lifecycle_test.go lifecycle_sequence_test.go lifecycle_race_test.go pending_stop_test.go
 .PHONY: test-lifecycle-portable
 test-lifecycle-portable:
-	$(GOTEST) -count=1 -timeout=30s $(LIFECYCLE_PORTABLE_FILES)
+	$(GOTEST) -count=1 -parallel=2 -timeout=30s $(LIFECYCLE_PORTABLE_FILES)
+	CGO_ENABLED=1 $(GOTEST) -race -count=1 -parallel=2 -timeout=30s $(LIFECYCLE_PORTABLE_FILES)
 
 .PHONY: check-lifecycle-linux
 check-lifecycle-linux:

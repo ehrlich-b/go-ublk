@@ -3,6 +3,8 @@ package ublk
 import (
 	"context"
 	"errors"
+	"fmt"
+	"github.com/ehrlich-b/go-ublk/internal/completion"
 	"os"
 	"sync"
 	"syscall"
@@ -15,20 +17,22 @@ import (
 type lifecycleLedger struct {
 	mu                                         sync.Mutex
 	starts, stops, deletes, controllers, rings int
-	owners, mappedBytes                        int
+	owners, mappedBytes, controlBytes          int
 	fd                                         int
-	startReply, deleteReply                    error
+	startReply, stopReply, deleteReply         error
 	startPending, deletePending                *lifecycleReply
-	failQueue                                  int
+	failQueue, failCreateQueue, holdQueue      int
+	failOpen                                   bool
 	queues                                     []*fixtureQueue
 }
 
 type lifecycleReply struct {
-	op     string
-	id     uint32
-	done   chan struct{}
-	result error
-	reaped bool
+	op      string
+	id      uint32
+	done    chan struct{}
+	result  error
+	reaped  bool
+	retired chan struct{}
 }
 
 func (p *lifecycleReply) Submitted() bool       { return true }
@@ -68,17 +72,22 @@ func (l *lifecycleLedger) controller() (lifecycleController, error) {
 	defer l.mu.Unlock()
 	l.controllers++
 	l.rings++
+	l.controlBytes += 8192
 	return &lifecyclePeer{l: l}, nil
 }
 func (p *lifecyclePeer) StartDev(context.Context, uint32, int) error {
-	p.l.starts++
+	if completion.ControlSubmitted(p.l.startReply, "START_DEV", 7) {
+		p.l.starts++
+	}
 	p.pending = p.l.startPending
 	return p.l.startReply
 }
-func (p *lifecyclePeer) StopDev(context.Context, uint32) error           { p.l.stops++; return nil }
+func (p *lifecyclePeer) StopDev(context.Context, uint32) error           { p.l.stops++; return p.l.stopReply }
 func (p *lifecyclePeer) TryStopDev(ctx context.Context, id uint32) error { return p.StopDev(ctx, id) }
 func (p *lifecyclePeer) DelDev(context.Context, uint32) error {
-	p.l.deletes++
+	if completion.ControlSubmitted(p.l.deleteReply, "DEL_DEV", 7) {
+		p.l.deletes++
+	}
 	p.pending = p.l.deletePending
 	return p.l.deleteReply
 }
@@ -86,9 +95,20 @@ func (p *lifecyclePeer) Close() error {
 	if p.pending == nil {
 		p.l.mu.Lock()
 		p.l.rings--
+		p.l.controlBytes -= 8192
 		p.l.mu.Unlock()
 	} else {
-		go func() { <-p.pending.Done(); p.l.mu.Lock(); p.l.rings--; p.l.mu.Unlock() }()
+		p.pending.retired = make(chan struct{})
+		go func() {
+			<-p.pending.Done()
+			p.l.mu.Lock()
+			p.l.rings--
+			if p.pending.Reaped() {
+				p.l.controlBytes -= 8192
+			}
+			p.l.mu.Unlock()
+			close(p.pending.retired)
+		}()
 	}
 	return nil
 }
@@ -98,17 +118,21 @@ type fixtureQueue struct {
 	done     chan struct{}
 	closed   bool
 	startErr error
+	hold     bool
 }
 
 func (q *fixtureQueue) Start() error { return q.startErr }
 func (q *fixtureQueue) Abandon() {
+	if q.hold {
+		return
+	}
 	select {
 	case <-q.done:
 	default:
 		close(q.done)
 	}
 }
-func (q *fixtureQueue) Wait(time.Duration) bool { return true }
+func (q *fixtureQueue) Wait(time.Duration) bool { return !q.hold }
 func (q *fixtureQueue) Close() error {
 	if q.closed {
 		return errors.New("duplicate queue release")
@@ -135,7 +159,7 @@ func newLifecycleFixture(t *testing.T, pendingStart bool) (*Device, *lifecycleLe
 	if err != nil {
 		t.Fatal(err)
 	}
-	l := &lifecycleLedger{fd: fd, failQueue: -1}
+	l := &lifecycleLedger{fd: fd, failQueue: -1, failCreateQueue: -1, holdQueue: -1}
 	d := &Device{ID: 7, state: DeviceStateCreated, charFd: -1, queues: 3, done: make(chan struct{}), options: &Options{StopTimeout: time.Millisecond}}
 	if pendingStart {
 		l.startPending = &lifecycleReply{op: "START_DEV", id: 7, done: make(chan struct{})}
@@ -145,17 +169,11 @@ func newLifecycleFixture(t *testing.T, pendingStart bool) (*Device, *lifecycleLe
 	origStart := fixtureStartQueues
 	createLifecycleController = l.controller
 	fixtureStartQueues = func(d *Device) error {
+		if l.failOpen {
+			return syscall.EACCES
+		}
 		d.charFd = l.fd
-		return d.startQueueOwners(func(i int) (deviceQueue, error) {
-			q := &fixtureQueue{l: l, done: make(chan struct{})}
-			if i == l.failQueue {
-				q.startErr = syscall.ENOMEM
-			}
-			l.owners++
-			l.mappedBytes += 4096
-			l.queues = append(l.queues, q)
-			return q, nil
-		})
+		return d.startQueueOwners(l.newQueue)
 	}
 	installLifecyclePlatformFixture(t, d, l)
 	t.Cleanup(func() {
@@ -178,6 +196,41 @@ func newLifecycleFixture(t *testing.T, pendingStart bool) (*Device, *lifecycleLe
 	})
 	return d, l
 }
+func (l *lifecycleLedger) newQueue(i int) (deviceQueue, error) {
+	if i == l.failCreateQueue {
+		return nil, syscall.ENOMEM
+	}
+	q := &fixtureQueue{l: l, done: make(chan struct{}), hold: i == l.holdQueue}
+	if i == l.failQueue {
+		q.startErr = syscall.ENOMEM
+	}
+	l.owners++
+	l.mappedBytes += 4096
+	l.queues = append(l.queues, q)
+	return q, nil
+}
+
+func (p *lifecycleReply) awaitRetirement(t *testing.T) {
+	t.Helper()
+	if p.retired == nil {
+		return
+	}
+	select {
+	case <-p.retired:
+	case <-time.After(time.Second):
+		t.Fatal("fake control storage did not retire")
+	}
+}
+
+func (l *lifecycleLedger) checkControlStorage(t *testing.T, rings, bytes int) {
+	t.Helper()
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.rings != rings || l.controlBytes != bytes {
+		t.Fatalf("control storage rings/bytes=%d/%d; want %d/%d", l.rings, l.controlBytes, rings, bytes)
+	}
+}
+
 func assertStartOwned(t *testing.T, d *Device, l *lifecycleLedger) {
 	t.Helper()
 	if d.charFd != l.fd || l.owners != 3 || l.mappedBytes != 12288 || l.starts != 1 || l.stops != 0 || l.deletes != 0 {
@@ -357,5 +410,151 @@ func TestLifecyclePendingDeleteUnreapedFailureStaysPending(t *testing.T) {
 	}
 	if l.deletes != 1 || d.State() == DeviceStateClosed {
 		t.Fatal("unreaped DELETE was treated as complete")
+	}
+}
+
+type beforeSubmissionReply struct {
+	op    string
+	cause error
+}
+
+func (p *beforeSubmissionReply) Error() string     { return p.cause.Error() }
+func (p *beforeSubmissionReply) Unwrap() error     { return p.cause }
+func (p *beforeSubmissionReply) Submitted() bool   { return false }
+func (p *beforeSubmissionReply) Operation() string { return p.op }
+func (p *beforeSubmissionReply) DeviceID() uint32  { return 7 }
+
+func TestLifecyclePartialQueueSetupCountsEveryOwner(t *testing.T) {
+	for _, creation := range []bool{false, true} {
+		for index := 0; index < 3; index++ {
+			t.Run(fmt.Sprintf("create=%v/queue=%d", creation, index), func(t *testing.T) {
+				d, l := newLifecycleFixture(t, false)
+				if creation {
+					l.failCreateQueue = index
+				} else {
+					l.failQueue = index
+				}
+				if err := d.Start(context.Background()); !errors.Is(err, syscall.ENOMEM) {
+					t.Fatal(err)
+				}
+				acquired := index + 1
+				if creation {
+					acquired = index
+				}
+				if len(l.queues) != acquired || l.owners != 0 || l.mappedBytes != 0 || l.starts != 0 || d.charFd != -1 {
+					t.Fatalf("partial setup ledger: acquired=%d expected=%d owners=%d bytes=%d starts=%d fd=%d", len(l.queues), acquired, l.owners, l.mappedBytes, l.starts, d.charFd)
+				}
+				l.checkControlStorage(t, 0, 0)
+				if err := d.Close(); err != nil || l.deletes != 1 {
+					t.Fatalf("partial setup cleanup: %v", err)
+				}
+			})
+		}
+	}
+}
+func TestLifecycleHeldQueuePreventsDeleteAndDuplicateRelease(t *testing.T) {
+	d, l := newLifecycleFixture(t, false)
+	l.holdQueue, l.failQueue = 0, 1
+	if err := d.Start(context.Background()); !errors.Is(err, syscall.ENOMEM) {
+		t.Fatal(err)
+	}
+	if l.owners != 1 || l.mappedBytes != 4096 || len(d.runners) != 1 || d.charFd != l.fd {
+		t.Fatal("lost held queue ownership")
+	}
+	if err := d.Close(); err == nil || l.deletes != 0 || l.owners != 1 {
+		t.Fatal("DELETE while queue owner still active")
+	}
+	l.queues[0].hold = false
+	if err := d.Close(); err != nil || l.owners != 0 || l.mappedBytes != 0 || l.deletes != 1 || d.charFd != -1 {
+		t.Fatalf("retained owner cleanup: %v", err)
+	}
+}
+func TestLifecycleErrorsBeforeSubmissionReleaseResources(t *testing.T) {
+	for _, mode := range []string{"controller", "open", "probe"} {
+		t.Run(mode, func(t *testing.T) {
+			d, l := newLifecycleFixture(t, false)
+			switch mode {
+			case "controller":
+				createLifecycleController = func() (lifecycleController, error) { return nil, syscall.EACCES }
+			case "open":
+				l.failOpen = true
+			case "probe":
+				l.startReply = &beforeSubmissionReply{op: "START_DEV", cause: syscall.EACCES}
+			}
+			if err := d.Start(context.Background()); !errors.Is(err, syscall.EACCES) {
+				t.Fatal(err)
+			}
+			if l.starts != 0 || l.owners != 0 || l.mappedBytes != 0 || d.charFd != -1 {
+				t.Fatal("pre-submission error acquired pending START ownership")
+			}
+			l.checkControlStorage(t, 0, 0)
+		})
+	}
+}
+func TestLifecycleDeleteBeforeSubmissionAllowsRetry(t *testing.T) {
+	d, l := newLifecycleFixture(t, false)
+	l.deleteReply = &beforeSubmissionReply{op: "DEL_DEV", cause: syscall.EACCES}
+	if err := d.Close(); !errors.Is(err, syscall.EACCES) || errors.Is(err, ErrDeleteOutcomeUnknown) {
+		t.Fatal(err)
+	}
+	l.deleteReply = nil
+	if err := d.Close(); err != nil || l.deletes != 1 {
+		t.Fatalf("DELETE pre-submission retry: %v count=%d", err, l.deletes)
+	}
+	l.checkControlStorage(t, 0, 0)
+}
+func TestLifecycleSubmittedDeleteFailureDoesNotRetry(t *testing.T) {
+	d, l := newLifecycleFixture(t, false)
+	l.deleteReply = errors.Join(syscall.EINTR, context.DeadlineExceeded)
+	for _, call := range []func() error{d.Close, d.Close, d.Stop} {
+		if err := call(); !errors.Is(err, ErrDeleteOutcomeUnknown) || !errors.Is(err, syscall.EINTR) || !errors.Is(err, context.DeadlineExceeded) {
+			t.Fatal(err)
+		}
+	}
+	if l.deletes != 1 {
+		t.Fatal("reaped DELETE cancellation was resubmitted")
+	}
+}
+func TestLifecycleSafeStopAfterLateStartKeepsBusyDevice(t *testing.T) {
+	d, l := newLifecycleFixture(t, true)
+	d.params.SafeStop = true
+	_ = d.Start(context.Background())
+	l.startPending.finish(nil, true)
+	l.stopReply = syscall.EBUSY
+	if err := d.Close(); !errors.Is(err, ErrDeviceBusy) {
+		t.Fatal(err)
+	}
+	if d.State() != DeviceStateRunning || l.owners != 3 || l.mappedBytes != 12288 || d.charFd != l.fd || l.deletes != 0 {
+		t.Fatal("busy late-start device released")
+	}
+	l.stopReply = nil
+	if err := d.Close(); err != nil || l.starts != 1 || l.stops != 2 || l.deletes != 1 {
+		t.Fatalf("safe stop retry: %v", err)
+	}
+}
+func TestLifecycleControlTeardownRetainsSubmittedStorage(t *testing.T) {
+	for _, reaped := range []bool{false, true} {
+		t.Run(fmt.Sprintf("reaped=%v", reaped), func(t *testing.T) {
+			d, l := newLifecycleFixture(t, true)
+			_ = d.Start(context.Background())
+			l.checkControlStorage(t, 1, 8192)
+			l.startPending.finish(nil, reaped)
+			l.startPending.awaitRetirement(t)
+			bytes := 8192
+			if reaped {
+				bytes = 0
+			}
+			l.checkControlStorage(t, 0, bytes)
+			if reaped {
+				if err := d.Close(); err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				if err := d.Close(); err == nil {
+					t.Fatal("unknown START cleaned up")
+				}
+				assertStartOwned(t, d, l)
+			}
+		})
 	}
 }

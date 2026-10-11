@@ -14,16 +14,14 @@ func installLifecyclePlatformFixture(t *testing.T, d *Device, l *lifecycleLedger
 	// the default kernel affinity probe and never open /dev/ublk-control.
 	d.params.CPUAffinity = []int{0}
 	origOpen, origQueue := openDeviceChar, createDeviceQueue
-	openDeviceChar = func(string) (int, error) { return l.fd, nil }
-	createDeviceQueue = func(config queue.QueueConfig) (deviceQueue, error) {
-		q := &fixtureQueue{l: l, done: make(chan struct{})}
-		if int(config.QueueID) == l.failQueue {
-			q.startErr = syscall.ENOMEM
+	openDeviceChar = func(string) (int, error) {
+		if l.failOpen {
+			return -1, syscall.EACCES
 		}
-		l.owners++
-		l.mappedBytes += 4096
-		l.queues = append(l.queues, q)
-		return q, nil
+		return l.fd, nil
+	}
+	createDeviceQueue = func(config queue.QueueConfig) (deviceQueue, error) {
+		return l.newQueue(int(config.QueueID))
 	}
 	t.Cleanup(func() { openDeviceChar = origOpen; createDeviceQueue = origQueue })
 }

@@ -151,6 +151,9 @@ func (d *Device) stopLocked() error {
 		d.pendingStop = nil
 		if err != nil {
 			d.leaving.Store(false)
+			if d.params.SafeStop && errors.Is(err, syscall.EBUSY) {
+				return errors.Join(ErrDeviceBusy, err)
+			}
 			return fmt.Errorf("previous stop failed: %w", err)
 		}
 		return d.completeStopLocked()
