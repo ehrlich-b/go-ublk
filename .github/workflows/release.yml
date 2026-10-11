@@ -55,6 +55,6 @@ jobs:
           flags=()
           version="${GITHUB_REF_NAME%%+*}"
           if [[ "$version" == *-* ]]; then
-            flags+=(--prerelease)
+            flags+=(--prerelease --latest=false)
           fi
           gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes-file notes.md --verify-tag "${flags[@]}"

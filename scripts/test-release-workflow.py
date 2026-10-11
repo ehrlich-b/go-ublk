@@ -58,6 +58,7 @@ class ReleaseWorkflowTests(unittest.TestCase):
                 self.assertIn("--verify-tag", args)
                 self.assertEqual(args[args.index("--notes-file") + 1], "notes.md")
                 self.assertEqual("--prerelease" in args, prerelease)
+                self.assertEqual("--latest=false" in args, prerelease)
 
     def test_prereleases_use_base_changelog(self):
         stable = self.notes("v0.3.0")

@@ -11,7 +11,41 @@ go-ublk is pre-1.0. Releases are git tags on [GitHub](https://github.com/ehrlich
 
 Before 1.0, minor releases may change the API. Previous-version code keeps compiling where practical; obsolete fields remain documented no-ops for one release. Incorrect behavior is fixed. Notes identify changes, with integrity and teardown fixes called out as upgrade reasons.
 
-Experimental APIs have no compatibility promise before v1. This includes `RequestHandle`/`RequestHandlerFunc`, `NonBlockingDeclarer`, pool/auto/adaptive dispatch, and the advanced modes marked experimental in the [feature inventory](https://github.com/ehrlich-b/go-ublk/blob/main/docs/FEATURES.md).
+### Pre-v1 release policy
+
+A v0.x minor release is a versioned, tested snapshot with documented behavior,
+migration steps and known limits. It promises that the published source and
+evidence identify the same candidate, and that applicable correctness and
+cleanup gates pass within the stated support scope. It does not promise stable
+source/API/ABI compatibility between minor releases. Safety defects on enabled
+paths must be repaired or have an explicit supported-use restriction and known
+issue; an experimental label alone does not waive an integrity or lifetime bug.
+Pin an exact version and read [MIGRATING.md](https://github.com/ehrlich-b/go-ublk/blob/main/MIGRATING.md)
+and its changelog before changing versions. Goroutine remains the v0.3.0 default;
+no new performance-parity claim is part of this release.
+
+Release candidates use `v0.3.0-rc.1`, `v0.3.0-rc.2`, and so on; beta/alpha tags
+use the same SemVer prerelease form. Tags are immutable candidate identities.
+Preview `scripts/release-notes.sh v0.3.0` and `scripts/release-notes.sh v0.3.0-rc.1`
+locally and run `python3 scripts/test-release-workflow.py` before tagging.
+The workflow uses the base version's notes, passes `--prerelease --latest=false`
+for prereleases, and publishes a regular release for `v0.3.0`. An RC receipt
+qualifies the final tag only if the executable source/binary identities still
+match; changed executables require new receipts. Tagging and publication remain
+the maintainer's actions.
+
+The existing broad kernel-matrix and mounted-systemd release gates below are
+retained. The [30-minute forge correctness packet](https://github.com/ehrlich-b/go-ublk/blob/main/docs/V03-KERNEL-TEST-PLAN.md)
+is a bounded candidate check on one kernel, not an exception to those gates.
+Bind new receipts to the post-fix SHA; v0.2.0 matrix/arm64 evidence remains
+historical until repeated on this candidate. Record skips and failures explicitly:
+an unavailable driver, disabled io_uring or missing feature is not a PASS.
+Native Go 1.25 qualification remains required; a Go 1.26.9 cross-build is a
+separate check. Withhold the final tag while an applicable correctness or
+ownership gate is unresolved. Performance experiments can remain opt-in without
+blocking a correctness release that makes no new performance claim.
+
+Experimental APIs have no compatibility promise before v1. This includes `RequestHandle`/`RequestHandlerFunc`, `WriteZeroesNoUnmapBackend`, `NonBlockingDeclarer`, pool/auto/adaptive dispatch, and the advanced modes marked experimental in the [feature inventory](https://github.com/ehrlich-b/go-ublk/blob/main/docs/FEATURES.md).
 
 ## How releases are made
 
@@ -20,7 +54,7 @@ Release gates and recorded evidence:
 1. `make release-check`: formatting, `go vet`, unit/race tests, and extended UAPI-decoder/queue-engine fuzzing.
 2. [`test/matrix`](https://github.com/ehrlich-b/go-ublk/tree/main/test/matrix) boots ublk-suite across mainline 6.0-7.3-rc and major distribution kernels. Tests must pass where ublk is available, except documented kernel failures. Commit-pinned results in `site/data/matrix.json` populate the [compatibility matrix](/reference/matrix/).
 3. Test shipped systemd units with a mounted filesystem, verifying writer, crash, and upgrade handoff; require zero I/O errors.
-4. Tag the release. Tag pushes rerun CI and publish the version's [CHANGELOG.md](https://github.com/ehrlich-b/go-ublk/blob/main/CHANGELOG.md) section through `scripts/release-notes.sh vX.Y.Z`, falling back to this page for older versions; missing sections fail. Tags with prerelease suffixes (`-rc.N`, `-beta.N`, etc.) publish as GitHub prereleases and use the base version's notes.
+4. Tag the release. Tag pushes rerun CI and publish the version's [CHANGELOG.md](https://github.com/ehrlich-b/go-ublk/blob/main/CHANGELOG.md) section through `scripts/release-notes.sh vX.Y.Z`, falling back to this page for older versions; missing sections fail. Tags with prerelease suffixes (`-rc.N`, `-beta.N`, etc.) publish as GitHub prereleases with `--latest=false` and use the base version's notes.
 
 Release notes put integrity and teardown fixes first.
 
