@@ -799,3 +799,16 @@ help:
 	@echo "  make vm-kernel-switch VER=6.8.0-31  Switch to specific kernel"
 
 FORCE:
+
+# Portable lifecycle state/resource fixtures use production transition and
+# cleanup files with platform declarations supplied by the test adapter.
+LIFECYCLE_PORTABLE_FILES = lifecycle.go lifecycle_resources.go errors.go lifecycle_portable_test.go pending_lifecycle_test.go pending_stop_test.go
+.PHONY: test-lifecycle-portable
+test-lifecycle-portable:
+	$(GOTEST) -count=1 -timeout=30s $(LIFECYCLE_PORTABLE_FILES)
+
+.PHONY: check-lifecycle-linux
+check-lifecycle-linux:
+	@mkdir -p $(DISPATCH_VM_DIR)
+	GOOS=linux GOARCH=amd64 CGO_ENABLED=0 $(GOTEST) -c -o $(DISPATCH_VM_DIR)/ublk.test .
+	GOOS=linux GOARCH=amd64 CGO_ENABLED=0 $(GOTEST) -c -o $(DISPATCH_VM_DIR)/ctrl.test ./internal/ctrl

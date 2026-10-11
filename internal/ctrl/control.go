@@ -88,6 +88,12 @@ func (e *InFlightError) Error() string {
 	return fmt.Sprintf("ublk %s dev %d: %v (command still running in the kernel)", e.Op, e.DevID, e.Err)
 }
 
+// Operation identifies the submitted command, including a permission probe.
+func (e *InFlightError) Operation() string { return e.Op }
+
+// DeviceID identifies the device addressed by the submitted command.
+func (e *InFlightError) DeviceID() uint32 { return e.DevID }
+
 func (e *InFlightError) Unwrap() error { return e.Err }
 
 // Done is closed when the abandoned command's transport returns. Reaped must
@@ -315,7 +321,7 @@ func (c *Controller) exec(ctx context.Context, req request) (int32, error) {
 	if ctx.Done() == nil {
 		res, terr := s.ring.SubmitCtrlCmd(req.op, &cmd, 0)
 		o := c.finish(s, req, res, terr, payload, false)
-		return o.res, o.err
+		return o.res, controlOutcome(req, res, o.err)
 	}
 
 	// The submit runs on its own goroutine, which owns the slot until the
@@ -337,6 +343,9 @@ func (c *Controller) exec(ctx context.Context, req request) (int32, error) {
 		}
 		mu.Lock()
 		result = c.finish(s, req, res, terr, payload, abandoned != nil)
+		if abandoned == nil {
+			result.err = controlOutcome(req, res, result.err)
+		}
 		finished = true
 		if abandoned != nil {
 			abandoned.result = result.err
@@ -362,6 +371,18 @@ func (c *Controller) exec(ctx context.Context, req request) (int32, error) {
 	return 0, abandoned
 }
 
+// controlOutcome retains uncertainty even if the transport returned before
+// exec observed the deadline. No final CQE means no safe conflicting mutation.
+func controlOutcome(req request, res uring.Result, err error) error {
+	if res != nil {
+		return err
+	}
+	pending := &InFlightError{Op: req.name, DevID: req.devID, Err: err,
+		done: make(chan struct{}), result: err}
+	close(pending.done)
+	return pending
+}
+
 // ctxRing is a ring that can cancel an in-flight control command when its
 // context ends: it submits IORING_OP_ASYNC_CANCEL, which signals the io-wq
 // worker so interruptible kernel waits (START_DEV and END_USER_RECOVERY
@@ -380,6 +401,9 @@ type ctxRing interface {
 // (a reaped cancellation); only a nil Result with an error leaves the
 // command's fate unknown and retires the slot.
 func (c *Controller) finish(s *slot, req request, res uring.Result, terr error, payload []byte, late bool) outcome {
+	if res == nil && terr == nil {
+		terr = syscall.EIO // A transport return without a CQE cannot prove success.
+	}
 	var cancelled error
 	if res != nil && terr != nil {
 		c.logger.Debug("control command cancelled and reaped", "op", req.name, "dev_id", req.devID, "res", res.Value(), "err", terr)

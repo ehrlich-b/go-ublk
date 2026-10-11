@@ -3,6 +3,7 @@ package completion
 import (
 	"context"
 	"errors"
+	"fmt"
 	"syscall"
 	"testing"
 )
@@ -13,6 +14,8 @@ type controlReply struct {
 	reaped bool
 }
 
+func (p *controlReply) Operation() string     { return "STOP_DEV" }
+func (p *controlReply) DeviceID() uint32      { return 7 }
 func (p *controlReply) Error() string         { return "pending STOP" }
 func (p *controlReply) Done() <-chan struct{} { return p.done }
 func (p *controlReply) Result() error         { return p.err }
@@ -44,5 +47,20 @@ func TestControlCompletionRequiresFinalKernelResult(t *testing.T) {
 				t.Fatalf("wrong final outcome: %v", err)
 			}
 		})
+	}
+}
+
+func TestPendingControlRequiresExactOperationAndDevice(t *testing.T) {
+	p := &controlReply{done: make(chan struct{})}
+	for _, tc := range []struct {
+		op   string
+		id   uint32
+		want bool
+	}{
+		{"STOP_DEV", 7, true}, {"START_DEV", 7, false}, {"DEL_DEV", 7, false}, {"STOP_DEV", 8, false},
+	} {
+		if got := PendingControl(fmt.Errorf("wrapped: %w", p), tc.op, tc.id); (got != nil) != tc.want {
+			t.Fatalf("%s/%d: got %v", tc.op, tc.id, got)
+		}
 	}
 }
