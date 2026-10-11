@@ -44,6 +44,9 @@ Ordering rules that cost real bugs to learn:
 - Memory the kernel or a handler may still touch is leaked, never freed: a
   `Queue` unmaps only after every engine has exited and no handler holds a
   request (#19).
+- The caller owns the backend. It may close it only after successful device
+  teardown; a timeout or error can leave handlers or file I/O using it. The
+  loop example's cleanup goroutine owns both operations in that order.
 
 ## The engine (internal/queue)
 

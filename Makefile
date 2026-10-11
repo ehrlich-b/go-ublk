@@ -199,6 +199,8 @@ test-dispatch-portable:
 	CGO_ENABLED=1 $(GOTEST) -race $(PORTABLE_PACKAGES)
 	$(GOTEST) metrics.go metrics_test.go metrics_percentile_test.go
 	CGO_ENABLED=1 $(GOTEST) -race metrics.go metrics_test.go metrics_percentile_test.go
+	$(GOTEST) examples/ublk-loop/shutdown.go examples/ublk-loop/shutdown_test.go
+	CGO_ENABLED=1 $(GOTEST) -race examples/ublk-loop/shutdown.go examples/ublk-loop/shutdown_test.go
 
 test-perf-cleanup:
 	bash -n scripts/perf-profile.sh

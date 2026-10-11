@@ -144,3 +144,8 @@ Both examples share one non-obvious shutdown rule, and copying it matters:
 in-flight I/O before `STOP_DEV` returns, and only the running I/O goroutines can
 complete that drain. `Close()` stops them itself, in the right order. Cancelling
 first strands the in-flight requests and hangs teardown on a busy device.
+
+The caller owns the backend. Close it only after `Device.Close` or `Detach`
+succeeds. A cleanup timeout or error can leave device I/O using the backend.
+The loop example gives its cleanup goroutine ownership of the backend, so
+returning after its backstop expires cannot close the file beneath teardown.

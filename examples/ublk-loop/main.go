@@ -9,6 +9,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"log"
@@ -69,9 +70,8 @@ func main() {
 	if err != nil {
 		log.Fatalf("open %s: %v", *path, err)
 	}
-	// The device does not own the backend: Device.Close() tears down the kernel
-	// device and leaves the backend alone, so closing it is the caller's job.
-	defer backend.Close()
+	// The device does not own the backend. shutdownLoop owns its cleanup:
+	// returning from main must not close it beneath pending device teardown.
 
 	params := ublk.DefaultParams(backend)
 	params.QueueDepth = *queueDepth
@@ -107,8 +107,7 @@ func main() {
 
 	options := &ublk.Options{Logger: stderrLogger{verbose: *verbose}}
 
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	ctx := context.Background()
 
 	var device *ublk.Device
 	if *recovery {
@@ -156,7 +155,7 @@ func main() {
 	// SIGUSR2 with -recovery hands the device to the next server instead of
 	// deleting it: the block device, and anything mounted on it, stays.
 	if sig == syscall.SIGUSR2 && *recovery {
-		if err := device.Detach(); err != nil {
+		if err := shutdownLoop(device.Detach, backend, nil); err != nil {
 			log.Fatalf("detach: %v", err)
 		}
 		fmt.Printf("detached %s; start the new server to take it over\n", device.Path)
@@ -166,22 +165,17 @@ func main() {
 
 	// Close runs STOP_DEV while the queues are still serving, so the kernel
 	// can drain in-flight I/O through them, then deletes the device.
-	done := make(chan struct{})
-	go func() {
-		if err := device.Close(); err != nil {
-			log.Printf("error stopping device: %v", err)
-		}
-		close(done)
-	}()
-
-	// Close() is bounded, but aborting a lot of in-flight I/O legitimately
-	// takes a moment. This backstop only guards against a genuine wedge; if it
-	// fires, the device is still registered — reap it with -del=all.
-	select {
-	case <-done:
-		fmt.Println("device stopped")
-	case <-time.After(15 * time.Second):
+	// This backstop stops waiting without closing the backend or cancelling
+	// the serving context. Failed or pending teardown may still need both;
+	// process exit releases them if cleanup cannot finish.
+	err = shutdownLoop(device.Close, backend, time.After(15*time.Second))
+	switch {
+	case errors.Is(err, errLoopCleanupTimeout):
 		fmt.Println("cleanup timeout, forcing exit (device may be left registered; reap with -del=all)")
+	case err != nil:
+		log.Printf("error stopping device: %v", err)
+	default:
+		fmt.Println("device stopped")
 	}
 }
 
