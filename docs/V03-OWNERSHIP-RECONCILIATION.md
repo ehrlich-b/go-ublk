@@ -1,0 +1,38 @@
+# v0.3 retained control ownership reconciliation
+
+Pinned inputs: v0.3 `04d2988d7a95fe582b7b06a27edd6e9fa51379f0`,
+W6 pending `cba8dc271d63d478c625c937d225c60fbf7234b5`.
+Their common ancestor is `77b8be0b0b01dfd9be08189dc6e3c5ce6a0d9df0`.
+Only the retained lifecycle family is imported; unrelated W6 measurement,
+site, release and batch-copy work is excluded. No upstream was fetched.
+
+## Map recorded before integration
+
+| Operation/resource | v0.3 baseline | W6 pending pin | Intended single owner and baseline assertion |
+| --- | --- | --- | --- |
+| Constructor returned owner | `closeFailedConstructor` returns Device on incomplete cleanup; errors.Join preserves causes | `startCreatedDevice` returns Device unless cleanup reached Closed | Constructor transfers Device to caller on incomplete cleanup; never closes caller backend. `TestFailedConstructorPendingActivationOwnsCleanup`, `TestFailedConstructorRetainsOwnerWhenCleanupControllerFails` |
+| START / late success | `pendingActivation`, Stop/Close reconcile; late success gets background supervision | exact START identity, original serving context, Start/Stop/Close adopt without resubmission | Device retains queues, char fd and receipt; controller retains control storage. `TestLifecyclePendingStartReconcilesWithoutDuplicate`; v0.3 constructor cases |
+| STOP / drain | retained STOP; queues serve until final success | exact STOP/TRY_STOP identity; late EBUSY remains typed; unknown EBUSY stays pending | Device stops before releasing queues; no teardown on timeout/refusal. `TestDevicePendingStopLateSuccessClose`, `TestLifecycleSafeStopUnknownBusyIsPending` |
+| DELETE / identity | Close resubmits after timeout/error | retained DEL; submitted failure quarantines identity, pre-submission failure permits retry | Device alone reconciles exact DELETE; never retries a possibly reused ID. `TestLifecyclePendingDeleteNeverResubmits`, `TestLifecycleSubmittedDeleteFailureDoesNotRetry` |
+| END_USER_RECOVERY | returns acquired Device even on error; retains pending activation | pin still abandons queues and returns nil | Preserve v0.3 acquired owner API; apply command identity and original serving context to END too. `TestFailedConstructorPendingActivationOwnsCleanup/END_USER_RECOVERY` |
+| Backend / NOUNMAP | caller owns backend; preserving-method interface rejects unsafe zeroing; zero-copy fallback never punches | no preserving-method interface | Keep all v0.3 interfaces and data-plane code. `TestBackendNoUnmapRejectsBeforeZeroing`, `TestBackendNoUnmapUsesAllocationPreservingMethod`, `TestLoopNoUnmapRetainsPreallocation` |
+| Queue mappings / char fd | queue release keeps all runners if any failed, risking repeated successful release | released queues removed; only failed owners retained | Device owns each queue exactly once; fd survives every retained queue. `TestLifecycleHeldQueuePreventsDeleteAndDuplicateRelease` |
+| Controller ring / payload | retained while pending, unknown transport quarantines storage | missing CQE becomes pending even without timeout; receipts identify operation and device | Controller owns ring/payload through final CQE or quarantine. `TestPendingControlReportsFinalCQEAndRetainedStorage`, `TestPendingControlImmediateUnreapedTransportIsRetained` |
+| Resize / dispatch | quiesced Resize only; goroutine default, Auto opt-in, modes experimental | unrelated differences in docs | Retain v0.3 API/release limits verbatim. `TestDefaultParams`, dispatch and capacity fixtures; public module compiler probes |
+
+The original v0.3 constructor/STOP/default assertions ran on Linux Go 1.27.2
+before any source change (JSON log: private `.scratch/logs/baseline-ownership.jsonl`).
+All selected tests executed and passed. W6 assertions above are imported next,
+not claimed as baseline execution. The older receipts do not qualify this candidate.
+
+## Boundaries
+
+No fixture creates a ublk device. Queue/control mapping byte counters are modeled;
+char fds are real duplicated local-file descriptors. Kernel late START/END,
+held-handler drain, DELETE cancellation and physical-storage durability require
+outside-worker evidence. The relative `../ublk-release/SECOND-OPINION.md` input
+was not staged: REQUIRED-UNRUN, with no substituted second opinion.
+
+Go 1.25, native arm64, six-kernel/full-distro mounted lifecycle, service-unit
+shutdown and quiet matched performance are REQUIRED-UNRUN until independently
+run against the exact candidate. Release remains HOLD; Bryan owns that decision.
