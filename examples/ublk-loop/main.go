@@ -171,9 +171,9 @@ func main() {
 	err = shutdownLoop(device.Close, backend, time.After(15*time.Second))
 	switch {
 	case errors.Is(err, errLoopCleanupTimeout):
-		fmt.Println("cleanup timeout, forcing exit (device may be left registered; reap with -del=all)")
+		log.Fatalf("cleanup timeout for device %d; exiting with backend retained (inspect this device before targeted cleanup)", device.ID)
 	case err != nil:
-		log.Printf("error stopping device: %v", err)
+		log.Fatalf("error stopping device %d with backend retained: %v", device.ID, err)
 	default:
 		fmt.Println("device stopped")
 	}

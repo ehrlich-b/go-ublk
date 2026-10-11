@@ -87,7 +87,9 @@ func TestPublicOperationsPreserveControllerOpenErrors(t *testing.T) {
 				{"Create", func() error { _, err := Create(params, nil); return err }},
 				{"CreateAndServe", func() error { _, err := CreateAndServe(context.Background(), params, nil); return err }},
 				{"Stop", func() error { return (&Device{state: DeviceStateRunning, done: make(chan struct{})}).Stop() }},
-				{"Close", func() error { return (&Device{state: DeviceStateCreated, done: make(chan struct{})}).Close() }},
+				{"Close", func() error {
+					return (&Device{state: DeviceStateCreated, charFd: -1, done: make(chan struct{})}).Close()
+				}},
 				{"ListDevices", func() error { _, err := ListDevices(); return err }},
 				{"DeleteDevice", func() error { return DeleteDevice(42) }},
 			} {

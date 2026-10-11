@@ -57,6 +57,9 @@ type Device struct {
 	// pendingStop retains the exact STOP receipt across timeout and Close.
 	// While unresolved, queues/char fd stay owned and mutations are refused.
 	pendingStop completion.ControlResult
+	// pendingActivation retains START_DEV or END_USER_RECOVERY until its final
+	// result. A late success must be stopped while queues still serve it.
+	pendingActivation completion.ControlResult
 
 	// done is closed and err set (at most once) when serving ends.
 	doneOnce sync.Once
@@ -564,6 +567,9 @@ const startTimeout = 30 * time.Second
 // The device serves I/O until Close (or Stop) is called or ctx is cancelled.
 // Cancelling ctx stops the device gracefully, exactly like Stop: in-flight I/O
 // is completed first. Call Close afterwards to delete it.
+// On a start error, cleanup is attempted. If cleanup also fails, the returned
+// Device is non-nil: retain it and the backend, and retry Close until success.
+// An error alone does not mean the backend is no longer in use.
 //
 // Example:
 //
@@ -582,10 +588,16 @@ func CreateAndServe(ctx context.Context, params DeviceParams, options *Options) 
 		return nil, err
 	}
 	if err := d.Start(ctx); err != nil {
-		_ = d.Close()
-		return nil, err
+		return closeFailedConstructor(d, err)
 	}
 	return d, nil
+}
+
+func closeFailedConstructor(d *Device, cause error) (*Device, error) {
+	if err := d.Close(); err != nil {
+		return d, errors.Join(cause, fmt.Errorf("cleanup incomplete; retain device and backend and retry Close: %w", err))
+	}
+	return nil, cause
 }
 
 // Create creates a ublk device without starting I/O processing.
@@ -713,6 +725,8 @@ var ErrStopped = errors.New("ublk: device was stopped; close it and create a new
 // Start begins serving I/O requests for a device created with Create().
 // Cancelling ctx later stops the device gracefully, like Stop.
 // Returns an error if the device is already started, stopped or closed.
+// A timed-out START may still succeed: keep the Device and backend alive and
+// use Stop/Close to reconcile it; another Start is refused.
 func (d *Device) Start(ctx context.Context) error {
 	if d == nil {
 		return ErrInvalidParameters
@@ -722,6 +736,9 @@ func (d *Device) Start(ctx context.Context) error {
 	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
+	if err := d.stopMutationGuardLocked(); err != nil {
+		return err
+	}
 	switch d.state {
 	case DeviceStateCreated:
 	case DeviceStateRunning:
@@ -747,8 +764,7 @@ func (d *Device) Start(ctx context.Context) error {
 	sctx, cancel := context.WithTimeout(context.Background(), startTimeout)
 	defer cancel()
 	if err := controller.StartDev(sctx, d.ID, os.Getpid()); err != nil {
-		d.abandonQueues()
-		return fmt.Errorf("failed to START_DEV: %w", err)
+		return d.activationFailedLocked(fmt.Errorf("failed to START_DEV: %w", err))
 	}
 	d.state = DeviceStateRunning
 	d.watch(ctx)
@@ -825,10 +841,40 @@ func (d *Device) startQueues() error {
 			err = q.Start()
 		}
 		if err != nil {
-			d.abandonQueues()
-			return fmt.Errorf("failed to start queue %d: %w", i, err)
+			return errors.Join(fmt.Errorf("failed to start queue %d: %w", i, err), d.abandonQueues())
 		}
 	}
+	return nil
+}
+
+// activationFailedLocked keeps serving queues intact while an activation's
+// outcome is uncertain. Final failure permits abandonment, but cleanup errors
+// must reach the caller that owns the Device and backend.
+func (d *Device) activationFailedLocked(cause error) error {
+	var pending completion.ControlResult
+	if errors.As(cause, &pending) {
+		d.pendingActivation = pending
+		return cause
+	}
+	return errors.Join(cause, d.abandonQueues())
+}
+
+func (d *Device) reconcileActivationLocked() error {
+	if d.pendingActivation == nil {
+		return nil
+	}
+	resolved, err := completion.ReconcileControl(d.pendingActivation)
+	if !resolved {
+		return fmt.Errorf("activation outcome pending; retain device and backend: %w", err)
+	}
+	d.pendingActivation = nil
+	if err != nil {
+		return fmt.Errorf("previous activation failed; retry Close for cleanup: %w", err)
+	}
+	// START/END_RECOVERY succeeded after the constructor returned. Stop must
+	// now drain this live device before any queue or backing storage is freed.
+	d.state = DeviceStateRunning
+	d.watch(context.Background())
 	return nil
 }
 
@@ -988,6 +1034,9 @@ func (d *Device) Stop() error {
 }
 
 func (d *Device) stopLocked() error {
+	if err := d.reconcileActivationLocked(); err != nil {
+		return err
+	}
 	switch d.state {
 	case DeviceStateRunning:
 	case DeviceStateStopped:
@@ -1062,9 +1111,12 @@ func (d *Device) completeStopLocked() error {
 	return nil
 }
 
-// Only Stop/Close may reconcile a pending STOP. Other mutations must wait,
-// including after a late success but before the queues have been released.
+// Only Stop/Close may reconcile pending lifecycle commands. Other mutations
+// must wait, including after a late success before resources are released.
 func (d *Device) stopMutationGuardLocked() error {
+	if d.pendingActivation != nil {
+		return fmt.Errorf("activation outcome pending; retry Stop or Close: %w", d.pendingActivation)
+	}
 	if d.pendingStop != nil {
 		return fmt.Errorf("STOP outcome pending; retry Stop or Close: %w", d.pendingStop)
 	}
@@ -1080,6 +1132,9 @@ func (d *Device) Close() error {
 	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
+	if err := d.reconcileActivationLocked(); err != nil {
+		return err
+	}
 	switch d.state {
 	case DeviceStateClosed:
 		return nil
@@ -1091,7 +1146,7 @@ func (d *Device) Close() error {
 			return err
 		}
 	}
-	if d.runners != nil {
+	if d.runners != nil || d.charFd >= 0 {
 		// A Start that failed half way, or queues that did not exit.
 		if err := d.abandonQueues(); err != nil {
 			return fmt.Errorf("failed to delete device: %w; /dev/ublkc%d is still held", err, d.ID)

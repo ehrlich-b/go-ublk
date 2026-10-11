@@ -182,6 +182,11 @@ func FindDevices(tag uint64) ([]uint32, error) {
 
 // Resize changes the device's size (UPDATE_SIZE, kernel 6.16+). The backend
 // must already serve the new size. The device must be running.
+// Experimental: the caller must quiesce all I/O, including other openers,
+// throughout the call. Kernel size publication precedes queue-bound updates;
+// concurrent new-range I/O can fail with EIO. On error the command may still
+// complete: do not resume I/O or reduce backend capacity; Stop/Close the device
+// and recreate it at a known size. See MIGRATING.md for grow/shrink ordering.
 func (d *Device) Resize(newSize int64) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
@@ -288,6 +293,9 @@ const recoverWait = 30 * time.Second
 // process has no mapping for them, so a SharedMemoryZeroCopy device's
 // requests in those regions fail after Recover. Like CreateAndServe, cancelling ctx later
 // stops the device gracefully.
+// After recovery acquires the device, an error can return a non-nil Device.
+// Retain that Device and the backend and retry Close until successful; Close
+// deletes the kernel device. A pending END_USER_RECOVERY is reconciled first.
 func Recover(ctx context.Context, id uint32, params DeviceParams, options *Options) (*Device, error) {
 	if ctx == nil {
 		ctx = context.Background()
@@ -385,13 +393,12 @@ func Recover(ctx context.Context, id uint32, params DeviceParams, options *Optio
 		return nil, fmt.Errorf("START_USER_RECOVERY on device %d (is its previous server still running?): %w", id, err)
 	}
 	if err := d.startQueues(); err != nil {
-		return nil, err
+		return d, err
 	}
 	sctx, cancel := context.WithTimeout(bg, startTimeout)
 	defer cancel()
 	if err := c.EndUserRecovery(sctx, id, os.Getpid()); err != nil {
-		d.abandonQueues()
-		return nil, fmt.Errorf("END_USER_RECOVERY on device %d: %w", id, err)
+		return d, d.activationFailedLocked(fmt.Errorf("END_USER_RECOVERY on device %d: %w", id, err))
 	}
 	d.state = DeviceStateRunning
 	d.watch(ctx)
