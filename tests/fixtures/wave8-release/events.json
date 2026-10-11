@@ -1,0 +1,7 @@
+[
+  {"event":"push","ref_type":"tag","ref_name":"v0.3.0","candidate":"04d2988d7a95fe582b7b06a27edd6e9fa51379f0","expected_prerelease":false,"expected_latest":"regular-release-default"},
+  {"event":"push","ref_type":"tag","ref_name":"v0.3.0-rc.1","candidate":"04d2988d7a95fe582b7b06a27edd6e9fa51379f0","expected_prerelease":true,"expected_latest":false},
+  {"event":"push","ref_type":"tag","ref_name":"v0.3.0-beta.2","candidate":"04d2988d7a95fe582b7b06a27edd6e9fa51379f0","expected_prerelease":true,"expected_latest":false},
+  {"event":"push","ref_type":"tag","ref_name":"v0.3.0-alpha.1+build.5","candidate":"04d2988d7a95fe582b7b06a27edd6e9fa51379f0","expected_prerelease":true,"expected_latest":false},
+  {"event":"push","ref_type":"tag","ref_name":"v0.3.0+build-with-hyphens","candidate":"04d2988d7a95fe582b7b06a27edd6e9fa51379f0","expected_prerelease":false,"expected_latest":"regular-release-default"}
+]
