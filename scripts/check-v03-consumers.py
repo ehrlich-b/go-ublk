@@ -50,6 +50,7 @@ def main():
     assert source == ROOT or source.is_relative_to(ROOT / '.scratch'), 'source must be candidate or scratch export'
     assert os.environ.get('GOPROXY') == 'off' and os.environ.get('GOTOOLCHAIN') == 'local'
     output.mkdir(parents=True, exist_ok=True)
+    assert not (output / (args.label + '.json')).exists(), 'preserve previous consumer receipts'
     rows = [probe(source, fixture, args.label, output)
             for fixture in (['legacy'] if args.legacy_only else ['legacy', 'checked'])]
     report = {'qualification': 'public compilation and in-process no-device assertions only',

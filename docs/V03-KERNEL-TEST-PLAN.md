@@ -44,13 +44,21 @@ git status --short
 git rev-parse HEAD
 uname -a
 GOTOOLCHAIN=local go version
+# Coordinator stages the module cache here before this offline packet.
+candidate_root="$PWD"
+export GOCACHE="$candidate_root/.scratch/cache/go-build"
+export GOMODCACHE="$candidate_root/.scratch/cache/mod"
+export GOPATH="$candidate_root/.scratch/gopath"
+export GOTMPDIR="$candidate_root/.scratch/tmp" TMPDIR="$candidate_root/.scratch/tmp"
+mkdir -p "$GOCACHE" "$GOPATH" "$GOTMPDIR"
 sudo modprobe ublk_drv
 sudo modprobe ext4
 test -c /dev/ublk-control
 sudo cat /proc/sys/kernel/io_uring_disabled
-sudo env PATH="$PATH" GOMODCACHE="$(GOTOOLCHAIN=local go env GOMODCACHE)" \
+sudo env PATH="$PATH" GOCACHE="$GOCACHE" GOMODCACHE="$GOMODCACHE" \
+  GOPATH="$GOPATH" GOTMPDIR="$GOTMPDIR" TMPDIR="$TMPDIR" \
   GO_UBLK_DISPOSABLE_TEST=1 \
-  timeout --signal=TERM --kill-after=10s 27m bash scripts/check-v03-kernel.sh
+  nice -n 15 timeout --signal=TERM --kill-after=10s 27m bash scripts/check-v03-kernel.sh
 ```
 
 The packet refuses a dirty candidate or any existing ublk registration/block

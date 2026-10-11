@@ -87,3 +87,27 @@ It distinguishes retryable reaped STOP failure from terminal DELETE identity
 quarantine. Both the real Linux startQueues adapter and the explicit portable
 production-file race run pass this oracle. Existing W6 seeded sequences remain
 separate evidence and do not substitute for the new pending STOP chains.
+
+## Historical public migration rehearsal
+
+The historical baseline is the committed v0.2.0 release source
+`e4e39b07522919fbe2ba11bb594c9c05e998ae24`, exported from Git objects into
+private scratch. Both its source inventory and the pinned W6/v0.3 refs remain
+unchanged. Legacy keyed Backend/Handler and lifecycle signatures pass two
+external-module tests on both revisions. The candidate's two checked API
+assertions pass; the historical compiler correctly rejects the additive handle
+and preserving-method APIs. A literal containing all 41 historical DeviceParams
+fields compiles against v0.2.0 and fails against the candidate after Dispatch
+adds a field. The captured diagnostics confirm a struct field/type mismatch,
+not a missing cache or toolchain. Use keyed literals or DefaultParams.
+The first rehearsal's diagnostic filter was too narrow for Go's error limit;
+the corrected independent receipt is `.scratch/migration-complete/receipt.json`.
+These are compiler and no-device results, with kernel/runtime qualification
+explicitly REQUIRED-UNRUN.
+
+All local no-device gates and eight 15-second synthetic fuzz campaigns passed
+at the pre-oracle checkpoint. A later frozen receipt may reuse those fuzz logs
+only after proving every internal source/module input and the Go toolchain
+unchanged; it records their original tested SHA. Fresh final unit/race and
+binary builds include the new independent oracle. No testless package or
+zero-test regex is credited with executed-test evidence.

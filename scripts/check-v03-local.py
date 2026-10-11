@@ -44,17 +44,34 @@ def results(log):
     tests = [e for e in events if e.get('Test') and e.get('Action') in ('pass', 'skip', 'fail')]
     counts = Counter(e['Action'] for e in tests)
     no_tests = sorted({e['Package'] for e in events if '[no test files]' in e.get('Output', '')})
+    active, zero_runs = {}, []
+    for event in events:
+        package, action = event.get('Package'), event.get('Action')
+        if action == 'start':
+            active[package] = {'runs': 0, 'compile_only': False}
+        if package not in active:
+            continue
+        if action == 'run' and event.get('Test'):
+            active[package]['runs'] += 1
+        if '[no test files]' in event.get('Output', ''):
+            active[package]['compile_only'] = True
+        if action in ('pass', 'fail') and not event.get('Test'):
+            finished = active.pop(package)
+            if not finished['runs'] and not finished['compile_only']:
+                zero_runs.append(package)
     fuzz = {}
     for event in events:
         match = re.search(r'fuzz: elapsed: .*execs: (\d+)', event.get('Output', ''))
         if match:
             fuzz[event.get('Test', event['Package'])] = int(match[1])
-    return {'test_rows': dict(counts), 'packages_without_tests': no_tests, 'fuzz_executions': fuzz}
+    return {'test_rows': dict(counts), 'packages_without_tests': no_tests,
+            'zero_test_runs': zero_runs, 'fuzz_executions': fuzz}
 
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--output', type=Path, default=ROOT / '.scratch/local-candidate')
+    parser.add_argument('--reuse-fuzz-from', type=Path)
     args = parser.parse_args()
     output = args.output.resolve()
     assert output.is_relative_to(ROOT / '.scratch'), 'output must be clone-private scratch'
@@ -70,6 +87,25 @@ def main():
     source = {'sha': git('rev-parse', 'HEAD'), 'tree': git('rev-parse', 'HEAD^{tree}'),
               'go': subprocess.check_output(['go', 'version'], text=True).strip(),
               'host': subprocess.check_output(['uname', '-a'], text=True).strip()}
+    reusable = {}
+    if args.reuse_fuzz_from:
+        previous = args.reuse_fuzz_from.resolve()
+        assert previous.is_relative_to(ROOT / '.scratch')
+        prior = json.loads((previous / 'receipt.json').read_text())
+        inventory = json.loads((previous / 'source-inventory.json').read_text())
+        assert digest(previous / 'source-inventory.json') == prior['source_inventory_sha256']
+        inputs = {name for name in git('ls-files', '-z').split('\0')
+                  if name.startswith('internal/') or name in ('go.mod', 'go.sum')}
+        old_inputs = {name for name in inventory
+                      if name.startswith('internal/') or name in ('go.mod', 'go.sum')}
+        assert inputs == old_inputs and all(digest(ROOT / name) == inventory[name] for name in inputs)
+        assert source['go'] == prior['source']['go'], 'fuzz toolchain changed'
+        for row in prior['gates']:
+            if row['name'] in ('safety-fuzz', 'uapi-engine-fuzz'):
+                assert row['status'] == 'PASS' and digest(Path(row['log'])) == row['log_sha256']
+                reusable[row['name']] = dict(row, execution='reused identical internal/module source and toolchain',
+                                            tested_sha=prior['source']['sha'], fresh_execution=False)
+        assert len(reusable) == 2
     gates = [
         ('pending-control-model', ['make', '-j1', 'test-pending-control-model', 'GOTEST=go test -json'], True),
         ('dispatch-portable', ['make', '-j1', 'test-dispatch-portable', 'GOTEST=go test -json -count=1'], True),
@@ -95,13 +131,17 @@ def main():
                   'native late activation/DELETE cancellation/held-handler fault injection: no instrumented guest',
                   '../ublk-release/SECOND-OPINION.md: not staged'], 'release': 'HOLD'}
     for name, command, test_gate in gates:
+        if name in reusable:
+            report['gates'].append(reusable[name])
+            print(name, 'PASS (prior execution; all internal/module inputs and Go version unchanged)', flush=True)
+            continue
         start = time.monotonic()
         log, code = run_gate(command)
         logfile = output / (name + '.log')
         logfile.write_text(log)
         measured = results(log) if test_gate else {}
         meaningful = not test_gate or (measured['test_rows'].get('pass', 0) > 0 and
-                                        not measured['test_rows'].get('skip', 0))
+                                        not measured['test_rows'].get('skip', 0) and not measured['zero_test_runs'])
         if 'fuzz' in name:
             meaningful = meaningful and all(n > 0 for n in measured['fuzz_executions'].values())
             meaningful = meaningful and len(measured['fuzz_executions']) == (3 if name == 'safety-fuzz' else 5)

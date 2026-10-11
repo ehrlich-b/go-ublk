@@ -856,11 +856,18 @@ test-v03-safety-fuzz:
 	$(GOTEST) -p=2 -parallel=2 -run='^$$' -fuzz='^FuzzCompletionSchedule$$' -fuzztime=$(FUZZ_TIME) ./internal/completion
 
 .PHONY: check-v03-local
+V03_LOCAL_OUT ?= .scratch/local-candidate
+V03_REUSE_FUZZ_FROM ?=
 check-v03-local:
-	python3 scripts/check-v03-local.py
+	python3 scripts/check-v03-local.py --output $(V03_LOCAL_OUT) $(if $(V03_REUSE_FUZZ_FROM),--reuse-fuzz-from $(V03_REUSE_FUZZ_FROM))
 
 
 .PHONY: test-lifecycle-oracle
 test-lifecycle-oracle:
 	$(GOTEST) -json -count=1 -parallel=2 -timeout=30s -run='^TestLifecycleChainOracle$$' .
 	CGO_ENABLED=1 $(GOTEST) -race -json -count=1 -parallel=2 -timeout=30s -run='^TestLifecycleChainOracle$$' $(LIFECYCLE_PORTABLE_FILES)
+
+.PHONY: test-v03-migration
+V03_MIGRATION_OUT ?= .scratch/migration
+test-v03-migration:
+	python3 scripts/check-v03-migration.py --output $(V03_MIGRATION_OUT)
