@@ -106,7 +106,7 @@ Creation type-asserts `DeviceParams.Backend` for optional methods. Wrappers hidi
 
 Both take ranges with no data buffers. The default advertises the block layer's largest allowed discard; `mkfs` and `blkdiscard` can send multi-gigabyte ranges. Never allocate `length` bytes.
 
-`WriteZeroes` does not receive `UBLK_IO_F_NOUNMAP` (keep allocation while zeroing). Hole-punching backends therefore deallocate even for intentional preallocation, such as `fallocate(FALLOC_FL_ZERO_RANGE)` on the device. A [Handler](#the-handler-interface) receives `FlagNoUnmap`.
+`WriteZeroes` does not receive `UBLK_IO_F_NOUNMAP` (keep allocation while zeroing). Since v0.3.0, the Backend adapter calls the optional experimental `WriteZeroesNoUnmapBackend.WriteZeroesNoUnmap(offset, length int64) error` method. Without it, the adapter rejects such requests with `EOPNOTSUPP` before calling the backend, preserving allocation. The loop example implements this method with explicit zero writes. A [Handler](#the-handler-interface) can also implement `FlagNoUnmap` with allocation-preserving zeroing. Zero copy uses `ZERO_RANGE`; if that is unsupported, NOUNMAP returns `EOPNOTSUPP` instead of falling back to hole punching. Ordinary zeroes without NOUNMAP may still punch holes, including in `ublk-loop`.
 
 `MaxDiscardSectors` caps both operations, and setting it to 0 turns both off. `DiscardGranularity` and `DiscardAlignment` describe your allocation unit; the defaults are 4096.
 

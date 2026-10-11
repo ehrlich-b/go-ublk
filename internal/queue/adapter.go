@@ -112,7 +112,15 @@ func (h *backendHandler) serve(r *Request) error {
 			h.obs.ObserveDiscard(uint64(r.Length), uint64(time.Since(start)), err == nil)
 		}
 	case OpWriteZeroes:
-		if z, ok := h.b.(interfaces.WriteZeroesBackend); ok {
+		// The legacy zeroing method may punch holes. NOUNMAP needs an explicit
+		// allocation-preserving implementation or rejection before side effects.
+		if r.Flags&FlagNoUnmap != 0 {
+			if z, ok := h.b.(interfaces.WriteZeroesNoUnmapBackend); ok {
+				err = z.WriteZeroesNoUnmap(r.Offset, r.Length)
+			} else {
+				err = syscall.EOPNOTSUPP
+			}
+		} else if z, ok := h.b.(interfaces.WriteZeroesBackend); ok {
 			err = z.WriteZeroes(r.Offset, r.Length)
 		} else {
 			err = syscall.EOPNOTSUPP

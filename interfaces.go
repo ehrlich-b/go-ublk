@@ -61,6 +61,17 @@ type WriteZeroesBackend interface {
 	WriteZeroes(offset, length int64) error
 }
 
+// WriteZeroesNoUnmapBackend optionally supports allocation-preserving zeroing.
+// The adapter uses this method for WRITE_ZEROES with FlagNoUnmap, and rejects
+// that flag with EOPNOTSUPP when this interface is absent. Returning success
+// must leave zeros without deallocating the range; unsupported implementations
+// must return EOPNOTSUPP before changing allocation.
+// Experimental: no compatibility promise before v1.
+type WriteZeroesNoUnmapBackend interface {
+	WriteZeroesBackend
+	WriteZeroesNoUnmap(offset, length int64) error
+}
+
 // Logger interface for optional logging.
 type Logger interface {
 	Printf(format string, args ...interface{})

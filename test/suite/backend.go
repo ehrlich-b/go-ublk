@@ -157,6 +157,27 @@ func (b *memBackend) WriteZeroes(off, length int64) error {
 	return b.zeroRange(off, length)
 }
 
+// Preserve existing chunks for NOUNMAP so the large-range suite continues to
+// exercise WRITE_ZEROES splitting without allocating a multi-GiB fallback.
+func (b *memBackend) WriteZeroesNoUnmap(off, length int64) error {
+	if off < 0 || length < 0 || off > b.size || length > b.size-off {
+		return syscall.EINVAL
+	}
+	b.opsMu.Lock()
+	b.writeZeroes = append(b.writeZeroes, rangeOp{off, length})
+	b.opsMu.Unlock()
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	for idx, c := range b.chunks {
+		start := idx * b.chunk
+		lo, hi := max(off, start), min(off+length, start+b.chunk)
+		if lo < hi {
+			clear(c[lo-start : hi-start])
+		}
+	}
+	return nil
+}
+
 // rangeOps returns a copy of the recorded discards or write-zeroes.
 func (b *memBackend) rangeOps(discard bool) []rangeOp {
 	b.opsMu.Lock()

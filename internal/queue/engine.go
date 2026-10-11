@@ -1170,9 +1170,10 @@ func (e *engine) fileIODone(i int, res int32) {
 		return
 	}
 	r := &e.reqs[i]
-	if res == -int32(syscall.EOPNOTSUPP) && r.Op == OpWriteZeroes && !r.zcPunched {
+	if res == -int32(syscall.EOPNOTSUPP) && r.Op == OpWriteZeroes && r.Flags&FlagNoUnmap == 0 && !r.zcPunched {
 		// Some filesystems (tmpfs) have no FALLOC_FL_ZERO_RANGE; a punched
-		// hole reads back as zeros too.
+		// hole reads back as zeros too. NOUNMAP forbids that fallback: return
+		// EOPNOTSUPP with allocation intact instead.
 		r.zcPunched = true
 		sqe, err := e.getSQE()
 		if err != nil {

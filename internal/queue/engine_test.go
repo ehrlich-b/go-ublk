@@ -721,3 +721,20 @@ func TestEngineZeroCopyWriteZeroesFallsBackToPunch(t *testing.T) {
 		t.Fatalf("last file op %+v is not a hole punch", last)
 	}
 }
+
+// A failed ZERO_RANGE with NOUNMAP must leave allocation untouched. Byte-only
+// verification would miss an incorrect retry as PUNCH_HOLE.
+func TestEngineZeroCopyNoUnmapRejectsPunchFallback(t *testing.T) {
+	k := newFakeKernel(t, 1, testBufSize)
+	k.noZeroRange = true
+	startZeroCopyEngine(t, k, true)
+	k.inject(0, fkReq{op: uapi.UBLK_IO_OP_WRITE_ZEROES, flags: uint32(FlagNoUnmap), sector: 8, nr: 8, id: 1})
+	if c := k.waitCommits(1, 5*time.Second); c[0].result != -int32(syscall.EOPNOTSUPP) {
+		t.Fatalf("NOUNMAP committed %d, want EOPNOTSUPP", c[0].result)
+	}
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	if len(k.fileOps) != 1 || k.fileOps[0].mode&unix.FALLOC_FL_ZERO_RANGE == 0 {
+		t.Fatalf("NOUNMAP submitted operations %+v, want only ZERO_RANGE", k.fileOps)
+	}
+}

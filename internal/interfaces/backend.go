@@ -33,6 +33,11 @@ type WriteZeroesBackend interface {
 	WriteZeroes(offset, length int64) error
 }
 
+type WriteZeroesNoUnmapBackend interface {
+	WriteZeroesBackend
+	WriteZeroesNoUnmap(offset, length int64) error
+}
+
 // FUABackend is an optional interface for backends that can make a single
 // write durable before returning (Force Unit Access) without flushing
 // everything else. Its presence lets a device advertise FUA.

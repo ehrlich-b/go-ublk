@@ -186,6 +186,18 @@ func (l *loopBackend) WriteZeroes(offset, length int64) error {
 		l.noPunch.Store(true)
 	}
 
+	return l.WriteZeroesNoUnmap(offset, length)
+}
+
+// WriteZeroesNoUnmap preserves preallocation by writing zeros, even on
+// filesystems without ZERO_RANGE support. It never calls PUNCH_HOLE.
+func (l *loopBackend) WriteZeroesNoUnmap(offset, length int64) error {
+	if offset >= l.size {
+		return nil
+	}
+	if length > l.size-offset {
+		length = l.size - offset
+	}
 	zeros := make([]byte, 64*1024)
 	for pos := offset; pos < offset+length; {
 		n := min(int64(len(zeros)), offset+length-pos)
@@ -200,9 +212,10 @@ func (l *loopBackend) WriteZeroes(offset, length int64) error {
 
 // Compile-time interface checks
 var (
-	_ ublk.Backend            = (*loopBackend)(nil)
-	_ ublk.DiscardBackend     = (*loopBackend)(nil)
-	_ ublk.WriteZeroesBackend = (*loopBackend)(nil)
+	_ ublk.Backend                   = (*loopBackend)(nil)
+	_ ublk.DiscardBackend            = (*loopBackend)(nil)
+	_ ublk.WriteZeroesBackend        = (*loopBackend)(nil)
+	_ ublk.WriteZeroesNoUnmapBackend = (*loopBackend)(nil)
 )
 
 // ZeroCopyFile lets go-ublk serve the device zero-copy (with -zero-copy): the
