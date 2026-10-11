@@ -73,3 +73,17 @@ control command. Real allocation retention is covered independently by
 NOUNMAP tests do not qualify live resize or persistent storage. Go 1.25 remains
 REQUIRED-UNRUN. The README/release support limits and all data-plane production
 files remain the v0.3 baseline; only lifecycle/control ownership changes.
+
+## Independent bounded lifecycle oracle
+
+The continuation oracle in `lifecycle_chain_oracle_test.go` uses a separate
+obligation ledger driven solely by public Close calls and peer outcome
+publication. It never reads Device receipt fields or calls production
+reconciliation helpers. It exhausts four START outcomes, five STOP outcomes
+(including typed safe-stop busy), four DELETE outcomes and two retry schedules:
+160 schedules per run. Every transition compares command counts, queue mapping
+owners/bytes, real char-fd retention, Done/State and control storage/quarantine.
+It distinguishes retryable reaped STOP failure from terminal DELETE identity
+quarantine. Both the real Linux startQueues adapter and the explicit portable
+production-file race run pass this oracle. Existing W6 seeded sequences remain
+separate evidence and do not substitute for the new pending STOP chains.

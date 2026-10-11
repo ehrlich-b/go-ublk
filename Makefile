@@ -805,7 +805,7 @@ FORCE:
 
 # Deterministic no-device pending lifecycle gates. The explicit file-list runs
 # production transition/resource code with a portable platform adapter.
-LIFECYCLE_PORTABLE_FILES = lifecycle.go lifecycle_resources.go errors.go lifecycle_portable_test.go pending_lifecycle_test.go lifecycle_sequence_test.go lifecycle_race_test.go lifecycle_bench_test.go pending_stop_test.go constructor_ownership_test.go
+LIFECYCLE_PORTABLE_FILES = lifecycle.go lifecycle_resources.go errors.go lifecycle_portable_test.go pending_lifecycle_test.go lifecycle_sequence_test.go lifecycle_race_test.go lifecycle_bench_test.go pending_stop_test.go constructor_ownership_test.go lifecycle_chain_oracle_test.go
 .PHONY: test-lifecycle-portable test-pending-control-model test-lifecycle-linux lifecycle-acceptance-binaries
 test-lifecycle-portable:
 	$(GOTEST) -count=1 -parallel=2 -timeout=30s $(LIFECYCLE_PORTABLE_FILES)
@@ -858,3 +858,9 @@ test-v03-safety-fuzz:
 .PHONY: check-v03-local
 check-v03-local:
 	python3 scripts/check-v03-local.py
+
+
+.PHONY: test-lifecycle-oracle
+test-lifecycle-oracle:
+	$(GOTEST) -json -count=1 -parallel=2 -timeout=30s -run='^TestLifecycleChainOracle$$' .
+	CGO_ENABLED=1 $(GOTEST) -race -json -count=1 -parallel=2 -timeout=30s -run='^TestLifecycleChainOracle$$' $(LIFECYCLE_PORTABLE_FILES)
