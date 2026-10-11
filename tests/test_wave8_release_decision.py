@@ -24,7 +24,7 @@ class DecisionTests(unittest.TestCase):
         cls.workflow = w.git_blob(cls.policy['candidate_commit'], '.github/workflows/release.yml').decode()
 
     def packets(self):
-        return {slot: dict(status=w.PASS, fixture_only=True, cells={
+        return {slot: dict(status=w.PASS, kernel_slot=slot, fixture_only=True, cells={
             'metadata':w.gate(w.PASS, 'fixture'), 'models':w.gate(w.PASS, 'fixture'),
             'loop':w.gate(w.PASS, 'fixture'), 'dmesg_cleanup':w.gate(w.PASS, 'fixture'),
             'suite':w.gate(w.PASS, 'fixture', cells={name:w.gate(w.PASS, 'fixture') for name in self.policy['selected_tests']})})
@@ -103,11 +103,35 @@ class DecisionTests(unittest.TestCase):
         self.assertEqual(result['outcome'], 'HOLD')
 
     def test_performance_failure_does_not_become_correctness_failure(self):
-        result = w.decision(self.policy, self.expected, self.expected, self.packets(), self.mechanics,
+        identity = dict(self.expected, binaries={'ublk-loop':'a'*64,'ublk-suite':'b'*64})
+        result = w.decision(self.policy, identity, self.expected, self.packets(), self.mechanics,
                             w.gate(w.FAIL, 'noisy comparison', optional_for_release=True, parity_claim=False))
         self.assertEqual(result['correctness']['status'], w.PASS)
         self.assertEqual(result['performance']['status'], w.FAIL)
         self.assertNotIn('performance', result['release_policy']['cells'])
+
+    def test_wrong_source_identity_invalidates_correctness_and_support_claims(self):
+        identity = dict(self.expected, source_sha256='0'*64, binaries={'ublk-loop':'a'*64,'ublk-suite':'b'*64})
+        result = w.decision(self.policy, identity, self.expected, self.packets(), self.mechanics)
+        self.assertEqual(result['correctness']['status'], w.FAIL)
+        self.assertEqual(result['support_scope']['claims']['default_copy']['status'], w.FAIL)
+        self.assertEqual(result['outcome'], 'HOLD')
+
+    def test_latency_aa_noise_must_be_checked_separately_from_iops(self):
+        samples = self.aa()
+        for sample in samples:
+            sample['metrics'].update(p50_ns=100,p99_ns=200,p999_ns=300)
+        self.assertEqual(w.aa_latency(samples)['status'], w.PASS)
+        samples[1]['metrics']['p99_ns'] = 400
+        with self.assertRaises(ValueError):
+            w.aa_latency(samples)
+
+    def test_decision_rejects_a_slot_relabel_even_when_all_rows_pass(self):
+        identity = dict(self.expected, binaries={'ublk-loop':'a'*64,'ublk-suite':'b'*64})
+        packets = self.packets()
+        packets['6.8']['kernel_slot'] = '6.12'
+        result = w.decision(self.policy, identity, self.expected, packets, self.mechanics)
+        self.assertEqual(result['correctness']['status'], w.FAIL)
 
     def test_fixture_receipts_never_qualify_product_release(self):
         result = w.decision(self.policy, self.expected, self.expected, self.packets(), self.mechanics)

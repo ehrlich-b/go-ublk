@@ -44,6 +44,14 @@ def materialize(directory, identity, slot='6.12'):
     for i, resource in enumerate(fixture['loop_resources']):
         put(f'loop-{i}-resources.json', json.dumps(resource))
         put(f'loop-{i}.log', 'FIXTURE-ONLY: Press Ctrl+C\n')
+    policy = json.loads((FIXTURES / 'policy.json').read_text())
+    provenance = {key: identity[key] for key in
+                  ('candidate', 'git_tree', 'source_sha256', 'architecture', 'binaries', 'policy_sha256')}
+    provenance.update(schema=1, status='COMPLETE', returncode=0, elapsed_seconds=270,
+                      deadline_seconds=1620, disposable=True, source_clean=True, native=True,
+                      runner_sha256=policy['trace']['kernel_runner']['sha256'],
+                      loop_runner_sha256=policy['trace']['loop_runner']['sha256'])
+    put('packet-provenance.json', json.dumps(provenance))
     return directory
 
 
