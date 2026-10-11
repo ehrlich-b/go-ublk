@@ -20,7 +20,7 @@ Create and start together, or in separate calls:
 5. Open `/dev/ublkcN`; start queue threads/rings, map descriptors and `QueueDepth × MaxIOSize` request buffers, and `FETCH_REQ` every tag.
 6. `START_DEV` waits for all fetches and creates `/dev/ublkbN`.
 
-A failed step unwinds completed work and returns its error.
+A failed step attempts to unwind completed work. `CreateAndServe` returns a non-nil Device alongside its error when cleanup fails; `Recover` returns a non-nil Device on errors after acquiring serving resources. Check both return values even on error, retain the backend, and retry `Close` until successful. Close on a failed recovery deletes the kernel device; do not close it if preserving that device is required without first arranging a controlled handoff.
 
 `Create(params, options)` stops after step 4 in state `created`: only the char node exists, with no serving queues. `device.Start(ctx)` performs steps 5-6.
 
@@ -71,6 +71,8 @@ Watch `Done` and treat non-nil `Err` as fatal for that device. `Close` deletes i
 
 A failed `STOP_DEV`, including timeout or `SafeStop` with openers, leaves serving resources intact for retry. A queue that cannot exit retains its memory and char-device reference; `Close` returns an error rather than freeing memory under a backend call or deleting the device.
 
+Timed-out `START_DEV` and `END_USER_RECOVERY` also retain their receipts and queues. Start, Resize, Detach and shared-memory mutations are refused until Stop/Close reconciles the final result. A late success is drained through STOP before queues are released. An unreaped transport failure remains uncertain and retains resources; use process isolation if the application needs a hard deadline for such cleanup. `Done` is not proof that all backing storage can be released: successful Close or Detach is the lifetime boundary.
+
 `Close` is idempotent and leaves the backend open. Close the backend after successful device closure.
 
 `device.Stop()` performs steps 1-2, retaining registration until `Close`. Restart returns `ErrStopped` without a kernel call: matrix attempts returned `EBUSY`, hung 6.10-6.12 control planes, or oopsed Arch 7.2.8. `Close` and create a new device.
@@ -113,6 +115,8 @@ The kernel stores the 64-bit `DeviceParams.Tag`, returned by `GetDeviceInfo`, al
 ## Resizing
 
 `device.Resize(newSize)` uses `UPDATE_SIZE` (6.16+) on a running device. The backend must already serve the new capacity. The kernel updates `/dev/ublkbN` and notifies listeners; grow the filesystem separately. Missing support returns an error matching `ErrNotImplemented`.
+
+Resize remains experimental and requires the caller to quiesce **all** I/O and other openers during the call. UPDATE_SIZE publishes the kernel capacity before the per-queue validators are updated; concurrent I/O in a newly grown range can receive EIO. The device mutex serializes lifecycle calls, and the pending STOP/activation guards refuse conflicting mutations, but neither fences incoming I/O. Keep the backend able to serve the old size until pre-shrink I/O has drained. After a Resize error, keep I/O quiesced and backend capacity available for both sizes, then Stop/Close and recreate at a known size. See [migration notes](https://github.com/ehrlich-b/go-ublk/blob/main/MIGRATING.md) for the precise limits and failed-constructor ownership contract.
 
 ## States
 

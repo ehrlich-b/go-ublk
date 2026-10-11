@@ -38,10 +38,12 @@ itself and the go-ublk reference.
   mount ordering.
 
 The API is pre-v1. Experimental APIs have no compatibility promise before v1.
-These include `RequestHandle`/`RequestHandlerFunc`, `NonBlockingDeclarer`,
+These include `RequestHandle`/`RequestHandlerFunc`, `WriteZeroesNoUnmapBackend`, `NonBlockingDeclarer`,
 `DispatchPool`/`DispatchAuto`/`DispatchAdaptive`, and the advanced modes marked
 experimental in the [feature inventory](docs/FEATURES.md). See
-[CHANGELOG.md](CHANGELOG.md) for the changes since v0.2.0.
+[CHANGELOG.md](CHANGELOG.md) for the changes since v0.2.0 and
+[MIGRATING.md](MIGRATING.md) for the default-path behavior changes, constructor
+cleanup ownership and caller-quiesced resize requirement.
 
 ## Quick start
 

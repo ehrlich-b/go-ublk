@@ -5,6 +5,19 @@
 Changes since v0.2.0. Goroutine dispatch remains the default; `Inline` remains
 false. Experimental APIs have no compatibility promise before v1.
 
+### Upgrading from v0.2.0
+
+Read [MIGRATING.md](MIGRATING.md) before upgrading. The default path now
+validates negotiated bounds before dispatch, protects completion side effects
+and synchronous Backend ownership, and retains uncertain control outcomes.
+Check non-nil Device results even on constructor errors and keep backend
+resources until successful cleanup. Backends without the new optional
+allocation-preserving method now reject NOUNMAP.
+Resize requires caller-quiesced I/O; its kernel/queue publication gap and
+uncertain error outcome remain known limits. Use keyed DeviceParams literals
+or DefaultParams when adding Dispatch. Handles are additive; the deprecated
+Handler/Request interfaces remain available. Go 1.25 remains the minimum.
+
 ### Correctness and lifecycle
 
 - Validate io_uring mappings, offsets, entry counts, masks and descriptor
@@ -22,10 +35,21 @@ false. Experimental APIs have no compatibility promise before v1.
 - Keep request validation tied to the device's negotiated capacity; update
   running queues explicitly after a successful resize.
 - Stop pool workers for engines that never started when queue startup fails.
+- Retain START_DEV and END_USER_RECOVERY receipts and serving queues after
+  activation timeouts; Stop/Close reconcile late success before draining.
+  Return a cleanup Device alongside constructor errors when resources remain,
+  and report queue-abandonment failures instead of discarding them.
+- Add an optional experimental WriteZeroesNoUnmapBackend method for
+  allocation-preserving zeroing, implemented by the loop example. Reject
+  NOUNMAP before calling a backend without that method. Zero-copy ZERO_RANGE
+  no longer falls back to hole punching for NOUNMAP; unsupported filesystems
+  return EOPNOTSUPP.
 - Give the loop example's teardown goroutine ownership of backend cleanup.
   Close the backing file only after successful device close or detach;
   a timeout or teardown error leaves it available to pending I/O. Add a
   recording-backend regression for close order and delayed teardown.
+  Exit unsuccessfully on cleanup failure/timeout and identify the affected
+  device instead of recommending deletion of all devices.
 
 ### Request API and dispatch
 
@@ -73,6 +97,10 @@ false. Experimental APIs have no compatibility promise before v1.
   `v0.3.0-beta.1`, as GitHub prereleases using the base version's changelog.
   Stable tags remain regular releases. Use this changelog for release notes,
   with the site's release history as a fallback for older versions.
+- Document pre-v1 minor-release and RC policy, explicitly keep prereleases
+  off latest, and retain the existing broad correctness gates. Add an offline
+  prepared forge packet with a 27-minute runtime ceiling, candidate receipts,
+  selected kernel conformance and mounted loop recovery/allocation checks.
 
 Earlier releases are documented in the
 [release history](https://ublk.ehrlich.dev/go-ublk/releases/).
