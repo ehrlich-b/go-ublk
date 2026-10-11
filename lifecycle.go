@@ -134,6 +134,9 @@ func (d *Device) stopLocked() error {
 			return err
 		}
 	}
+	if d.startFailure != nil && d.state == DeviceStateCreated {
+		return fmt.Errorf("previous START_DEV failed; close the device: %w", d.startFailure)
+	}
 	switch d.state {
 	case DeviceStateRunning:
 	case DeviceStateStopped:
@@ -173,14 +176,11 @@ func (d *Device) stopLocked() error {
 	d.leaving.Store(true)
 	if d.params.SafeStop {
 		err = controller.TryStopDev(ctx, d.ID)
-		if errors.Is(err, syscall.EBUSY) {
-			d.leaving.Store(false)
-			return fmt.Errorf("%w: %s is open", ErrDeviceBusy, d.Path)
-		}
 	} else {
 		err = controller.StopDev(ctx, d.ID)
 	}
 	if err != nil {
+		// A transport EBUSY without a reaped CQE is still uncertain.
 		op := "STOP_DEV"
 		if d.params.SafeStop {
 			op = "TRY_STOP_DEV"
@@ -189,6 +189,9 @@ func (d *Device) stopLocked() error {
 			d.pendingStop = pending
 		} else {
 			d.leaving.Store(false)
+			if d.params.SafeStop && errors.Is(err, syscall.EBUSY) {
+				return fmt.Errorf("%w: %s is open", ErrDeviceBusy, d.Path)
+			}
 		}
 		return fmt.Errorf("failed to stop device: %w", err)
 	}
@@ -292,7 +295,7 @@ func (d *Device) Close() error {
 	if d.runners != nil {
 		// A Start that failed half way, or queues that did not exit.
 		if err := d.abandonQueues(); err != nil {
-			return fmt.Errorf("failed to delete device: %w; /dev/ublkc%d is still held", err, d.ID)
+			return errors.Join(startErr, fmt.Errorf("failed to delete device: %w; /dev/ublkc%d is still held", err, d.ID))
 		}
 	}
 

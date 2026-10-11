@@ -54,8 +54,9 @@ type Device struct {
 	// kernel, whose queues may then exit before the request returns; the
 	// supervisors must not mistake that for a failure.
 	leaving atomic.Bool
-	// pendingStop retains the exact STOP receipt across timeout and Close.
-	// While unresolved, queues/char fd stay owned and mutations are refused.
+	// Pending receipts retain exact command identity across caller timeouts.
+	// START/STOP keep queues and the char fd owned until reconciliation;
+	// DELETE keeps the handle as the identity owner after queue cleanup.
 	pendingStop   completion.ControlResult
 	pendingStart  completion.ControlResult
 	pendingDelete completion.ControlResult

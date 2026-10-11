@@ -25,3 +25,12 @@ func installLifecyclePlatformFixture(t *testing.T, d *Device, l *lifecycleLedger
 	}
 	t.Cleanup(func() { openDeviceChar = origOpen; createDeviceQueue = origQueue })
 }
+
+func installLifecycleBenchmark(b *testing.B) {
+	originalOpen, originalQueue := openDeviceChar, createDeviceQueue
+	openDeviceChar = func(string) (int, error) { return -1, nil }
+	createDeviceQueue = func(queue.QueueConfig) (deviceQueue, error) {
+		return &benchmarkLifecycleQueue{done: make(chan struct{})}, nil
+	}
+	b.Cleanup(func() { openDeviceChar = originalOpen; createDeviceQueue = originalQueue })
+}

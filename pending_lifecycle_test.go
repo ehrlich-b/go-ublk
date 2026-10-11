@@ -4,12 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/ehrlich-b/go-ublk/internal/completion"
 	"os"
 	"sync"
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/ehrlich-b/go-ublk/internal/completion"
 )
 
 // lifecycleLedger counts independent control submissions and modeled queue
@@ -20,7 +21,7 @@ type lifecycleLedger struct {
 	owners, mappedBytes, controlBytes          int
 	fd                                         int
 	startReply, stopReply, deleteReply         error
-	startPending, deletePending                *lifecycleReply
+	startPending, stopPending, deletePending   *lifecycleReply
 	failQueue, failCreateQueue, holdQueue      int
 	failOpen                                   bool
 	queues                                     []*fixtureQueue
@@ -31,15 +32,21 @@ type lifecycleReply struct {
 	id      uint32
 	done    chan struct{}
 	result  error
+	cause   error
 	reaped  bool
 	retired chan struct{}
 }
 
-func (p *lifecycleReply) Submitted() bool       { return true }
-func (p *lifecycleReply) Operation() string     { return p.op }
-func (p *lifecycleReply) DeviceID() uint32      { return p.id }
-func (p *lifecycleReply) Error() string         { return p.op + " pending" }
-func (p *lifecycleReply) Unwrap() error         { return context.DeadlineExceeded }
+func (p *lifecycleReply) Submitted() bool   { return true }
+func (p *lifecycleReply) Operation() string { return p.op }
+func (p *lifecycleReply) DeviceID() uint32  { return p.id }
+func (p *lifecycleReply) Error() string     { return p.op + " pending" }
+func (p *lifecycleReply) Unwrap() error {
+	if p.cause != nil {
+		return p.cause
+	}
+	return context.DeadlineExceeded
+}
 func (p *lifecycleReply) Done() <-chan struct{} { return p.done }
 func (p *lifecycleReply) Result() error {
 	select {
@@ -82,7 +89,11 @@ func (p *lifecyclePeer) StartDev(context.Context, uint32, int) error {
 	p.pending = p.l.startPending
 	return p.l.startReply
 }
-func (p *lifecyclePeer) StopDev(context.Context, uint32) error           { p.l.stops++; return p.l.stopReply }
+func (p *lifecyclePeer) StopDev(context.Context, uint32) error {
+	p.l.stops++
+	p.pending = p.l.stopPending
+	return p.l.stopReply
+}
 func (p *lifecyclePeer) TryStopDev(ctx context.Context, id uint32) error { return p.StopDev(ctx, id) }
 func (p *lifecyclePeer) DelDev(context.Context, uint32) error {
 	if completion.ControlSubmitted(p.l.deleteReply, "DEL_DEV", 7) {
@@ -184,7 +195,7 @@ func newLifecycleFixture(t *testing.T, pendingStart bool) (*Device, *lifecycleLe
 		} else if len(l.queues) == 0 {
 			_ = syscall.Close(l.fd)
 		}
-		for _, p := range []*lifecycleReply{l.startPending, l.deletePending} {
+		for _, p := range []*lifecycleReply{l.startPending, l.stopPending, l.deletePending} {
 			if p != nil {
 				select {
 				case <-p.done:
@@ -556,5 +567,149 @@ func TestLifecycleControlTeardownRetainsSubmittedStorage(t *testing.T) {
 				assertStartOwned(t, d, l)
 			}
 		})
+	}
+}
+
+func TestLifecyclePendingProbeDoesNotOwnStartResources(t *testing.T) {
+	d, l := newLifecycleFixture(t, true)
+	l.startPending.op = "GET_DEV_INFO"
+	if err := d.Start(context.Background()); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatal(err)
+	}
+	if l.starts != 0 || l.owners != 0 || l.mappedBytes != 0 || d.charFd != -1 {
+		t.Fatal("permission probe was treated as submitted START")
+	}
+	l.startPending.finish(nil, true)
+	l.startPending.awaitRetirement(t)
+	l.checkControlStorage(t, 0, 0)
+	if err := d.Close(); err != nil || l.deletes != 1 {
+		t.Fatal(err)
+	}
+}
+func TestLifecycleRepeatedStopPreservesStartFailure(t *testing.T) {
+	d, l := newLifecycleFixture(t, true)
+	_ = d.Start(context.Background())
+	l.startPending.finish(syscall.EIO, true)
+	for i := 0; i < 3; i++ {
+		if err := d.Stop(); !errors.Is(err, syscall.EIO) {
+			t.Fatal(err)
+		}
+	}
+	if l.stops != 0 {
+		t.Fatal("STOP after failed START")
+	}
+	if err := d.Close(); err != nil {
+		t.Fatal(err)
+	}
+}
+func TestLifecycleLateSafeStopBusyPreservesTypedError(t *testing.T) {
+	d, l := newLifecycleFixture(t, false)
+	d.params.SafeStop = true
+	if err := d.Start(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	l.stopPending = &lifecycleReply{op: "TRY_STOP_DEV", id: 7, done: make(chan struct{})}
+	l.stopReply = l.stopPending
+	if err := d.Stop(); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatal(err)
+	}
+	l.stopPending.finish(syscall.EBUSY, true)
+	if err := d.Close(); !errors.Is(err, ErrDeviceBusy) || !errors.Is(err, syscall.EBUSY) {
+		t.Fatalf("late busy error: %v", err)
+	}
+	if l.stops != 1 || l.deletes != 0 || l.owners != 3 || d.charFd != l.fd {
+		t.Fatal("late refusal freed live device")
+	}
+	l.stopPending, l.stopReply = nil, nil
+	if err := d.Close(); err != nil || l.stops != 2 || l.deletes != 1 {
+		t.Fatalf("late refusal retry: %v", err)
+	}
+}
+
+func TestLifecycleLateStartFailureKeepsHeldOwner(t *testing.T) {
+	d, l := newLifecycleFixture(t, true)
+	l.holdQueue = 1
+	_ = d.Start(context.Background())
+	l.startPending.finish(syscall.EIO, true)
+	if err := d.Close(); !errors.Is(err, syscall.EIO) {
+		t.Fatal(err)
+	}
+	if l.owners != 1 || l.mappedBytes != 4096 || d.charFd != l.fd || l.deletes != 0 {
+		t.Fatal("late START failure released a held owner")
+	}
+	l.queues[1].hold = false
+	if err := d.Close(); err != nil || l.starts != 1 || l.stops != 0 || l.deletes != 1 || l.owners != 0 || d.charFd != -1 {
+		t.Fatalf("held late-failure cleanup: %v", err)
+	}
+}
+func TestLifecycleLateStartFlowsThroughPendingStop(t *testing.T) {
+	d, l := newLifecycleFixture(t, true)
+	_ = d.Start(context.Background())
+	l.startPending.finish(nil, true)
+	l.stopPending = &lifecycleReply{op: "STOP_DEV", id: 7, done: make(chan struct{})}
+	l.stopReply = l.stopPending
+	for i := 0; i < 3; i++ {
+		if err := d.Close(); !errors.Is(err, context.DeadlineExceeded) {
+			t.Fatal(err)
+		}
+		if l.starts != 1 || l.stops != 1 || l.deletes != 0 || l.owners != 3 || l.mappedBytes != 12288 || d.charFd != l.fd {
+			t.Fatal("late START did not preserve pending STOP ownership")
+		}
+	}
+	l.stopPending.finish(nil, true)
+	if err := d.Close(); err != nil || l.starts != 1 || l.stops != 1 || l.deletes != 1 || l.owners != 0 {
+		t.Fatalf("late START/STOP cleanup: %v", err)
+	}
+}
+func TestLifecyclePendingStartAndDeleteGuardOtherMutations(t *testing.T) {
+	for _, operation := range []string{"START_DEV", "DEL_DEV"} {
+		t.Run(operation, func(t *testing.T) {
+			d, l := newLifecycleFixture(t, operation == "START_DEV")
+			if operation == "START_DEV" {
+				_ = d.Start(context.Background())
+			} else {
+				l.deletePending = &lifecycleReply{op: operation, id: 7, done: make(chan struct{})}
+				l.deleteReply = l.deletePending
+				_ = d.Close()
+			}
+			controllers := l.controllers
+			for _, call := range []func() error{
+				func() error { return d.Resize(4096) }, d.Detach,
+				func() error { _, err := d.RegisterSharedMemory([]byte{1}, false); return err },
+				func() error { return d.UnregisterSharedMemory(0) },
+			} {
+				if err := call(); !errors.Is(err, context.DeadlineExceeded) {
+					t.Fatal(err)
+				}
+			}
+			if l.controllers != controllers {
+				t.Fatal("pending outcome opened a conflicting controller")
+			}
+		})
+	}
+}
+
+func TestLifecycleSafeStopUnknownBusyIsPending(t *testing.T) {
+	d, l := newLifecycleFixture(t, false)
+	d.params.SafeStop = true
+	if err := d.Start(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	l.stopPending = &lifecycleReply{op: "TRY_STOP_DEV", id: 7, done: make(chan struct{}), cause: syscall.EBUSY}
+	l.stopReply = l.stopPending
+	if err := d.Stop(); !errors.Is(err, syscall.EBUSY) || errors.Is(err, ErrDeviceBusy) {
+		t.Fatalf("unreaped transport EBUSY was treated as confirmed busy: %v", err)
+	}
+	for i := 0; i < 3; i++ {
+		if err := d.Close(); !errors.Is(err, syscall.EBUSY) {
+			t.Fatal(err)
+		}
+		if l.stops != 1 || l.deletes != 0 || l.owners != 3 || d.charFd != l.fd {
+			t.Fatal("unknown safe STOP lost its receipt")
+		}
+	}
+	l.stopPending.finish(nil, true)
+	if err := d.Close(); err != nil || l.stops != 1 || l.deletes != 1 {
+		t.Fatalf("unknown safe STOP late success: %v", err)
 	}
 }

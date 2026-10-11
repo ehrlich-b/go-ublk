@@ -802,7 +802,7 @@ FORCE:
 
 # Portable lifecycle state/resource fixtures use production transition and
 # cleanup files with platform declarations supplied by the test adapter.
-LIFECYCLE_PORTABLE_FILES = lifecycle.go lifecycle_resources.go errors.go lifecycle_portable_test.go pending_lifecycle_test.go lifecycle_sequence_test.go lifecycle_race_test.go pending_stop_test.go
+LIFECYCLE_PORTABLE_FILES = lifecycle.go lifecycle_resources.go errors.go lifecycle_portable_test.go pending_lifecycle_test.go lifecycle_sequence_test.go lifecycle_race_test.go lifecycle_bench_test.go pending_stop_test.go
 .PHONY: test-lifecycle-portable
 test-lifecycle-portable:
 	$(GOTEST) -count=1 -parallel=2 -timeout=30s $(LIFECYCLE_PORTABLE_FILES)
@@ -813,3 +813,24 @@ check-lifecycle-linux:
 	@mkdir -p $(DISPATCH_VM_DIR)
 	GOOS=linux GOARCH=amd64 CGO_ENABLED=0 $(GOTEST) -c -o $(DISPATCH_VM_DIR)/ublk.test .
 	GOOS=linux GOARCH=amd64 CGO_ENABLED=0 $(GOTEST) -c -o $(DISPATCH_VM_DIR)/ctrl.test ./internal/ctrl
+
+.PHONY: benchmark-lifecycle-portable test-lifecycle-linux
+benchmark-lifecycle-portable:
+	$(GOTEST) -run='^$$' -bench='^BenchmarkLifecycleCompleted$$' -benchmem -benchtime=100x -count=3 $(LIFECYCLE_PORTABLE_FILES)
+
+# Fixture-only Linux execution; real device acceptance is a separate guest gate.
+test-lifecycle-linux:
+	$(GOTEST) -count=1 -parallel=2 -timeout=2m -run='^(TestLifecycle|TestDevice(PendingStop|ReapedStop|UnreapedStop|LifecycleAPIPreconditions))' .
+	$(GOTEST) -count=1 -parallel=2 -timeout=2m -run='^Test(PendingControl|ContextAbandons|CancellingRing|AbandonedCommand|LateAddDev)' ./internal/ctrl
+	CGO_ENABLED=1 $(GOTEST) -race -count=1 -parallel=2 -timeout=2m -run='^(TestLifecycle|TestDevice(PendingStop|ReapedStop|UnreapedStop|LifecycleAPIPreconditions))' .
+	CGO_ENABLED=1 $(GOTEST) -race -count=1 -parallel=2 -timeout=2m -run='^Test(PendingControl|ContextAbandons|CancellingRing|AbandonedCommand|LateAddDev)' ./internal/ctrl
+
+.PHONY: lifecycle-acceptance-binaries
+lifecycle-acceptance-binaries: dispatch-vm-binaries check-lifecycle-linux
+	GOOS=linux GOARCH=amd64 CGO_ENABLED=0 $(GOTEST) -c -o $(DISPATCH_VM_DIR)/completion.test ./internal/completion
+	GOOS=linux GOARCH=amd64 CGO_ENABLED=0 $(GOTEST) -c -o $(DISPATCH_VM_DIR)/uring.test ./internal/uring
+	GOOS=linux GOARCH=amd64 CGO_ENABLED=0 $(GOTEST) -c -tags=integration -o $(DISPATCH_VM_DIR)/integration.test ./test/integration
+	GOOS=linux GOARCH=amd64 CGO_ENABLED=0 $(GOBUILD) -o $(DISPATCH_VM_DIR)/ublk-suite ./test/suite
+	cd $(DISPATCH_VM_DIR) && shasum -a 256 \
+		queue.test ublk.test ctrl.test completion.test uring.test integration.test \
+		ublk-mem.test ublk-loop.test ublk-mem ublk-loop ublk-suite > SHA256SUMS

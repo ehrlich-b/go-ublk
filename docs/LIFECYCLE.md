@@ -20,6 +20,9 @@ error is available. Reconciliation checks the receipt without waiting.
 | DELETE final error after submission | Return `ErrDeleteOutcomeUnknown` with the original error. Repeated calls submit no control operation. Inspect kernel ownership and ID release before explicitly reusing that device number. |
 | Error before mutation submission | Return the error and clean up acquired resources where safe. A later valid call may retry. |
 
+Safe STOP reports `ErrDeviceBusy` only for a confirmed refusal. An unreaped
+transport error carrying `EBUSY` still retains its pending receipt.
+
 A cancelled DELETE can have removed its device before its wait ends. A reaped
 negative CQE therefore proves completion, but does not establish that another
 DELETE by number would address the same device. The handle conservatively

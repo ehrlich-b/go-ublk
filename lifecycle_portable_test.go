@@ -39,7 +39,10 @@ type Device struct {
 	metrics       *Metrics
 }
 
-type DeviceParams struct{ SafeStop bool }
+type DeviceParams struct {
+	SafeStop    bool
+	CPUAffinity []int
+}
 type Options struct {
 	StopTimeout time.Duration
 	Logger      interface{ Printf(string, ...any) }
@@ -89,3 +92,11 @@ func (d *Device) UnregisterSharedMemory(uint16) error {
 	return d.stopMutationGuardLocked()
 }
 func installLifecyclePlatformFixture(*testing.T, *Device, *lifecycleLedger) {}
+
+func installLifecycleBenchmark(b *testing.B) {
+	original := fixtureStartQueues
+	fixtureStartQueues = func(d *Device) error {
+		return d.startQueueOwners(func(int) (deviceQueue, error) { return &benchmarkLifecycleQueue{done: make(chan struct{})}, nil })
+	}
+	b.Cleanup(func() { fixtureStartQueues = original })
+}
