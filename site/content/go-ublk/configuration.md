@@ -7,6 +7,8 @@ weight: 30
 
 Start with `DefaultParams(backend)`, adjust `DeviceParams`, and optionally supply `*Options`. `Create`, `CreateAndServe`, or `Recover` reads them at setup.
 
+v0.3.0 retains `DispatchGoroutine` as the default and `Inline` false. Pool, auto and adaptive dispatch, `NonBlockingDeclarer`, and `RequestHandle`/`RequestHandlerFunc` are experimental APIs with no compatibility promise before v1. The [feature inventory](https://github.com/ehrlich-b/go-ublk/blob/main/docs/FEATURES.md) labels other experimental modes and their validation scope.
+
 ```go
 params := ublk.DefaultParams(backend)
 params.NumQueues = 4
@@ -26,10 +28,11 @@ Invalid fields fail validation before kernel calls. Missing features return name
 | Field | Default | Effect |
 |---|---|---|
 | `Backend` | required (or `Handler`) | The storage, as `ReadAt`/`WriteAt`/`Size`/`Flush`. Its optional interfaces decide whether discard, write-zeroes and FUA are advertised. See [Writing a backend](/go-ublk/backends/) |
-| `Handler` | nil | Instead of a `Backend`: receives each raw `*Request` (operation, flags, offset, buffer) and completes it, possibly asynchronously. Exposes every operation and flag the kernel sends |
+| `Handler` | nil | Instead of a `Backend`: serves raw requests and completes them, possibly asynchronously. Prefer experimental `RequestHandlerFunc`/`RequestHandle` for generation-checked completion and buffer access; legacy `HandlerFunc`/`Request` are deprecated |
 | `Size` | 0 | Device size in bytes. Required with `Handler`; with a `Backend`, 0 means `Backend.Size()` |
 | `HandlerDiscard`, `HandlerWriteZeroes` | false | With a `Handler`, advertise discard and write-zeroes |
-| `Inline` | false | Run the backend on each queue's own I/O thread instead of a goroutine per request. Lowest latency, but one request at a time per queue: only for backends that never block (RAM) |
+| `Inline` | false | Run callbacks on each queue's I/O thread. Only for callbacks that return promptly; measure the workload before opting in |
+| `Dispatch` | `DispatchGoroutine` | Goroutine per request by default. Experimental `DispatchPool` reuses workers; `DispatchAuto` inlines declared nonblocking handlers; `DispatchAdaptive` does so only for a singleton with no other handler in flight. Inline overrides it; zero copy bypasses handlers |
 
 ### Geometry and limits
 

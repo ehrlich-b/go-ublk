@@ -98,8 +98,8 @@ type DeviceParams struct {
 	MaxIOSize int
 
 	// Inline calls the backend on each queue's own I/O thread instead of a
-	// worker goroutine. It has the lowest latency, but a queue then
-	// serves one request at a time, so it suits only backends that never block
+	// worker goroutine. It serializes callback invocation within a queue,
+	// so it suits only backends that return promptly without blocking
 	// (RAM). The default runs every request on its own goroutine, so up to
 	// QueueDepth requests per queue are in flight at once.
 	Inline bool
@@ -109,6 +109,7 @@ type DeviceParams struct {
 	// (DispatchAdaptive). Undeclared handlers stay concurrent. The zero
 	// value is DispatchGoroutine. Inline takes precedence; zero copy does
 	// not invoke handlers and ignores both scheduling options.
+	// Nondefault modes are experimental, with no compatibility promise before v1.
 	Dispatch DispatchMode
 
 	// Recovery makes the block device survive its server: see RecoveryMode,

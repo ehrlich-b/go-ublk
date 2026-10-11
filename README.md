@@ -18,6 +18,9 @@ itself and the go-ublk reference.
   flag and can complete requests from any goroutine.
 - **Concurrent by default**: each request runs on its own goroutine, so a
   latency-bound backend (network, object storage) keeps every queue full.
+  `DispatchGoroutine` remains the v0.3.0 default and `Inline` defaults to false.
+  Inline is opt-in: measured 128 KiB RAM throughput was 14–24% lower than
+  goroutine dispatch; see [dispatch measurements](docs/PERFORMANCE.md).
 - **User recovery**: devices survive their server. A crashed or upgraded server
   hands the device to a new process (`Detach`, `Recover`); with `RecoveryReissue`
   no error reaches the application. Tested under systemd with a mounted
@@ -33,6 +36,12 @@ itself and the go-ublk reference.
 - **Production lifecycle**: graceful stop that drains in-flight I/O, `Done`/`Err`
   supervision, context cancellation as a clean stop, systemd units with correct
   mount ordering.
+
+The API is pre-v1. Experimental APIs have no compatibility promise before v1.
+These include `RequestHandle`/`RequestHandlerFunc`, `NonBlockingDeclarer`,
+`DispatchPool`/`DispatchAuto`/`DispatchAdaptive`, and the advanced modes marked
+experimental in the [feature inventory](docs/FEATURES.md). See
+[CHANGELOG.md](CHANGELOG.md) for the changes since v0.2.0.
 
 ## Quick start
 

@@ -16,4 +16,4 @@ The UAPI structures, io_uring setup, rings, and memory barriers are pure Go atop
 Your program owns storage. The [RAM disk and file exporter](https://github.com/ehrlich-b/go-ublk/tree/main/examples) demonstrate the public API.
 
 > [!NOTE]
-> v0.2.0 covers the 7.3-rc5 UAPI; [Testing](/go-ublk/testing/) and the [matrix](/reference/matrix/) record real-kernel coverage. The pre-1.0 API may change. Read [Deployment](/go-ublk/deployment/) before serving a filesystem that matters.
+> The library covers the 7.3-rc5 UAPI; [Testing](/go-ublk/testing/) and the [matrix](/reference/matrix/) record real-kernel coverage at their stated revisions. v0.3.0 retains goroutine dispatch by default. Experimental APIs have no compatibility promise before v1; see the [release notes](/go-ublk/releases/). Read [Deployment](/go-ublk/deployment/) before serving a filesystem that matters.

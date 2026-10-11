@@ -11,7 +11,8 @@ Support tiers describe the scope in each row:
   and recorded kernel passes, with valid parameters and a backend that completes
   requests and honors its interfaces.
 - **Tested-experimental (E):** implemented and exercised, with limited mode,
-  failure, lifetime or deployment coverage. Use the listed kernel results.
+  failure, lifetime or deployment coverage. These APIs are experimental and
+  have no compatibility promise before v1. Use the listed kernel results.
 - **Untested (U):** no behavioral test for the stated path. This includes absent,
   rejected and symbol-only capabilities, explicitly identified below; layout or
   conversion tests alone do not establish working support.
@@ -19,6 +20,11 @@ Support tiers describe the scope in each row:
 Counts are inventory rows, grouping related behavior: **12 G, 26 E, 11 U**.
 Tests listed here exist in source; this inventory did not rerun Linux tests.
 Combinations inherit their least-supported path and need their own coverage.
+
+For v0.3.0, `DispatchGoroutine` remains the default and `Inline` defaults to
+false. The added `RequestHandle`/`RequestHandlerFunc`, `NonBlockingDeclarer`
+and pool/auto/adaptive dispatch APIs are experimental, with no compatibility
+promise before v1. The G tier describes tested behavior, not API stability.
 
 ## Recorded kernel coverage
 

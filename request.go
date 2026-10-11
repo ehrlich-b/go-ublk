@@ -27,10 +27,12 @@ type Request = queue.Request
 
 // RequestHandle identifies one delivery by generation. Completion returns an
 // error on duplicate/stale calls; WithBuffers scopes checked buffer access.
+// Experimental: no compatibility promise before v1.
 type RequestHandle = queue.RequestHandle
 
 // RequestHandlerFunc serves generation-bound values through DeviceParams.Handler.
 // Example: Handler: RequestHandlerFunc(func(h RequestHandle) { ... }).
+// Experimental: no compatibility promise before v1.
 type RequestHandlerFunc = queue.RequestHandlerFunc
 
 var (

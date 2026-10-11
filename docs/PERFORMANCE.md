@@ -3,8 +3,10 @@
 `examples/ublk-mem` accepts `-backend ram|null` (default `ram`), `-inline`
 (default false), and `-dispatch goroutine|pool|auto|adaptive` (default
 `goroutine`). `examples/ublk-loop` accepts the same dispatch and inline flags.
-`-zip`
-compresses the RAM backend; combining it with `-backend null` is rejected.
+The library and both examples retain goroutine dispatch for v0.3.0; `Inline`
+defaults to false. Pool, auto and adaptive dispatch, and `NonBlockingDeclarer`,
+are experimental APIs with no compatibility promise before v1.
+`-zip` compresses the RAM backend; combining it with `-backend null` is rejected.
 The null handler completes requests without reading or writing their buffers.
 It is a transport benchmark target, so it does not provide stored data.
 
@@ -29,8 +31,14 @@ rounds with two queues and depth 64, establish the starting point:
 | Pool | 19.8k | 43.3 | 7.13 | 4.13 | 539k | 183 |
 | Inline | 43.5k | 16.5 | 1.08 | 1.07 | 689k | 148 |
 
-Pooling did not reduce the handoff cost. Inline improved both workloads,
+Pooling did not reduce the handoff cost. Inline improved these 4 KiB workloads,
 but an arbitrary file/network callback can block its entire queue.
+
+The separate [overhead ladder](../site/static/evidence/2026-10-10/ladder-report.md)
+also measured 128 KiB RAM I/O with disjoint fio and server CPU sets. Mean read
+throughput fell from 91,183 to 78,383 IOPS with inline dispatch (14%); writes
+fell from 71,838 to 54,817 IOPS (24%). The 4 KiB gains do not establish a
+general improvement, even for a RAM backend.
 
 `DispatchAuto` implements the declared strategy. A Backend or Handler can
 implement `NonBlockingDeclarer`, whose `NonBlocking() bool` method promises
@@ -81,14 +89,12 @@ path. The engine fake-kernel tables exercise both candidates with declared and
 undeclared handlers, including user copy, NEED_GET_DATA, shared memory,
 integrity, stale handles, panic recovery, stop, detach and batch retries.
 
-**Recommendation:** after the coordinator validates these candidates, ship
-`DispatchAuto` as the default. It applies the measured RAM fast path at both
-depths and preserves goroutine concurrency for unknown/blocking backends.
-Adaptive is an experiment: it deliberately restores the expensive handoff
-under RAM load, so the supplied numbers predict a throughput regression there.
+**v0.3.0 decision:** retain `DispatchGoroutine` as the default. Inline, pool,
+auto and adaptive dispatch remain opt-in and require measurements with the
+backend, request sizes and queue depths the application uses. Declaring a
+handler nonblocking establishes scheduling eligibility, not a throughput win.
 Require backend authors to audit every operation and observer before declaring
-nonblocking behavior. Keep the library and example defaults as
-`DispatchGoroutine` until Bryan decides from fresh VM correctness and A/B data.
+nonblocking behavior.
 
 `Inline` takes precedence over `Dispatch`, and zero copy bypasses handlers.
 All modes permit a handler to return before arranging asynchronous completion.
@@ -99,8 +105,9 @@ not wait for callback code that continues after completion. A callback that
 never returns still occupies its worker. Blocking handlers should finish
 their work before calling `Complete`.
 
-These options are experimental performance candidates. Defaults have not
-changed. Fake-ring timings exclude the kernel round trip and cannot establish
+Pool, auto and adaptive are experimental performance candidates with no
+compatibility promise before v1. Defaults have not changed. Fake-ring timings
+exclude the kernel round trip and cannot establish
 a fio win; the coordinator must run interleaved VM measurements and the Linux
 correctness suite before selecting an optimization.
 
