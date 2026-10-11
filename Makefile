@@ -847,3 +847,14 @@ test-v03-no-device:
 
 test-v03-no-device-race:
 	CGO_ENABLED=1 $(GOTEST) -race -json -count=1 -parallel=2 -timeout=2m -skip='$(V03_NATIVE_RING_RE)' ./...
+
+# Bounded synthetic safety fuzzing; no kernel/devices/providers or live data.
+.PHONY: test-v03-safety-fuzz
+test-v03-safety-fuzz:
+	$(GOTEST) -p=2 -parallel=2 -run='^$$' -fuzz='^FuzzRingLayout$$' -fuzztime=$(FUZZ_TIME) ./internal/validation
+	$(GOTEST) -p=2 -parallel=2 -run='^$$' -fuzz='^FuzzRequestRange$$' -fuzztime=$(FUZZ_TIME) ./internal/validation
+	$(GOTEST) -p=2 -parallel=2 -run='^$$' -fuzz='^FuzzCompletionSchedule$$' -fuzztime=$(FUZZ_TIME) ./internal/completion
+
+.PHONY: check-v03-local
+check-v03-local:
+	python3 scripts/check-v03-local.py
