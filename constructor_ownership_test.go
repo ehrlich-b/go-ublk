@@ -19,7 +19,7 @@ func TestFailedConstructorPendingActivationOwnsCleanup(t *testing.T) {
 			t.Run(op+"/"+outcome, func(t *testing.T) {
 				d, l := pendingStopDevice(t, "success")
 				d.state = DeviceStateCreated
-				p := &pendingStopReply{done: make(chan struct{})}
+				p := &pendingStopReply{done: make(chan struct{}), op: op}
 				cause := d.activationFailedLocked(fmt.Errorf("%s: %w", op, p))
 				owner, err := closeFailedConstructor(d, cause)
 				if owner != d || !errors.Is(err, context.DeadlineExceeded) {
@@ -53,8 +53,8 @@ func TestFailedConstructorPendingActivationOwnsCleanup(t *testing.T) {
 					return
 				}
 				if outcome == "failure" {
-					if err := d.Close(); !errors.Is(err, syscall.EIO) || d.charFd != l.fd {
-						t.Fatalf("lost final activation failure/ownership: %v", err)
+					if err := d.Close(); !errors.Is(err, syscall.EIO) || d.State() != DeviceStateClosed {
+						t.Fatalf("lost final activation failure or cleanup: %v", err)
 					}
 				}
 				if err := d.Close(); err != nil {

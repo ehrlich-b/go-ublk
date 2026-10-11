@@ -50,9 +50,10 @@ var ErrClosed = errors.New("ublk controller closed")
 // as a syscall.Errno, or the transport error from io_uring. Use errors.Is on
 // it, e.g. errors.Is(err, syscall.EBUSY).
 type Error struct {
-	Op    string // command name, e.g. "STOP_DEV"
-	DevID uint32
-	Err   error
+	Op        string // command name, e.g. "STOP_DEV"
+	DevID     uint32
+	Err       error
+	submitted bool
 }
 
 func (e *Error) Error() string {
@@ -64,16 +65,27 @@ func (e *Error) Error() string {
 
 func (e *Error) Unwrap() error { return e.Err }
 
+// Operation identifies the requested command.
+func (e *Error) Operation() string { return e.Op }
+
+// DeviceID identifies the device addressed by the request.
+func (e *Error) DeviceID() uint32 { return e.DevID }
+
+// Submitted reports whether the request reached the transport. False means
+// acquisition or a preliminary probe failed before this mutation was submitted.
+func (e *Error) Submitted() bool { return e.submitted }
+
 // IsUnsupported reports whether err means the running kernel does not know
 // the command: EOPNOTSUPP (v7.x) or ENOTSUPP (v6.x drivers).
 func IsUnsupported(err error) bool {
 	return errors.Is(err, syscall.EOPNOTSUPP) || errors.Is(err, ENOTSUPP)
 }
 
-// InFlightError is returned when a command's context ends before the kernel
-// completes it. The command is NOT cancelled: the kernel keeps executing it,
-// and the Controller keeps its ring and buffer alive until the completion
-// arrives. errors.Is(err, context.DeadlineExceeded) (or Canceled) holds.
+// InFlightError retains a command whose final kernel outcome is unknown. It
+// is returned when the caller's context ends first, or the transport returns
+// without a CQE. A timeout is not proof of cancellation: the Controller keeps
+// storage alive while waiting, or quarantines the scratch mapping on an unreaped
+// transport failure. errors.Is preserves the context or original transport error.
 type InFlightError struct {
 	Op    string
 	DevID uint32
@@ -87,6 +99,15 @@ type InFlightError struct {
 func (e *InFlightError) Error() string {
 	return fmt.Sprintf("ublk %s dev %d: %v (command still running in the kernel)", e.Op, e.DevID, e.Err)
 }
+
+// Operation identifies the submitted command, including a permission probe.
+func (e *InFlightError) Operation() string { return e.Op }
+
+// Submitted is true because the receipt owns a command handed to the transport.
+func (e *InFlightError) Submitted() bool { return true }
+
+// DeviceID identifies the device addressed by the submitted command.
+func (e *InFlightError) DeviceID() uint32 { return e.DevID }
 
 func (e *InFlightError) Unwrap() error { return e.Err }
 
@@ -315,7 +336,7 @@ func (c *Controller) exec(ctx context.Context, req request) (int32, error) {
 	if ctx.Done() == nil {
 		res, terr := s.ring.SubmitCtrlCmd(req.op, &cmd, 0)
 		o := c.finish(s, req, res, terr, payload, false)
-		return o.res, o.err
+		return o.res, controlOutcome(req, res, o.err)
 	}
 
 	// The submit runs on its own goroutine, which owns the slot until the
@@ -337,6 +358,9 @@ func (c *Controller) exec(ctx context.Context, req request) (int32, error) {
 		}
 		mu.Lock()
 		result = c.finish(s, req, res, terr, payload, abandoned != nil)
+		if abandoned == nil {
+			result.err = controlOutcome(req, res, result.err)
+		}
 		finished = true
 		if abandoned != nil {
 			abandoned.result = result.err
@@ -362,6 +386,18 @@ func (c *Controller) exec(ctx context.Context, req request) (int32, error) {
 	return 0, abandoned
 }
 
+// controlOutcome retains uncertainty even if the transport returned before
+// exec observed the deadline. No final CQE means no safe conflicting mutation.
+func controlOutcome(req request, res uring.Result, err error) error {
+	if res != nil {
+		return err
+	}
+	pending := &InFlightError{Op: req.name, DevID: req.devID, Err: err,
+		done: make(chan struct{}), result: err}
+	close(pending.done)
+	return pending
+}
+
 // ctxRing is a ring that can cancel an in-flight control command when its
 // context ends: it submits IORING_OP_ASYNC_CANCEL, which signals the io-wq
 // worker so interruptible kernel waits (START_DEV and END_USER_RECOVERY
@@ -380,6 +416,9 @@ type ctxRing interface {
 // (a reaped cancellation); only a nil Result with an error leaves the
 // command's fate unknown and retires the slot.
 func (c *Controller) finish(s *slot, req request, res uring.Result, terr error, payload []byte, late bool) outcome {
+	if res == nil && terr == nil {
+		terr = syscall.EIO // A transport return without a CQE cannot prove success.
+	}
 	var cancelled error
 	if res != nil && terr != nil {
 		c.logger.Debug("control command cancelled and reaped", "op", req.name, "dev_id", req.devID, "res", res.Value(), "err", terr)
@@ -402,7 +441,7 @@ func (c *Controller) finish(s *slot, req request, res uring.Result, terr error, 
 	}
 	c.release(s, terr)
 	if o.err != nil {
-		o.err = &Error{Op: req.name, DevID: req.devID, Err: o.err}
+		o.err = &Error{Op: req.name, DevID: req.devID, Err: o.err, submitted: true}
 	}
 	if late {
 		c.logger.Info("abandoned control command completed", "op", req.name, "dev_id", req.devID, "res", o.res, "err", o.err)

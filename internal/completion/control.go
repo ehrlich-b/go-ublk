@@ -1,5 +1,7 @@
 package completion
 
+import "errors"
+
 // ControlResult is an operation that outlived its caller's wait. Done alone
 // means the transport returned; Reaped distinguishes a final kernel result
 // from an uncertain transport failure. A timeout is not cancellation.
@@ -8,6 +10,8 @@ type ControlResult interface {
 	Done() <-chan struct{}
 	Result() error
 	Reaped() bool
+	Operation() string
+	DeviceID() uint32
 }
 
 // ReconcileControl is deliberately nonblocking. Only a reaped final result
@@ -21,4 +25,33 @@ func ReconcileControl(p ControlResult) (resolved bool, result error) {
 	default:
 	}
 	return false, p
+}
+
+// PendingControl extracts only the receipt for the exact submitted mutation.
+// A timed-out GET_DEV_INFO permission probe is not a submitted START/STOP/DEL.
+func PendingControl(err error, operation string, deviceID uint32) ControlResult {
+	var pending ControlResult
+	if errors.As(err, &pending) && pending.Operation() == operation && pending.DeviceID() == deviceID {
+		return pending
+	}
+	return nil
+}
+
+// submittedControl records whether a request reached the command transport.
+// Errors from acquisition or a permission probe have not submitted the mutation.
+type submittedControl interface {
+	error
+	Operation() string
+	DeviceID() uint32
+	Submitted() bool
+}
+
+// ControlSubmitted treats an unclassified error conservatively. Only explicit
+// evidence that this mutation was not submitted permits a retry by device ID.
+func ControlSubmitted(err error, operation string, deviceID uint32) bool {
+	var receipt submittedControl
+	if errors.As(err, &receipt) {
+		return receipt.Submitted() && receipt.Operation() == operation && receipt.DeviceID() == deviceID
+	}
+	return true
 }

@@ -802,3 +802,33 @@ help:
 	@echo "  make vm-kernel-switch VER=6.8.0-31  Switch to specific kernel"
 
 FORCE:
+
+# Deterministic no-device pending lifecycle gates. The explicit file-list runs
+# production transition/resource code with a portable platform adapter.
+LIFECYCLE_PORTABLE_FILES = lifecycle.go lifecycle_resources.go errors.go lifecycle_portable_test.go pending_lifecycle_test.go lifecycle_sequence_test.go lifecycle_race_test.go lifecycle_bench_test.go pending_stop_test.go constructor_ownership_test.go
+.PHONY: test-lifecycle-portable test-pending-control-model test-lifecycle-linux lifecycle-acceptance-binaries
+test-lifecycle-portable:
+	$(GOTEST) -count=1 -parallel=2 -timeout=30s $(LIFECYCLE_PORTABLE_FILES)
+	CGO_ENABLED=1 $(GOTEST) -race -count=1 -parallel=2 -timeout=30s $(LIFECYCLE_PORTABLE_FILES)
+
+test-pending-control-model: test-lifecycle-portable
+	$(GOTEST) -count=1 -parallel=2 -timeout=30s ./internal/completion
+	$(GOTEST) -count=1 -parallel=2 -timeout=30s -run='^Test(PendingControl|ContextAbandons|CancellingRing|AbandonedCommand|LateAddDev)' ./internal/ctrl
+	CGO_ENABLED=1 $(GOTEST) -race -count=1 -parallel=2 -timeout=30s ./internal/completion
+	CGO_ENABLED=1 $(GOTEST) -race -count=1 -parallel=2 -timeout=30s -run='^Test(PendingControl|ContextAbandons|CancellingRing|AbandonedCommand|LateAddDev)' ./internal/ctrl
+
+# Fixture-only Linux adapter execution; separate from real-kernel acceptance.
+test-lifecycle-linux:
+	$(GOTEST) -count=1 -parallel=2 -timeout=2m -run='^(TestLifecycle|TestFailedConstructor|TestDevice(PendingStop|ReapedStop|UnreapedStop|LifecycleAPIPreconditions))' .
+	CGO_ENABLED=1 $(GOTEST) -race -count=1 -parallel=2 -timeout=2m -run='^(TestLifecycle|TestFailedConstructor|TestDevice(PendingStop|ReapedStop|UnreapedStop|LifecycleAPIPreconditions))' .
+
+# Compile artifacts only; no test, CLI, daemon or suite binary is executed.
+lifecycle-acceptance-binaries: dispatch-vm-binaries
+	GOOS=linux GOARCH=amd64 CGO_ENABLED=0 $(GOTEST) -c -o $(DISPATCH_VM_DIR)/ctrl.test ./internal/ctrl
+	GOOS=linux GOARCH=amd64 CGO_ENABLED=0 $(GOTEST) -c -o $(DISPATCH_VM_DIR)/completion.test ./internal/completion
+	GOOS=linux GOARCH=amd64 CGO_ENABLED=0 $(GOTEST) -c -o $(DISPATCH_VM_DIR)/uring.test ./internal/uring
+	GOOS=linux GOARCH=amd64 CGO_ENABLED=0 $(GOTEST) -c -tags=integration -o $(DISPATCH_VM_DIR)/integration.test ./test/integration
+	GOOS=linux GOARCH=amd64 CGO_ENABLED=0 $(GOBUILD) -o $(DISPATCH_VM_DIR)/ublk-suite ./test/suite
+	cd $(DISPATCH_VM_DIR) && sha256sum \
+		queue.test ublk.test ctrl.test completion.test uring.test integration.test \
+		ublk-mem.test ublk-loop.test ublk-mem ublk-loop ublk-suite > SHA256SUMS

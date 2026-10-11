@@ -13,11 +13,19 @@ import (
 )
 
 type pendingStopReply struct {
+	op     string
 	done   chan struct{}
 	result error
 	reaped bool
 }
 
+func (p *pendingStopReply) Operation() string {
+	if p.op != "" {
+		return p.op
+	}
+	return "STOP_DEV"
+}
+func (p *pendingStopReply) DeviceID() uint32      { return 7 }
 func (p *pendingStopReply) Error() string         { return "STOP_DEV timeout with command still pending" }
 func (p *pendingStopReply) Unwrap() error         { return context.DeadlineExceeded }
 func (p *pendingStopReply) Done() <-chan struct{} { return p.done }
@@ -47,6 +55,10 @@ func (l *stopResourceLedger) controller() (lifecycleController, error) {
 	l.rings++
 	l.retainedBytes += 8192
 	return &stopPeer{l: l}, nil
+}
+
+func (p *stopPeer) StartDev(context.Context, uint32, int) error {
+	return errors.New("unexpected START")
 }
 
 func (p *stopPeer) StopDev(ctx context.Context, id uint32) error {

@@ -46,7 +46,7 @@ type Device struct {
 	descSize  int    // dev_info.io_desc_size (24 unless UBLK_F_IO_DESC_SIZE)
 	flags     uint64 // negotiated UBLK_F_* features
 	charFd    int
-	runners   []*queue.Queue
+	runners   []deviceQueue
 	handler   Handler
 	shmem     queue.SharedMemory
 	unwatch   chan struct{} // closed to stop the supervisors
@@ -54,12 +54,15 @@ type Device struct {
 	// kernel, whose queues may then exit before the request returns; the
 	// supervisors must not mistake that for a failure.
 	leaving atomic.Bool
-	// pendingStop retains the exact STOP receipt across timeout and Close.
-	// While unresolved, queues/char fd stay owned and mutations are refused.
-	pendingStop completion.ControlResult
-	// pendingActivation retains START_DEV or END_USER_RECOVERY until its final
-	// result. A late success must be stopped while queues still serve it.
-	pendingActivation completion.ControlResult
+	// Pending receipts retain exact command identity across caller timeouts.
+	// START/STOP keep queues and the char fd owned until reconciliation;
+	// DELETE keeps the handle as the identity owner after queue cleanup.
+	pendingStop   completion.ControlResult
+	pendingStart  completion.ControlResult
+	pendingDelete completion.ControlResult
+	deleteFailure error
+	startContext  context.Context
+	startFailure  error
 
 	// done is closed and err set (at most once) when serving ends.
 	doneOnce sync.Once
@@ -587,17 +590,7 @@ func CreateAndServe(ctx context.Context, params DeviceParams, options *Options) 
 	if err != nil {
 		return nil, err
 	}
-	if err := d.Start(ctx); err != nil {
-		return closeFailedConstructor(d, err)
-	}
-	return d, nil
-}
-
-func closeFailedConstructor(d *Device, cause error) (*Device, error) {
-	if err := d.Close(); err != nil {
-		return d, errors.Join(cause, fmt.Errorf("cleanup incomplete; retain device and backend and retry Close: %w", err))
-	}
-	return nil, cause
+	return startCreatedDevice(ctx, d)
 }
 
 // Create creates a ublk device without starting I/O processing.
@@ -717,67 +710,10 @@ func newDevice(id uint32, params DeviceParams, options *Options, flags uint64) *
 	}
 }
 
-// ErrStopped is returned by Start for a device that has been stopped: the
-// kernel cannot reliably restart a stopped ublk device (some kernels oops), so
-// a stopped device must be closed and a new one created.
-var ErrStopped = errors.New("ublk: device was stopped; close it and create a new one")
-
-// Start begins serving I/O requests for a device created with Create().
-// Cancelling ctx later stops the device gracefully, like Stop.
-// Returns an error if the device is already started, stopped or closed.
-// A timed-out START may still succeed: keep the Device and backend alive and
-// use Stop/Close to reconcile it; another Start is refused.
-func (d *Device) Start(ctx context.Context) error {
-	if d == nil {
-		return ErrInvalidParameters
-	}
-	if ctx == nil {
-		ctx = context.Background()
-	}
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	if err := d.stopMutationGuardLocked(); err != nil {
-		return err
-	}
-	switch d.state {
-	case DeviceStateCreated:
-	case DeviceStateRunning:
-		return fmt.Errorf("device is already started")
-	case DeviceStateStopped:
-		return ErrStopped
-	default:
-		return fmt.Errorf("device is %s", d.state)
-	}
-	if d.runners != nil {
-		return fmt.Errorf("a previous Start failed; close the device and create a new one")
-	}
-
-	controller, err := createController()
-	if err != nil {
-		return fmt.Errorf("failed to create controller for start: %w", err)
-	}
-	defer controller.Close()
-
-	if err := d.startQueues(); err != nil {
-		return err
-	}
-	sctx, cancel := context.WithTimeout(context.Background(), startTimeout)
-	defer cancel()
-	if err := controller.StartDev(sctx, d.ID, os.Getpid()); err != nil {
-		return d.activationFailedLocked(fmt.Errorf("failed to START_DEV: %w", err))
-	}
-	d.state = DeviceStateRunning
-	d.watch(ctx)
-	if d.options.Logger != nil {
-		d.options.Logger.Printf("Device %s started with %d queues", d.Path, d.queues)
-	}
-	return nil
-}
-
 // startQueues opens /dev/ublkcN and starts every queue's engines, each of
 // which has submitted a FETCH_REQ for every tag when this returns.
 func (d *Device) startQueues() error {
-	fd, err := openCharDevice(d.CharPath)
+	fd, err := openDeviceChar(d.CharPath)
 	if err != nil {
 		return err
 	}
@@ -802,7 +738,7 @@ func (d *Device) startQueues() error {
 			}
 		}
 	}
-	for i := 0; i < d.queues; i++ {
+	return d.startQueueOwners(func(i int) (deviceQueue, error) {
 		var cpus []int
 		if n := len(d.params.CPUAffinity); n > 0 {
 			cpus = []int{d.params.CPUAffinity[i%n]}
@@ -813,7 +749,7 @@ func (d *Device) startQueues() error {
 		if zc, ok := d.params.Backend.(ZeroCopyBackend); ok && d.flags&uapi.UBLK_F_SUPPORT_ZERO_COPY != 0 {
 			zcFile, zcBase = zc.ZeroCopyFile()
 		}
-		q, err := queue.NewQueue(queue.QueueConfig{
+		return createDeviceQueue(queue.QueueConfig{
 			QueueID:          uint16(i),
 			NumQueues:        d.queues,
 			Capacity:         d.params.size(),
@@ -836,46 +772,7 @@ func (d *Device) startQueues() error {
 			IntegrityMetadata: d.integrityMetadata(),
 			SharedMemory:      &d.shmem,
 		})
-		if err == nil {
-			d.runners = append(d.runners, q)
-			err = q.Start()
-		}
-		if err != nil {
-			return errors.Join(fmt.Errorf("failed to start queue %d: %w", i, err), d.abandonQueues())
-		}
-	}
-	return nil
-}
-
-// activationFailedLocked keeps serving queues intact while an activation's
-// outcome is uncertain. Final failure permits abandonment, but cleanup errors
-// must reach the caller that owns the Device and backend.
-func (d *Device) activationFailedLocked(cause error) error {
-	var pending completion.ControlResult
-	if errors.As(cause, &pending) {
-		d.pendingActivation = pending
-		return cause
-	}
-	return errors.Join(cause, d.abandonQueues())
-}
-
-func (d *Device) reconcileActivationLocked() error {
-	if d.pendingActivation == nil {
-		return nil
-	}
-	resolved, err := completion.ReconcileControl(d.pendingActivation)
-	if !resolved {
-		return fmt.Errorf("activation outcome pending; retain device and backend: %w", err)
-	}
-	d.pendingActivation = nil
-	if err != nil {
-		return fmt.Errorf("previous activation failed; retry Close for cleanup: %w", err)
-	}
-	// START/END_RECOVERY succeeded after the constructor returned. Stop must
-	// now drain this live device before any queue or backing storage is freed.
-	d.state = DeviceStateRunning
-	d.watch(context.Background())
-	return nil
+	})
 }
 
 // descSizeOf is the descriptor stride the kernel uses for a device.
@@ -925,265 +822,6 @@ func openCharDevice(path string) (int, error) {
 	}
 	return -1, fmt.Errorf("failed to open %s: %w", path, err)
 }
-
-// abandonQueues tears down the queues of a device that never went live, or
-// whose server is leaving without stopping it. Engines exit after handing
-// back what their handlers hold; their memory is freed only if they exited.
-func (d *Device) abandonQueues() error {
-	for _, q := range d.runners {
-		q.Abandon()
-	}
-	return d.releaseQueues(10 * time.Second)
-}
-
-// releaseQueues waits for every queue to finish and frees what it safely can.
-// It reports an error if a queue did not exit; that queue's memory is leaked
-// rather than freed under a live engine or handler (Critical Bug #19).
-func (d *Device) releaseQueues(timeout time.Duration) error {
-	var errs []error
-	deadline := time.Now().Add(timeout)
-	for i, q := range d.runners {
-		if !q.Wait(time.Until(deadline)) {
-			q.Abandon()
-			if !q.Wait(5 * time.Second) {
-				errs = append(errs, fmt.Errorf("queue %d did not exit", i))
-				continue
-			}
-		}
-		if err := q.Close(); err != nil {
-			errs = append(errs, fmt.Errorf("queue %d: %w", i, err))
-		}
-	}
-	if len(errs) == 0 {
-		d.runners = nil
-		if d.charFd >= 0 {
-			// Every engine has closed its ring, so this is the last reference:
-			// the kernel now releases the device.
-			_ = syscall.Close(d.charFd)
-			d.charFd = -1
-		}
-	}
-	return errors.Join(errs...)
-}
-
-// watch supervises a live device: a queue that dies makes the device fail
-// (Err, Done), and cancelling ctx stops it gracefully.
-func (d *Device) watch(ctx context.Context) {
-	d.unwatch = make(chan struct{})
-	unwatch := d.unwatch
-	for i, q := range d.runners {
-		go func(i int, q *queue.Queue) {
-			select {
-			case <-q.Done():
-			case <-unwatch:
-				return
-			}
-			select {
-			case <-unwatch: // an orderly Stop or Detach is under way
-			default:
-				if d.leaving.Load() && q.Err() == nil {
-					return
-				}
-				err := q.Err()
-				if err == nil {
-					err = fmt.Errorf("queue %d stopped unexpectedly", i)
-				}
-				d.finish(fmt.Errorf("ublk device %d failed: %w", d.ID, err))
-			}
-		}(i, q)
-	}
-	if ctx.Done() != nil {
-		go func() {
-			select {
-			case <-ctx.Done():
-				_ = d.Stop()
-			case <-unwatch:
-			}
-		}()
-	}
-}
-
-// finish records why serving ended and closes Done, once.
-func (d *Device) finish(err error) {
-	d.doneOnce.Do(func() {
-		d.err = err
-		close(d.done)
-	})
-}
-
-func (d *Device) stopTimeout() time.Duration {
-	if d.options != nil && d.options.StopTimeout > 0 {
-		return d.options.StopTimeout
-	}
-	return time.Minute
-}
-
-// Stop stops the device: the kernel drains in-flight I/O through the still
-// running queues, removes the block device, and the queues exit. The device
-// stays registered until Close. A stopped device cannot be started again.
-// If the kernel refuses to stop, the error is returned and the device keeps
-// serving. A timeout may leave STOP in flight: resources are retained and
-// Stop or Close must reconcile its final result before another mutation.
-func (d *Device) Stop() error {
-	if d == nil {
-		return ErrInvalidParameters
-	}
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	return d.stopLocked()
-}
-
-func (d *Device) stopLocked() error {
-	if err := d.reconcileActivationLocked(); err != nil {
-		return err
-	}
-	switch d.state {
-	case DeviceStateRunning:
-	case DeviceStateStopped:
-		return nil
-	case DeviceStateClosed:
-		return fmt.Errorf("device is closed")
-	default:
-		return fmt.Errorf("device is not started")
-	}
-	if d.pendingStop != nil {
-		resolved, err := completion.ReconcileControl(d.pendingStop)
-		if !resolved {
-			return fmt.Errorf("stop outcome pending: %w", err)
-		}
-		d.pendingStop = nil
-		if err != nil {
-			d.leaving.Store(false)
-			return fmt.Errorf("previous stop failed: %w", err)
-		}
-		return d.completeStopLocked()
-	}
-	controller, err := createLifecycleController()
-	if err != nil {
-		return fmt.Errorf("failed to create controller for stop: %w", err)
-	}
-	defer controller.Close()
-
-	// STOP_DEV before anything else: the kernel's stop path (del_gendisk)
-	// waits for in-flight requests, which only the running queues can
-	// complete (Critical Bug #8). If it fails, nothing has been torn down and
-	// the device is still serving (Critical Bug #18).
-	ctx, cancel := context.WithTimeout(context.Background(), d.stopTimeout())
-	defer cancel()
-	d.leaving.Store(true)
-	if d.params.SafeStop {
-		err = controller.TryStopDev(ctx, d.ID)
-		if errors.Is(err, syscall.EBUSY) {
-			d.leaving.Store(false)
-			return fmt.Errorf("%w: %s is open", ErrDeviceBusy, d.Path)
-		}
-	} else {
-		err = controller.StopDev(ctx, d.ID)
-	}
-	if err != nil {
-		var pending completion.ControlResult
-		if errors.As(err, &pending) {
-			d.pendingStop = pending
-		} else {
-			d.leaving.Store(false)
-		}
-		return fmt.Errorf("failed to stop device: %w", err)
-	}
-	return d.completeStopLocked()
-}
-
-func (d *Device) completeStopLocked() error {
-	close(d.unwatch)
-	if d.metrics != nil {
-		d.metrics.Stop()
-	}
-	// STOP_DEV aborted every outstanding fetch, so the engines exit on their
-	// own once they have committed what their handlers hold.
-	relErr := d.releaseQueues(30 * time.Second)
-	d.state = DeviceStateStopped
-	d.finish(nil)
-	if relErr != nil {
-		return fmt.Errorf("device stopped, but %w", relErr)
-	}
-	if d.options != nil && d.options.Logger != nil {
-		d.options.Logger.Printf("Device %s stopped", d.Path)
-	}
-	return nil
-}
-
-// Only Stop/Close may reconcile pending lifecycle commands. Other mutations
-// must wait, including after a late success before resources are released.
-func (d *Device) stopMutationGuardLocked() error {
-	if d.pendingActivation != nil {
-		return fmt.Errorf("activation outcome pending; retry Stop or Close: %w", d.pendingActivation)
-	}
-	if d.pendingStop != nil {
-		return fmt.Errorf("STOP outcome pending; retry Stop or Close: %w", d.pendingStop)
-	}
-	return nil
-}
-
-// Close performs full cleanup: stops the device if it is running, then deletes
-// it. After Close the device cannot be reused. Close on a detached device only
-// releases this process's handle; the kernel device stays for Recover.
-func (d *Device) Close() error {
-	if d == nil {
-		return ErrInvalidParameters
-	}
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	if err := d.reconcileActivationLocked(); err != nil {
-		return err
-	}
-	switch d.state {
-	case DeviceStateClosed:
-		return nil
-	case DeviceStateDetached:
-		d.state = DeviceStateClosed
-		return nil
-	case DeviceStateRunning:
-		if err := d.stopLocked(); err != nil {
-			return err
-		}
-	}
-	if d.runners != nil || d.charFd >= 0 {
-		// A Start that failed half way, or queues that did not exit.
-		if err := d.abandonQueues(); err != nil {
-			return fmt.Errorf("failed to delete device: %w; /dev/ublkc%d is still held", err, d.ID)
-		}
-	}
-
-	controller, err := createLifecycleController()
-	if err != nil {
-		return fmt.Errorf("failed to create controller for close: %w", err)
-	}
-	defer controller.Close()
-	// DEL_DEV waits until the last /dev/ublkcN reference is gone, which the
-	// queue teardown above guarantees.
-	ctx, cancel := context.WithTimeout(context.Background(), d.stopTimeout())
-	defer cancel()
-	if err := controller.DelDev(ctx, d.ID); err != nil {
-		return fmt.Errorf("failed to delete device: %w", err)
-	}
-	d.state = DeviceStateClosed
-	d.finish(nil)
-	if d.options != nil && d.options.Logger != nil {
-		d.options.Logger.Printf("Device %s closed", d.Path)
-	}
-	return nil
-}
-
-// This private seam drives the high-level lifecycle through a fake control
-// peer without opening /dev/ublk-control. Normal calls use the same factory
-// as creation, so existing controller-acquisition error tests still apply.
-type lifecycleController interface {
-	StopDev(context.Context, uint32) error
-	TryStopDev(context.Context, uint32) error
-	DelDev(context.Context, uint32) error
-	Close() error
-}
-
-var createLifecycleController = func() (lifecycleController, error) { return createController() }
 
 // Done is closed when the device stops serving: after Stop, Close or Detach,
 // when the context given to Start is cancelled, or when a queue fails.
@@ -1337,6 +975,11 @@ func (d *Device) MetricsSnapshot() MetricsSnapshot {
 // createController opens the control plane. Tests replace it to inject failures
 // without opening a kernel device; production callers never change it.
 var createController = ctrl.NewController
+
+var openDeviceChar = openCharDevice
+var createDeviceQueue = func(config queue.QueueConfig) (deviceQueue, error) {
+	return queue.NewQueue(config)
+}
 
 // convertToCtrlParams converts public DeviceParams to internal ctrl.DeviceParams
 func convertToCtrlParams(params DeviceParams) ctrl.DeviceParams {

@@ -398,7 +398,7 @@ func Recover(ctx context.Context, id uint32, params DeviceParams, options *Optio
 	sctx, cancel := context.WithTimeout(bg, startTimeout)
 	defer cancel()
 	if err := c.EndUserRecovery(sctx, id, os.Getpid()); err != nil {
-		return d, d.activationFailedLocked(fmt.Errorf("END_USER_RECOVERY on device %d: %w", id, err))
+		return d, d.activationFailedContextLocked(ctx, fmt.Errorf("END_USER_RECOVERY on device %d: %w", id, err))
 	}
 	d.state = DeviceStateRunning
 	d.watch(ctx)
