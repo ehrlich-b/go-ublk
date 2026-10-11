@@ -1005,6 +1005,7 @@ Run the consumer's Python gates from the carrier independently, offline:
 
 ```sh
 cd "$CARRIER"
+mkdir -p .scratch/tmp .scratch/go-build .scratch/gomod .scratch/gopath .scratch/go-tmp .scratch/npm
 PYTHONDONTWRITEBYTECODE=1 TMPDIR="$CARRIER/.scratch/tmp" nice -n 15 python3 -B -m unittest discover -s tests -p 'test_wave8_release*.py' -v
 PYTHONDONTWRITEBYTECODE=1 TMPDIR="$CARRIER/.scratch/tmp" nice -n 15 python3 -B scripts/wave8-release-evidence.py fixture --out .scratch/forge-fixture-evidence
 ```
