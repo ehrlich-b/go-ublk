@@ -5,11 +5,13 @@ description: "Tagged releases of go-ublk, what changed, and the versioning polic
 weight: 90
 ---
 
-go-ublk is pre-1.0. Releases are git tags on [GitHub](https://github.com/ehrlich-b/go-ublk/tags); `go get github.com/ehrlich-b/go-ublk@v0.1.0` pins one, and `@main` follows development.
+go-ublk is pre-1.0. Releases are git tags on [GitHub](https://github.com/ehrlich-b/go-ublk/tags); `go get github.com/ehrlich-b/go-ublk@v0.2.0` pins one, and `@main` follows development.
 
 ## Versioning
 
 Before 1.0, minor releases may change the API. Previous-version code keeps compiling where practical; obsolete fields remain documented no-ops for one release. Incorrect behavior is fixed. Notes identify changes, with integrity and teardown fixes called out as upgrade reasons.
+
+Experimental APIs have no compatibility promise before v1. This includes `RequestHandle`/`RequestHandlerFunc`, `NonBlockingDeclarer`, pool/auto/adaptive dispatch, and the advanced modes marked experimental in the [feature inventory](https://github.com/ehrlich-b/go-ublk/blob/main/docs/FEATURES.md).
 
 ## How releases are made
 
@@ -18,9 +20,19 @@ Release gates and recorded evidence:
 1. `make release-check`: formatting, `go vet`, unit/race tests, and extended UAPI-decoder/queue-engine fuzzing.
 2. [`test/matrix`](https://github.com/ehrlich-b/go-ublk/tree/main/test/matrix) boots ublk-suite across mainline 6.0-7.3-rc and major distribution kernels. Tests must pass where ublk is available, except documented kernel failures. Commit-pinned results in `site/data/matrix.json` populate the [compatibility matrix](/reference/matrix/).
 3. Test shipped systemd units with a mounted filesystem, verifying writer, crash, and upgrade handoff; require zero I/O errors.
-4. Tag the release. Tag pushes rerun CI and publish the version's changelog section through `scripts/release-notes.sh vX.Y.Z`; missing sections fail.
+4. Tag the release. Tag pushes rerun CI and publish the version's [CHANGELOG.md](https://github.com/ehrlich-b/go-ublk/blob/main/CHANGELOG.md) section through `scripts/release-notes.sh vX.Y.Z`, falling back to this page for older versions; missing sections fail. Tags with prerelease suffixes (`-rc.N`, `-beta.N`, etc.) publish as GitHub prereleases and use the base version's notes.
 
 Release notes put integrity and teardown fixes first.
+
+## v0.3.0
+
+The [full changelog](https://github.com/ehrlich-b/go-ublk/blob/main/CHANGELOG.md) groups all changes since v0.2.0.
+
+- Validate mapped layouts and request ranges before memory access or backend dispatch; claim completion ownership before result/buffer side effects; track batch generations; retain and reconcile pending STOP outcomes.
+- Keep the loop backend open through device teardown, including a cleanup timeout or error. Fix worker cleanup after queue startup failure.
+- Add experimental generation-bound request handles and opt-in pool/auto/adaptive dispatch. Goroutine dispatch remains the default; `Inline` remains false. The recorded 128 KiB RAM workloads lose 14–24% throughput with inline dispatch.
+- Add allocation/bounds/ownership regressions, interleaved profiling and hash-bound dispatch closeout checks. Correct feature/lifecycle guidance and add comparative benchmark evidence with its validation limits.
+- Mark release-candidate and other prerelease tags as GitHub prereleases, using the base version's changelog notes.
 
 ## v0.2.0 (2026-10-04)
 

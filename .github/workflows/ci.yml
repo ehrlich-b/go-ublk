@@ -34,5 +34,8 @@ jobs:
       - name: Run go vet
         run: go vet ./...
 
+      - name: Validate release workflow
+        run: python3 scripts/test-release-workflow.py
+
       - name: Bounded synthetic UAPI fuzzing
         run: make test-uapi-fuzz FUZZ_TIME=15s FUZZ_PARALLEL=2

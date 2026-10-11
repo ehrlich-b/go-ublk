@@ -2,7 +2,9 @@ name: Release
 
 # Pushing a vX.Y.Z tag runs the CI checks on the tagged commit and publishes
 # a GitHub release whose body is that version's section of the changelog
-# (site/content/go-ublk/releases.md). The real-kernel gates run before the tag
+# (CHANGELOG.md, with older versions on site/content/go-ublk/releases.md).
+# Tags with a prerelease suffix publish as prereleases using the base version's
+# notes. The real-kernel gates run before the tag
 # is cut; see "How releases are made" on that page.
 
 on:
@@ -26,6 +28,9 @@ jobs:
       - name: Check formatting
         run: test -z "$(gofmt -l .)"
 
+      - name: Validate release workflow
+        run: python3 scripts/test-release-workflow.py
+
       - name: Run go vet
         run: go vet ./...
 
@@ -46,4 +51,10 @@ jobs:
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes-file notes.md --verify-tag
+        run: |
+          flags=()
+          version="${GITHUB_REF_NAME%%+*}"
+          if [[ "$version" == *-* ]]; then
+            flags+=(--prerelease)
+          fi
+          gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes-file notes.md --verify-tag "${flags[@]}"
