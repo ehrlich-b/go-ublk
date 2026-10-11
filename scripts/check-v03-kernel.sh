@@ -19,12 +19,14 @@ PY
 [[ -z $(git -c safe.directory="$PWD" status --porcelain) ]] || {
   echo 'Run only a committed, clean candidate' >&2; exit 2;
 }
-export GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off GOFLAGS=-mod=readonly
+export GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off GOTELEMETRY=off GOMAXPROCS=2
+export GOFLAGS="-mod=readonly -p=2"
 mkdir -p .scratch
 receipt=$(mktemp -d "$PWD/.scratch/v03-kernel.XXXXXX")
 export V03_RECEIPT="$receipt"
 exec > >(tee "$receipt/packet.log") 2>&1
 git -c safe.directory="$PWD" rev-parse HEAD > "$receipt/commit.txt"
+git -c safe.directory="$PWD" rev-parse "HEAD^{tree}" > "$receipt/tree.txt"
 uname -a > "$receipt/kernel.txt"
 go version > "$receipt/go.txt"
 cat /proc/sys/kernel/io_uring_disabled > "$receipt/io-uring-disabled.txt" 2>/dev/null || true
@@ -51,7 +53,7 @@ PY
   exit "$result"
 }
 trap finish EXIT
-timeout -k 10s 3m make ublk-loop suite
+timeout -k 10s 3m nice -n 15 make -j1 ublk-loop suite
 sha256sum bin/ublk-loop bin/ublk-suite > "$receipt/binaries.sha256"
 timeout -k 10s 3m go vet ./...
 timeout -k 10s 5m go test -v -count=1 -timeout=2m ./... > "$receipt/unit.log" 2>&1

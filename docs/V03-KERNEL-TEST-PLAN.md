@@ -152,3 +152,59 @@ Native late-success START/END_RECOVERY plus held-handler cleanup fault
 injection, and failures before constructor queues are acquired, still need
 targeted kernel/control instrumentation before broader ownership claims.
 This packet is not a quiet performance comparison or host-power-loss test.
+
+## Wave 8 retained START/DELETE reconciliation
+
+The integrated candidate keeps the v0.3 constructor returned-owner API,
+NOUNMAP contract, goroutine default and quiesced-only Resize restriction. It
+adds exact START/STOP/TRY_STOP/DELETE command identity, late START adoption
+without resubmission, original activation serving-context retention and
+submitted DELETE failure quarantine (`ErrDeleteOutcomeUnknown`). END_RECOVERY
+uses the retained activation family while preserving its acquired owner.
+Queue cleanup removes only released owners so retries cannot close successful
+queues twice. These changed edges need new exact-candidate receipts.
+
+All six existing correctness cells are affected:
+
+| Prepared kernel cell | Changed lifecycle/control obligations | Status |
+| --- | --- | --- |
+| 6.8 | Constructor/late START, STOP drain, retained DELETE/identity, recovery, partial queue release | REQUIRED-UNRUN |
+| 6.12 | Same; native-ring cancellation and mounted loop handoff | REQUIRED-UNRUN |
+| 7.0 | Same; TRY_STOP busy/uncertain outcome plus NOUNMAP and optional zero-copy | REQUIRED-UNRUN |
+| 7.2.6 | Same; recovery/batch paths and zero-copy cleanup | REQUIRED-UNRUN |
+| 7.2.9 | Same; recovery/batch paths and zero-copy cleanup | REQUIRED-UNRUN |
+| 7.3-rc3 | Same; retain strict kernel diagnostic audit | REQUIRED-UNRUN |
+
+On each already allocated disposable guest, apply the unchanged prerequisite,
+empty-registration and 27-minute packet rules above, then run the packet on
+this candidate. The known historical zero-copy UBSAN receipts do not waive
+this packet's warning gate. A failed or skipped mandatory row is not PASS.
+Archive each guest receipt separately; bind its full SHA, source tree, Go
+version, kernel/distro and binary digests to the candidate handoff inventory.
+Repeat on every currently claimed distro row; six narrow kernel receipts do
+not by themselves qualify the broad full-distro claim. Run the unfiltered
+suite separately for full conformance, with fresh before/after kernel logs and
+zero leftover registrations; the bounded packet alone is narrow correctness.
+
+The no-device barrier tests now prove returned owner + pending START/END,
+Close overlapping late success, retained STOP + submitted DELETE failure, and
+repeated cleanup with active backend calls. These are model/real-local-file
+assertions, not real-kernel fault injection. The native-ring inventory in
+`scripts/v03-native-ring-tests.txt` has 40 tests: this worker's broad unit
+attempt produced 13 EPERM failures and 27 prerequisite skips. Its separately
+filtered local PASS excludes every one of those tests. An unrestricted
+native-ring guest must run both full unit and race gates, without that filter.
+
+Retained late START/END/STOP/DELETE fault injection still needs controlled
+native instrumentation that delays the final CQE and holds handlers. No such
+instrumentation is staged, so that gate is REQUIRED-UNRUN and has no executable
+kernel claim. Observe exact command count, backend lifetime, queue mappings,
+char/control fds and identity after cancellation; do not infer cancellation
+from a caller deadline or repeat DELETE against a potentially reused ID.
+
+The worker builds Linux amd64 suite/loop/test binaries but never executes a
+device suite, loop server or daemon. Public external-module compilation and
+synthetic fuzzing supply no kernel, mounted-filesystem or persistence claim.
+Go 1.25 compatibility, native arm64, shipped systemd shutdown/upgrade and quiet
+matched performance remain independent REQUIRED-UNRUN gates. Release stays
+HOLD until Bryan has exact-candidate outside-worker correctness evidence.

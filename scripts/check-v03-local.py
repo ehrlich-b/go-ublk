@@ -118,7 +118,7 @@ def main():
         report['binaries'][binary.name] = {'sha256': digest(binary), 'size': binary.stat().st_size}
         info = subprocess.check_output(['go', 'version', '-m', str(binary)], text=True)
         (output / 'bin' / (binary.name + '.buildinfo.txt')).write_text(info)
-    source_files = git('ls-files', '-z').split('\0')
+    source_files = [name for name in git('ls-files', '-z').split('\0') if name]
     inventory = {name: digest(ROOT / name) for name in source_files}
     (output / 'source-inventory.json').write_text(json.dumps(inventory, sort_keys=True, indent=2) + '\n')
     report['source_inventory_sha256'] = digest(output / 'source-inventory.json')
