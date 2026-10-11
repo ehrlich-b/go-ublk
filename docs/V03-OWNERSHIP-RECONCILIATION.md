@@ -36,3 +36,26 @@ was not staged: REQUIRED-UNRUN, with no substituted second opinion.
 Go 1.25, native arm64, six-kernel/full-distro mounted lifecycle, service-unit
 shutdown and quiet matched performance are REQUIRED-UNRUN until independently
 run against the exact candidate. Release remains HOLD; Bryan owns that decision.
+
+## Integrated composition evidence
+
+`lifecycle_composition_test.go` adds channel barriers for returned constructor
+owners followed by late START/END success, two Close callers overlapping late
+publication, retained STOP followed by a submitted DELETE cancellation, and
+repeated cleanup during partial queue startup with an active backend callback.
+The counters are independent: actual backend call entry/exit and backend-close
+count, queue-close count, modeled mapping owners/bytes, command submissions and
+a real char-fd duplicate. An active callback prevents all backend/mapping/fd
+release; successful cleanup releases each queue exactly once. DELETE failure
+keeps the retry handle quarantined and never guesses success or reuses its ID.
+All four barrier tests (six test/subtest rows) passed with the race detector.
+
+The broad `make test-unit` attempt is **FAIL** on this host: 13 native-ring
+assertions fail on `io_uring_setup: operation not permitted`; another 27
+native-ring tests skip. These 40 tests are enumerated in
+`scripts/v03-native-ring-tests.txt` and remain **REQUIRED-UNRUN** for native
+qualification. Do not modify their assertions to turn privilege failures into
+synthetic passes. The separate no-device unit/race targets explicitly exclude
+that inventory; their PASS cannot qualify native-ring or ublk-device behavior.
+The smallest host reproducer is `go test -count=1 -run '^TestURingInterface$'
+./test/unit` with the private offline environment. No device was created.

@@ -832,3 +832,18 @@ lifecycle-acceptance-binaries: dispatch-vm-binaries
 	cd $(DISPATCH_VM_DIR) && sha256sum \
 		queue.test ublk.test ctrl.test completion.test uring.test integration.test \
 		ublk-mem.test ublk-loop.test ublk-mem ublk-loop ublk-suite > SHA256SUMS
+
+.PHONY: test-v03-consumers
+test-v03-consumers:
+	python3 scripts/check-v03-consumers.py
+
+# The explicitly excluded native-ring inventory is REQUIRED-UNRUN on hosts
+# denying io_uring_setup. A successful result qualifies only no-device logic.
+# Native io_uring and full unit/race qualification remain separate guest gates.
+V03_NATIVE_RING_RE = ^($(shell paste -sd '|' scripts/v03-native-ring-tests.txt))$$
+.PHONY: test-v03-no-device test-v03-no-device-race
+test-v03-no-device:
+	$(GOTEST) -json -count=1 -parallel=2 -timeout=2m -skip='$(V03_NATIVE_RING_RE)' ./...
+
+test-v03-no-device-race:
+	CGO_ENABLED=1 $(GOTEST) -race -json -count=1 -parallel=2 -timeout=2m -skip='$(V03_NATIVE_RING_RE)' ./...
