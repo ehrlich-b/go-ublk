@@ -39,6 +39,10 @@ Handler/Request interfaces remain available. Go 1.25 remains the minimum.
   activation timeouts; Stop/Close reconcile late success before draining.
   Return a cleanup Device alongside constructor errors when resources remain,
   and report queue-abandonment failures instead of discarding them.
+- Reconcile retained START without resubmission and preserve its original
+  serving context. Retain exact DELETE receipts; quarantine submitted DELETE
+  failures as ErrDeleteOutcomeUnknown to avoid deleting a reused device ID.
+  Release successful queue owners once while keeping failed owners for retry.
 - Add an optional experimental WriteZeroesNoUnmapBackend method for
   allocation-preserving zeroing, implemented by the loop example. Reject
   NOUNMAP before calling a backend without that method. Zero-copy ZERO_RANGE

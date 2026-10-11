@@ -59,3 +59,17 @@ synthetic passes. The separate no-device unit/race targets explicitly exclude
 that inventory; their PASS cannot qualify native-ring or ublk-device behavior.
 The smallest host reproducer is `go test -count=1 -run '^TestURingInterface$'
 ./test/unit` with the private offline environment. No device was created.
+
+## Public I/O/API gate
+
+The external modules under `testdata/v03-consumers` exercise legacy keyed
+DeviceParams/Options and Backend/Handler signatures, the generation-bound
+handler and zero-handle rejection, optional NOUNMAP interface assignment and
+explicit goroutine-default/Auto-opt-in construction. Their four in-process
+tests passed against the candidate on Linux Go 1.27.2. The migration constructor
+owner recipe and quiesced Resize method signature compile; neither executes a
+control command. Real allocation retention is covered independently by
+`TestLoopNoUnmapRetainsPreallocation`; fake-ring bounds/resize and zero-copy
+NOUNMAP tests do not qualify live resize or persistent storage. Go 1.25 remains
+REQUIRED-UNRUN. The README/release support limits and all data-plane production
+files remain the v0.3 baseline; only lifecycle/control ownership changes.

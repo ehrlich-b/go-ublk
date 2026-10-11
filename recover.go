@@ -294,7 +294,8 @@ const recoverWait = 30 * time.Second
 // requests in those regions fail after Recover. Like CreateAndServe, cancelling ctx later
 // stops the device gracefully.
 // After recovery acquires the device, an error can return a non-nil Device.
-// Retain that Device and the backend and retry Close until successful; Close
+// Retain that Device and the backend and retry Close to reconcile; an
+// ErrDeleteOutcomeUnknown needs identity inspection before further cleanup. Close
 // deletes the kernel device. A pending END_USER_RECOVERY is reconciled first.
 func Recover(ctx context.Context, id uint32, params DeviceParams, options *Options) (*Device, error) {
 	if ctx == nil {

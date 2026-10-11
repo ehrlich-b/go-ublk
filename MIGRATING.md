@@ -74,10 +74,25 @@ Stop/Close to reconcile; do not issue a conflicting mutation or free backend
 resources while the outcome is pending. Reaped cancellation permits retry;
 an unreaped transport failure remains uncertain even when its wait returns.
 
-START_DEV and END_USER_RECOVERY now follow the same retention rule. A late
-successful activation is stopped through still-serving queues before cleanup.
-A final activation failure is reported by the first reconciliation call;
-retry Close to finish cleanup. Queue-abandonment errors are now returned.
+START_DEV and END_USER_RECOVERY now follow the same retention rule. Retry
+Start, Stop or Close to reconcile the original activation without resubmitting
+it. A retry of Start adopts a late success and keeps the original serving
+context, including cancellation during the startup wait. Stop/Close drain a
+late success through still-serving queues. A final activation failure is
+reported by the first reconciliation call; Close can finish safe cleanup in
+that same call while returning the failure. Retry Close if resources remain.
+Queue-abandonment errors are now returned.
+
+DEL_DEV now retains its exact receipt too. Only Close reconciles it; Stop,
+Start and other mutations refuse the pending DELETE. A late successful DELETE
+closes the owner without sending another command. An unreaped transport error
+stays pending. A final DELETE error after submission returns
+`ErrDeleteOutcomeUnknown` and quarantines the handle: DELETE may have removed
+its target before cancellation, and that ID may already name another device.
+Repeated Close returns the same cause without resubmission. Inspect the specific
+kernel identity before deciding further cleanup; do not switch to DeleteDevice
+or DeleteDeviceAsync to retry this handle. A proven failure before mutation
+submission (controller acquisition or permission probe) still permits retry.
 
 Check the Device return value on **every** CreateAndServe/Recover error.
 CreateAndServe attempts Close after a Start error: if cleanup succeeds it
@@ -85,7 +100,9 @@ returns nil and the original error; otherwise it returns the Device and both
 errors. Recover returns a Device on errors after acquiring queues, including
 END_USER_RECOVERY failure. A non-nil error Device is a cleanup owner, not a
 successful server. Keep its backend/fds/shared regions alive and retry Close
-until it succeeds. Close on that recovery owner deletes the kernel device.
+until it succeeds or reports ErrDeleteOutcomeUnknown, which requires identity
+inspection instead of another deletion. Close on that recovery owner deletes
+the kernel device.
 For applications that must preserve a failed recovery registration, isolate
 the attempt in a server process and arrange takeover; do not treat Close as
 Detach.

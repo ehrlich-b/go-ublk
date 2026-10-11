@@ -25,7 +25,7 @@ var ErrDeleteOutcomeUnknown = errors.New("ublk: DELETE failed after submission; 
 // Start begins serving I/O requests for a device created with Create().
 // Cancelling ctx later stops the device gracefully, like Stop.
 // Returns an error if the device is already started, stopped or closed.
-// A timeout may leave START in flight. Keep the Device and retry Start, Stop or
+// A timeout may leave START or END_USER_RECOVERY in flight. Keep the Device and retry Start, Stop or
 // Close to reconcile it; those calls never resubmit the pending START. A retry
 // of Start returns nil when it adopts a late success. The original ctx still
 // governs serving, including if it was cancelled during the startup wait.

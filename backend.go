@@ -571,7 +571,8 @@ const startTimeout = 30 * time.Second
 // Cancelling ctx stops the device gracefully, exactly like Stop: in-flight I/O
 // is completed first. Call Close afterwards to delete it.
 // On a start error, cleanup is attempted. If cleanup also fails, the returned
-// Device is non-nil: retain it and the backend, and retry Close until success.
+// Device is non-nil: retain it and the backend, and retry Close to reconcile.
+// ErrDeleteOutcomeUnknown requires identity inspection before further cleanup.
 // An error alone does not mean the backend is no longer in use.
 //
 // Example:
