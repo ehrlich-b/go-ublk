@@ -14,9 +14,9 @@ timeout = "60s"
   description = "How Linux ublk userspace block devices work, from the control plane to zero copy, and the documentation for go-ublk, a pure-Go ublk library."
   author = "Bryan Ehrlich"
   authorURL = "https://github.com/ehrlich-b"
-  repo = "https://github.com/ehrlich-b/go-ublk"
+  repo = "https://gitlab.com/ehrlich-b/go-ublk"
   pkg = "https://pkg.go.dev/github.com/ehrlich-b/go-ublk"
-  editBase = "https://github.com/ehrlich-b/go-ublk/blob/main/site/content/"
+  editBase = "https://gitlab.com/ehrlich-b/go-ublk/-/blob/main/site/content/"
   # The upstream UAPI header the guide is written against.
   kernelHeader = "7.3-rc5"
 

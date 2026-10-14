@@ -25,7 +25,7 @@ The I/O-error result is deterministic (10 against 0 on every cycle). The wedge r
 
 ## Units
 
-The repository ships units for the `ublk-loop` example in [`examples/systemd/`](https://github.com/ehrlich-b/go-ublk/tree/main/examples/systemd); adapt them for your server. They are the configuration the shutdown-storm test validated, plus recovery.
+The repository ships units for the `ublk-loop` example in [`examples/systemd/`](https://gitlab.com/ehrlich-b/go-ublk/-/tree/main/examples/systemd); adapt them for your server. They are the configuration the shutdown-storm test validated, plus recovery.
 
 ```ini
 # /etc/systemd/system/ublk-loop@.service — instance = device ID

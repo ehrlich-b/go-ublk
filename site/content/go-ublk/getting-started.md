@@ -126,7 +126,7 @@ Press Ctrl-C in the first terminal to tear the device down. Two things in that p
 The repository has two complete servers built only on the public API. They are the best reference for a real backend.
 
 ```sh
-git clone https://github.com/ehrlich-b/go-ublk && cd go-ublk
+git clone https://gitlab.com/ehrlich-b/go-ublk && cd go-ublk
 make build
 ```
 
