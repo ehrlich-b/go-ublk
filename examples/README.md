@@ -144,3 +144,44 @@ Both examples share one non-obvious shutdown rule, and copying it matters:
 in-flight I/O before `STOP_DEV` returns, and only the running I/O goroutines can
 complete that drain. `Close()` stops them itself, in the right order. Cancelling
 first strands the in-flight requests and hangs teardown on a busy device.
+
+### Compression lab — offline, without root
+
+```sh
+make demo-compression
+# Open build/compression-demo/index.html locally in your browser.
+# Or, after make ublk-mem:
+./bin/ublk-mem --demo --demo-dir=build/compression-demo
+```
+
+This is an **in-memory backend demo**. It calls the existing RAM and zip backends
+without creating a device or accessing `/dev`, using privileges or connecting to
+the network. No additional compression dependency is needed. `--demo` returns
+before serving or cleanup mode; its fixed workload ignores serving flags such as
+`--size` and `--zip`. Serving without `--demo` works as before.
+
+The same deterministic 32 MiB disk receives zeros, repeated text, seeded random
+bytes (seed 1016), 34 partial overwrites across chunk boundaries and at the disk
+ends, a partial discard with unaligned edges, and a full discard. Each backend
+replays the stream independently against a plain byte-slice shadow. Every phase
+reads and checks all 32 MiB; any mismatch, short I/O or stored all-zero zip chunk
+fails the command. The self-contained HTML has stage playback, a stage selector,
+RAM/Zip toggles and a 512-chunk map. `report.json` records exact bytes, per-stage
+shadow hashes, verification counts, ratios and nearest-rank p50/p99 latency with
+sample counts. `make demo-compression DEMO_DIR=some-directory` selects the output.
+
+Stored payload is the sum of compressed slice **lengths**; allocated payload is
+their **capacities**, including unused backing storage. Neither includes locks,
+slice metadata or compression pools. All-zero zip chunks have no payload or
+capacity, and full discard returns both counters to zero. Plain RAM retains its
+32 MiB allocation after discard. Logical/payload is JSON `null` at zero payload;
+payload/logical remains zero. Go HeapAlloc and Linux peak RSS are separate,
+process-wide snapshots including shadow data, inputs, pools and garbage; they
+need not fall after discard. RSS is a high-water mark across both backend runs.
+
+Latency measures sequential backend calls with a monotonic wall clock. Read
+samples are full-disk verification reads. User/system CPU deltas cover mutation
+batches, excluding data generation, shadow replay and verification. These include
+instrumentation and scheduling noise, and are **not block-device IOPS** or
+persistence, filesystem, kernel-device or durability measurements. Real ublk
+integration gates still require a separately prepared device or disposable guest.

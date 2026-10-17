@@ -66,6 +66,12 @@ ublk-mem: FORCE
 	@echo "Building ublk-mem$(if $(BUILD_FLAGS), (with race detector),)..."
 	@$(CGO_SETTING) $(GOBUILD) $(BUILD_FLAGS) -o bin/ublk-mem ./examples/ublk-mem
 
+# Offline backend exercise: no kernel device, privileges or network at runtime.
+DEMO_DIR ?= build/compression-demo
+.PHONY: demo-compression
+demo-compression: ublk-mem
+	./bin/ublk-mem --demo --demo-dir="$(DEMO_DIR)"
+
 # Standalone data-integrity oracle (test/verify) — drives the block device with
 # a shadow-copy op stream; cross-compiles CGO-free for the target arch.
 verify: FORCE

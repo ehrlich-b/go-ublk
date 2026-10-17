@@ -238,8 +238,8 @@ func (z *zipBackend) Close() error {
 	return nil
 }
 
-// compressedBytes is what the device currently costs in RAM: the total size of
-// the stored chunks, with holes counting as zero.
+// compressedBytes is the encoded payload length, with holes counting as zero.
+// It excludes spare slice capacity, metadata, compression pools and Go heap overhead.
 func (z *zipBackend) compressedBytes() int64 {
 	var total int64
 	for i := range z.chunks {
