@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Time-travel RAM · go-ublk</title>
+<style>
+:root{color-scheme:dark;--bg:#101b24;--ink:#e9f2ed;--muted:#adbfbc;--line:#34474f;--mint:#9de5bd;--gold:#ffd083}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,sans-serif}
+main{max-width:1120px;margin:auto;padding:52px 28px}header{border-bottom:1px solid var(--line);padding-bottom:32px}
+.eyebrow{color:var(--mint);text-transform:uppercase;letter-spacing:.15em;font-size:12px;font-weight:700}
+h1{font-size:clamp(36px,6vw,64px);line-height:1.1;letter-spacing:-.04em;margin:18px 0}p{color:var(--muted);max-width:780px}
+.tree{font:20px/1.8 ui-monospace,monospace;color:var(--gold);margin:25px 0 0}.tree span{color:var(--muted);font-size:14px}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:20px;margin:30px 0}.metric{border-bottom:2px solid var(--line);padding-bottom:18px}
+.metric strong{display:block;font-size:27px;color:var(--mint)}.metric span{font-size:13px;color:var(--muted)}
+.controls{display:flex;flex-wrap:wrap;gap:20px;align-items:end;padding:20px 0}label{display:grid;gap:6px;font-size:13px;color:var(--muted)}
+select,input,button{font:inherit;background:#1d303b;color:var(--ink);border:1px solid #5b737b;border-radius:6px;padding:9px 14px}
+button{cursor:pointer}button:hover{border-color:var(--mint)}input{max-width:180px}a{color:var(--mint)}
+h2{font-size:23px;letter-spacing:-.02em}.pair{padding-top:8px}.blocks{display:flex;gap:10px;flex-wrap:wrap;margin:20px 0}
+.block{border:1px solid #b18548;background:#382e23;color:var(--gold);padding:12px 18px;border-radius:6px;font:15px ui-monospace,monospace}
+.block small{display:block;font:12px system-ui,sans-serif;margin-top:6px}.row{border-top:1px solid var(--line);padding:15px 0}
+summary{cursor:pointer}summary strong{color:var(--gold)}.hex{overflow:auto;padding:15px;background:#172831;border-radius:6px;font:13px/1.9 ui-monospace,monospace}
+.hex code{white-space:nowrap}.hex span{display:inline-block;width:90px;color:var(--mint)}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:12px 8px;border-bottom:1px solid var(--line)}
+td.hash{font:11px ui-monospace,monospace;overflow-wrap:anywhere}footer{margin-top:32px;border-top:1px solid var(--line);padding-top:14px;font-size:13px}
+[hidden]{display:none!important}:focus-visible{outline:3px solid var(--mint);outline-offset:3px}
+@media(max-width:700px){main{padding:28px 18px}.metrics{grid-template-columns:repeat(2,1fr)}th,td{padding:10px 4px}.hash{max-width:100px}}
+</style>
+<main>
+<header>
+<div class="eyebrow">go-ublk / offline storage playground</div>
+<h1>One past.<br>Two different futures.</h1>
+<p>Freeze a 16 MiB RAM disk as A, then fork B and C. Each fork starts with the same pages.
+Write across a boundary, discard a page, take a different path. Only the touched pages split.</p>
+<div class="tree">A → B → B1 <span>frozen checkpoint</span><br>└ → C → C1 <span>frozen checkpoint</span></div>
+</header>
+<div class="metrics">
+<div class="metric"><strong>{{.Allocation.LiveViews}} views</strong><span>3 frozen · 2 writable</span></div>
+<div class="metric"><strong>{{.Allocation.LogicalBytes}}</strong><span>logical bytes across all views</span></div>
+<div class="metric"><strong>{{.Allocation.DistinctPayloadBytes}}</strong><span>distinct page payload bytes</span></div>
+<div class="metric"><strong>{{.Allocation.SharedPages}} shared</strong><span>payloads referenced by multiple views</span></div>
+</div>
+<div class="controls">
+<label>Compare histories<select id="pair"><option value="all">All pairs</option>{{range .Comparisons}}<option value="{{.Left}}-{{.Right}}">{{.Left}} → {{.Right}}</option>{{end}}</select></label>
+<label>Find block (0–4095)<input id="block" type="number" min="0" max="4095" placeholder="All changed blocks"></label>
+<button id="reset" type="button">Reset filters</button>
+<a href="receipt.json">Read the JSON receipt ↗</a>
+</div>
+<p id="status" aria-live="polite">Only byte-different 4 KiB blocks appear below. Expand a block to inspect hex around its first change.</p>
+{{range .Comparisons}}
+<section class="pair" data-pair="{{.Left}}-{{.Right}}">
+<h2>{{.Left}} → {{.Right}} <span class="eyebrow">{{.ChangedBlocks}} changed blocks</span></h2>
+<div class="blocks">{{range .Blocks}}<button class="block" data-index="{{.Index}}" type="button">#{{.Index}}<small>{{.ChangedBytes}} changed bytes</small></button>{{end}}</div>
+{{ $left := .Left }}{{ $right := .Right }}
+{{range .Blocks}}
+<details class="row" data-block="{{.Index}}"><summary><strong>Block {{.Index}}</strong> · {{.ChangedBytes}} changed bytes · first change at byte {{.FirstByte}}</summary>
+<p>32-byte preview (or fewer at page end), starting at byte {{.PreviewOffset}} inside this page.</p>
+<div class="hex"><span>{{$left}}</span><code>{{.LeftHex}}</code><br><span>{{$right}}</span><code>{{.RightHex}}</code></div>
+</details>{{end}}
+</section>{{end}}
+<h2>Frozen checkpoints &amp; live forks</h2>
+<table><thead><tr><th>View</th><th>State</th><th>Pages</th><th>Shared</th><th>SHA-256 of all 16 MiB</th></tr></thead><tbody>
+{{range .Views}}<tr><td>{{.Name}}</td><td>{{if .Frozen}}Frozen{{else}}Writable{{end}}</td><td>{{.MappedPages}}</td><td>{{.SharedMappings}}</td><td class="hash">{{.SHA256}}</td></tr>{{end}}
+</tbody></table>
+<h2>Drop the past, reclaim the pages</h2>
+<p>Dropping A, B1 and C1 leaves {{.AfterFrozenDrop.LiveViews}} forks using {{.AfterFrozenDrop.DistinctPayloadBytes}} payload bytes.
+Closing B and C leaves {{.AfterClose.DistinctPayloadBytes}} payload bytes and {{.AfterClose.LiveViews}} live views.
+Counters describe reachable page payloads; they exclude page tables, allocator overhead and process RSS.</p>
+<footer><p>{{.Scope}}. Flush only synchronizes RAM. This demo opens no ublk device and requires no privileges.
+The HTML and JSON are reports, not saved disks. Rerun <code>make demo-snapshots</code> to recreate the experiment.</p></footer>
+</main>
+<script>
+const pair = document.querySelector('#pair');
+const block = document.querySelector('#block');
+function filter() {
+  let visible = 0;
+  document.querySelectorAll('.pair').forEach(section => {
+    section.hidden = pair.value !== 'all' && pair.value !== section.dataset.pair;
+    section.querySelectorAll('[data-block], [data-index]').forEach(item => {
+      item.hidden = block.value !== '' && (item.dataset.block ?? item.dataset.index) !== block.value;
+      if (!section.hidden && !item.hidden && item.matches('details')) visible++;
+    });
+  });
+  document.querySelector('#status').textContent = visible
+    ? visible + ' changed block entries shown. Expand a block to inspect its bytes.'
+    : 'No changed blocks match. This block is identical in the selected histories.';
+}
+pair.addEventListener('change', filter);
+block.addEventListener('input', filter);
+document.querySelector('#reset').addEventListener('click', () => {
+  pair.value = 'all'; block.value = ''; filter();
+});
+document.querySelectorAll('[data-index]').forEach(button => button.addEventListener('click', () => {
+  const row = button.closest('section').querySelector('[data-block="' + button.dataset.index + '"]');
+  row.open = !row.open;
+  if (row.open) row.scrollIntoView({behavior: 'smooth', block: 'nearest'});
+}));
+</script>
+</html>

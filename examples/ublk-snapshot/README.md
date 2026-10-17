@@ -1,0 +1,56 @@
+# Time-travel RAM
+
+```sh
+make demo-snapshots
+# Open build/snapshots/diff.html in a browser; no server is needed.
+```
+
+An example-only, **ephemeral** copy-on-write backend on the public `ublk.Backend`,
+`DiscardBackend` and `WriteZeroesBackend` interfaces. It runs entirely offline:
+no control device, elevated privileges, QEMU or mounted filesystem is involved.
+The disk is always 16 MiB, divided into 4096 pages of 4 KiB.
+
+The script freezes root A, creates writable forks B/C, mutates them, then takes
+frozen B1/C1 checkpoints. The five views share untouched page payloads. The
+browser lets you choose a pair, filter by block number, and expand hex previews.
+The HTML works without a network; with JavaScript disabled all diffs stay visible.
+Use `make demo-snapshots SNAPSHOT_OUT=some-directory` to choose an output directory.
+
+The fixed experiment changes only these blocks (indices start at zero):
+
+| Pair | Changed blocks | Cause |
+| --- | --- | --- |
+| A → B | 7, 8, 128, 2048 | Cross-page write, full-page discard, branch marker |
+| A → C | 1024, 1025, 2048 | Cross-page write, different branch marker |
+| B → C | 7, 8, 128, 1024, 1025, 2048 | Union of their byte differences |
+
+`receipt.json` includes full-disk SHA-256 hashes, changed-block/byte counts and
+allocation counters. Five views address 83,886,080 logical bytes, backed by only
+40,960 distinct payload bytes in this experiment. Reference-weighted payload
+bytes count shared mappings repeatedly; distinct payload bytes count each live
+allocation once. Shared pages have multiple view references. Zero pages are
+holes. These are reachable payload counters, **not RSS or total heap usage**;
+Go decides when reclaimed allocations return to the allocator/OS.
+
+`snapshot()` atomically creates an independent read-only view; `fork()` creates
+an independent writable view. A single family-wide mutex serializes entire I/O
+requests, cloning, hashing, reporting and close. Each changed page gets a fresh
+payload, so its previous bytes stay immutable. Refcounts count page mappings,
+and deleting the last reference removes that payload from the store. `Close`
+drops one view and is idempotent; forks outlive their parent. `Discard` and
+`WriteZeroes` zero exactly the requested range, preserving partial-page edges.
+Out-of-range writes/discards fail in full. Reads follow `io.ReaderAt` short-read
+semantics. Snapshot mutation returns a read-only error, including zero-length
+requests. Closed-view I/O fails.
+
+`Flush` only synchronizes access to RAM. This example makes no persistence,
+power-loss, mounted-filesystem or kernel recovery claims. HTML/JSON exports are
+reports, not persistent disk images. All disk contents disappear on process exit.
+There is deliberately no command to attach this backend to a kernel device.
+
+Validation: `make test-snapshots` runs 10,000 seeded cross-page operations against
+five independent flat byte-array histories (three frozen, two writable), plus
+concurrent read/write/snapshot/drop tests, boundary/error cases, allocation
+reclamation and exact diff/HTML/JSON checks. `make test-snapshots-race` repeats
+these under the race detector. The example also runs in `make test-unit` and
+`make test-race`.

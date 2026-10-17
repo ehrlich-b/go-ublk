@@ -179,6 +179,18 @@ test-race:
 	@echo "Running tests with race detector..."
 	$(GOTEST) -v -race ./...
 
+# Offline ephemeral copy-on-write playground; never opens a ublk device.
+SNAPSHOT_OUT ?= build/snapshots
+.PHONY: demo-snapshots test-snapshots test-snapshots-race
+demo-snapshots:
+	$(CGO_SETTING) $(GOCMD) run $(BUILD_FLAGS) ./examples/ublk-snapshot -out "$(SNAPSHOT_OUT)"
+
+test-snapshots:
+	$(GOTEST) -count=1 -v ./examples/ublk-snapshot
+
+test-snapshots-race:
+	$(GOTEST) -count=1 -v -race ./examples/ublk-snapshot
+
 benchmark:
 	@echo "Running benchmarks..."
 	$(GOTEST) -bench=. -benchmem ./...
