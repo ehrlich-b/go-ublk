@@ -123,6 +123,11 @@ mount across crashes and upgrades.
 
 ## Testing
 
+Try the compressed RAM backend without a device or root: `make demo-compression`.
+Open `build/compression-demo/index.html` for the interactive chunk map; the adjacent
+JSON records shadow verification, payload, allocation and backend timing.
+See the [offline compression lab](examples/README.md#compression-lab--offline-without-root).
+
 Unit tests run anywhere Linux runs (`make test-unit`, `make test-race`), including
 a fake-kernel model of the ublk driver that the queue engine is tested and fuzzed
 against (`make test-uapi-fuzz`). `ublk-suite` (`make suite`) is a real-kernel

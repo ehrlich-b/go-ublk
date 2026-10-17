@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>Small by nature · Compression lab</title>
+<style>
+:root{color-scheme:dark;font:15px/1.5 system-ui,sans-serif;background:#10191b;color:#e9efdf}
+*{box-sizing:border-box}body{margin:0}main{max-width:1160px;margin:auto;padding:44px 28px}
+.eyebrow{color:#adcb93;text-transform:uppercase;letter-spacing:.17em;font-size:12px;font-weight:700}
+h1{font-size:clamp(38px,6vw,70px);line-height:1.05;letter-spacing:-.05em;margin:16px 0}h1 span{color:#c4e89e}
+p{color:#b2c1b9;max-width:760px}.topline{display:flex;justify-content:space-between;align-items:center;gap:16px}
+.badge{border:1px solid #3e574c;border-radius:30px;padding:6px 12px;font-size:12px;color:#c4e89e}
+.controls{margin:30px 0 20px;padding:20px;border:1px solid #38504b;border-radius:16px;background:#172526}
+.timeline{display:flex;gap:18px;align-items:center;margin-top:16px}input{flex:1;accent-color:#c4e89e;min-width:60px}
+button,select{font:inherit;background:#213633;color:inherit;border:1px solid #4d6860;border-radius:8px;padding:8px 14px}
+button{cursor:pointer}button[aria-pressed=true]{background:#c4e89e;color:#13241e;border-color:#c4e89e}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #dfb57e;outline-offset:3px}
+.phase-heading{display:flex;align-items:baseline;gap:16px;flex-wrap:wrap}h2{font-size:27px;letter-spacing:-.03em;margin:0}
+#step{color:#8fac9c;font-size:13px}.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:20px 0}
+.metric{background:#1c2c2c;padding:18px;border-radius:12px}.metric small{display:block;color:#a9bdb2;font-size:12px}
+.metric strong{display:block;font-size:26px;letter-spacing:-.03em;margin:8px 0 2px}.metric span{font-size:12px;color:#a9bdb2}
+.map-panel{border:1px solid #38504b;border-radius:16px;padding:22px;background:#152123}
+.map-title{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:18px}.legend{font-size:12px;color:#b6c8bc}
+.dot{display:inline-block;width:9px;height:9px;margin:0 5px 0 12px;border-radius:2px}.hole{background:#243836}.squeezed{background:#b9db8e}.raw{background:#c68e68}
+#map{display:grid;grid-template-columns:repeat(32,minmax(0,1fr));gap:4px}
+.block{aspect-ratio:1;border-radius:2px;border:1px solid #ffffff0b}.block:hover{outline:2px solid #fff;z-index:1}
+#chunk-detail{min-height:24px;color:#a9bdb2;font-size:12px;margin-top:14px}#description{min-height:46px}
+.lower{display:grid;grid-template-columns:1.2fr 1fr;gap:20px;margin-top:22px}.panel{border-top:1px solid #38504b;padding-top:18px}
+h3{font-size:14px;margin:0 0 12px}table{border-collapse:collapse;width:100%;font-size:13px}th{text-align:left;color:#91aa9b;font-weight:500}td,th{padding:7px 10px 7px 0}
+.verified{color:#c4e89e}#memory,#cpu{font-size:13px;color:#b2c1b9}.fine{font-size:12px;line-height:1.7;color:#8da69a}
+footer{border-top:1px solid #38504b;margin-top:28px;padding-top:18px}footer p{max-width:none}
+@media(max-width:650px){main{padding:24px 16px}.metrics{grid-template-columns:repeat(2,1fr)}.lower{grid-template-columns:1fr}#map{grid-template-columns:repeat(16,minmax(0,1fr));gap:3px}.topline{align-items:start}.badge{max-width:135px}.timeline{flex-wrap:wrap}select{max-width:100%}.metric strong{font-size:22px}.map-panel{padding:16px}}
+</style>
+</head>
+<body>
+<main>
+<div class="topline"><div class="eyebrow">go-ublk / compression lab</div><div class="badge">In-memory backend demo</div></div>
+<h1>Small by nature.<br><span>Until the noise arrives.</span></h1>
+<p>One 32 MiB disk. Six moments. Follow the same bytes through plain RAM and 64 KiB flate chunks, then watch discard turn stored data into holes.</p>
+<div class="controls">
+<div class="topline"><div><button id="zip" aria-pressed="true">Zip</button> <button id="ram" aria-pressed="false">RAM</button></div><span class="fine">Fixed seed 1016 · 512 chunks</span></div>
+<div class="timeline"><button id="play">Play stages</button><label for="phase">Stage</label><input id="phase" type="range" min="0" max="5" value="1"><select id="stage" aria-label="Choose stage"></select></div>
+</div>
+<div class="phase-heading"><h2 id="name"></h2><span id="step"></span></div>
+<p id="description"></p>
+<div class="metrics">
+<div class="metric"><small>Stored payload</small><strong id="payload"></strong><span>Actual encoded byte length</span></div>
+<div class="metric"><small>Allocated payload</small><strong id="allocated"></strong><span>Backing slices, including spare capacity</span></div>
+<div class="metric"><small>Logical / stored</small><strong id="ratio"></strong><span id="fraction"></span></div>
+<div class="metric"><small>Byte-slice shadow</small><strong id="mismatches" class="verified"></strong><span id="verified"></span></div>
+</div>
+<div class="map-panel">
+<div class="map-title"><strong>Every square is 64 KiB of logical space</strong><div class="legend"><i class="dot hole"></i>Hole<i class="dot squeezed"></i>Compressed<i class="dot raw"></i>Full / expanded</div></div>
+<div id="map" role="img" aria-label="Chunk payload map"></div><div id="chunk-detail">Hover a chunk for exact payload and capacity.</div>
+</div>
+<div class="lower">
+<div class="panel"><h3>Backend call latency · sequential wall time</h3><table><thead><tr><th>Operation</th><th>Calls</th><th>p50</th><th>p99</th></tr></thead><tbody id="latency"></tbody></table><p id="cpu"></p></div>
+<div class="panel"><h3>Process memory · a separate measurement</h3><p id="memory"></p><p class="fine">Heap includes the byte-slice shadow, input buffers, compression pools and garbage awaiting collection. Peak RSS is a process high-water mark. Discard releases chunk payload; these process counters need not fall.</p><p class="fine" id="ram-note"></p></div>
+</div>
+<footer><p class="fine">This report calls the existing RAM and zip backends directly. No kernel device, privileges, network, new compression library or server is needed. Open this file locally; all data is embedded. The adjacent report.json contains exact byte counts, hashes, timing and all chunk sizes.</p><p class="fine">CPU is process user + system time during mutation batches, excluding data generation, shadow replay and verification. Read samples come from full-disk verification. Percentiles use nearest rank; a single discard is one sample. Measurements include instrumentation and scheduling noise. No block-device IOPS or durability claim.</p></footer>
+<noscript><p>Enable JavaScript to explore the block map. Exact results are also in report.json.</p></noscript>
+</main>
+<script>
+const report = {{.}};
+const $ = id => document.getElementById(id);
+let backend = 1, stage = 1, timer = null;
+const descriptions = [
+  'Write zeros across the entire disk. Zip stores each all-zero chunk as a hole: zero payload.',
+  'Fill every chunk with the same repeating sentence. A whole disk of text squeezes into a small payload.',
+  'Overwrite every chunk with seeded random bytes. Flate framing makes incompressible data slightly larger.',
+  'Apply 34 small writes: zero, text and noise across chunk boundaries, plus the first and final bytes.',
+  'Discard the middle half with unaligned edges. Entire covered chunks become holes; edge bytes survive.',
+  'Discard all 32 MiB. Zip payload and backing-slice capacity return to zero. Plain RAM retains its allocation.'
+];
+function bytes(n) {
+  if (!n) return '0 B';
+  const unit = n >= 1048576 ? 1048576 : n >= 1024 ? 1024 : 1;
+  return (n / unit).toLocaleString(undefined, {maximumFractionDigits:2}) + ' ' + (unit === 1048576 ? 'MiB' : unit === 1024 ? 'KiB' : 'B');
+}
+function duration(n) { return n >= 1000000 ? (n/1000000).toFixed(2)+' ms' : (n/1000).toFixed(2)+' µs'; }
+for (const [i, phase] of report.backends[0].phases.entries()) {
+  const option = document.createElement('option'); option.value = i; option.textContent = phase.name; $('stage').append(option);
+}
+function render() {
+  const p = report.backends[backend].phases[stage];
+  $('name').textContent = p.name; $('step').textContent = `${stage+1} / 6 · ${report.backends[backend].name}`;
+  $('description').textContent = descriptions[stage]; $('phase').value = stage; $('stage').value = stage;
+  $('zip').setAttribute('aria-pressed', backend === 1); $('ram').setAttribute('aria-pressed', backend === 0);
+  $('payload').textContent = bytes(p.payload_bytes); $('allocated').textContent = bytes(p.allocated_payload_bytes);
+  $('ratio').textContent = p.logical_per_payload === null ? 'All holes' : p.logical_per_payload.toFixed(2)+'×';
+  $('fraction').textContent = (p.payload_fraction*100).toFixed(2)+'% of logical size';
+  $('mismatches').textContent = p.mismatches+' mismatches'; $('verified').textContent = bytes(p.verified_bytes)+' verified this stage';
+  const holes = p.chunk_payload_bytes.filter(n => !n).length;
+  $('map').setAttribute('aria-label', `${report.backends[backend].name}, ${p.name}: ${holes} holes of 512 chunks`);
+  $('map').replaceChildren();
+  p.chunk_payload_bytes.forEach((n,i) => {
+    const block = document.createElement('div');
+    block.className = 'block '+(!n ? 'hole' : n < report.chunk_bytes ? 'squeezed' : 'raw');
+    const detail = `Chunk ${i} · offset ${i*report.chunk_bytes} · payload ${n} B · allocated ${p.chunk_allocated_bytes[i]} B`;
+    block.title = detail; block.onmouseenter = () => $('chunk-detail').textContent = detail;
+    $('map').append(block);
+  });
+  $('chunk-detail').textContent = `${holes} holes · ${512-holes} stored chunks · hover for exact bytes`;
+  $('latency').replaceChildren();
+  for (const name of ['write','discard','read']) {
+    const s = p[name], row = document.createElement('tr');
+    for (const value of [name, s.calls, s.calls ? duration(s.p50_ns) : '—', s.calls ? duration(s.p99_ns) : '—']) {
+      const cell = document.createElement('td'); cell.textContent = value; row.append(cell);
+    }
+    $('latency').append(row);
+  }
+  $('cpu').textContent = `Mutation CPU: ${duration(p.cpu_user_ns)} user + ${duration(p.cpu_system_ns)} system`;
+  $('memory').textContent = `Go HeapAlloc: ${bytes(p.heap_alloc_bytes)} · Peak RSS: ${bytes(p.peak_rss_bytes)}`;
+  $('ram-note').textContent = backend === 0 ? 'RAM always retains the full 32 MiB data slice, including after discard. Its map shows allocation, even where bytes read as zero.' : 'Zip payload counts compressed lengths. Allocated payload also counts unused capacity in those slices; neither includes metadata or compression pools.';
+}
+$('phase').oninput = event => { stage = +event.target.value; render(); };
+$('stage').onchange = event => { stage = +event.target.value; render(); };
+$('zip').onclick = () => { backend = 1; render(); }; $('ram').onclick = () => { backend = 0; render(); };
+$('play').onclick = () => {
+  if (timer) { clearInterval(timer); timer = null; $('play').textContent = 'Play stages'; return; }
+  stage = 0; render(); $('play').textContent = 'Pause';
+  timer = setInterval(() => { if (stage === 5) { clearInterval(timer); timer = null; $('play').textContent = 'Play stages'; } else { stage++; render(); } }, 1400);
+};
+render();
+</script>
+</body>
+</html>

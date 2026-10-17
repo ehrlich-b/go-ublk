@@ -44,6 +44,8 @@ func (l memLogger) Debugf(format string, args ...interface{}) {
 
 func main() {
 	var (
+		demo       = flag.Bool("demo", false, "Run the fixed 32 MiB in-memory backend demo without a device")
+		demoDir    = flag.String("demo-dir", "build/compression-demo", "Directory for demo HTML and JSON")
 		sizeStr    = flag.String("size", "64M", "Size of the memory disk (e.g., 64M, 1G)")
 		zip        = flag.Bool("zip", false, "Compress the contents in RAM (flate, 64KB chunks)")
 		verbose    = flag.Bool("v", false, "Verbose output")
@@ -55,6 +57,14 @@ func main() {
 		delSpec    = flag.String("del", "", "Delete stuck device(s) and exit: a device ID (e.g. 3) or 'all' to reap every registered device")
 	)
 	flag.Parse()
+
+	// Return before cleanup, profiling, device setup or signal handlers.
+	if *demo {
+		if err := runCompressionDemo(*demoDir); err != nil {
+			log.Fatalf("demo failed: %v", err)
+		}
+		return
+	}
 
 	// Cleanup mode: reap devices left registered by an ungracefully-killed
 	// daemon (which pin the ublk_drv module), then exit without serving.
