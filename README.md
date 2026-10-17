@@ -112,6 +112,12 @@ optionally compressed) and `ublk-loop` (a file, with `-zero-copy` and
 `-recovery`), plus [systemd units](examples/systemd/) that keep the device and its
 mount across crashes and upgrades.
 
+For an offline playground, [time-travel RAM](examples/ublk-snapshot/) freezes a
+16 MiB disk, forks two writable histories and shows their colored block diffs
+and page-sharing counters. Run `make demo-snapshots`, then open
+`build/snapshots/diff.html`. It needs no ublk device or privileges; all disk
+contents are ephemeral.
+
 ## Requirements
 
 - Linux 6.4 or newer with `ublk_drv` (`modprobe ublk_drv`); newer features need
