@@ -1,0 +1,10 @@
+{
+  "queue_cpus": [8, 9, 10, 11, 12, 13, 14, 15],
+  "fio_cpus": [16, 17, 18, 19, 20, 21, 22, 23],
+  "devices": {
+    "brd": "/dev/ram0",
+    "zram": "/dev/zram0",
+    "go-ublk": "/dev/ublkb0",
+    "lib-ublk": "/dev/ublkb1"
+  }
+}
