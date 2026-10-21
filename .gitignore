@@ -61,3 +61,6 @@ site/public/
 site/resources/
 site/release/
 site/.hugo_build.lock
+
+# Python release tooling bytecode
+__pycache__/

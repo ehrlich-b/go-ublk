@@ -98,3 +98,10 @@ The first tag. Highlights, roughly in the order they landed:
 
 - `ublk-loop`, a losetup-style file exporter, and a compressed mode for `ublk-mem`, both on the public API only.
 - Integrity sweep, teardown churn, crash and power-fail oracles, the shutdown-storm test, and verified runs on arm64 and x86_64 with kernels 6.17 and 7.0. See [Testing and compatibility](/go-ublk/testing/).
+
+## Private candidate staging
+
+The [private distribution adapter](https://gitlab.com/ehrlich-b/go-ublk/-/blob/main/docs/release/CANDIDATE.md)
+creates SHA-bound source and artifact packets and rehearses external consumer
+installation through a local compatibility proxy. Local staging does not
+qualify an owned endpoint or replace any release criterion above.
