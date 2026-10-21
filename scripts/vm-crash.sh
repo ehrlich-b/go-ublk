@@ -14,9 +14,9 @@
 #                         writer detached, wait for a flushed generation, print
 #                         ARMED and exit. The caller then resets the machine.
 #   verify                After that reset, restart on the surviving image and
-#                         verify. This is the only mode that tests real
-#                         power-fail durability, because it is the only one that
-#                         loses the host page cache.
+#                         verify. Resetting a guest loses its page cache but
+#                         can retain the physical host's virtual-disk cache;
+#                         this does not establish physical power-loss survival.
 #   selftest              Prove the oracle can fail. Runs the writer against a
 #                         plain file (no ublk at all), then injects a lost, an
 #                         aliased and a torn block and asserts each is caught.

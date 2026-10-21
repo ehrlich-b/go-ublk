@@ -556,11 +556,12 @@ func TestFlush(t *testing.T) {
 	}
 }
 
-// TestCloseSyncsDataToDisk verifies Close syncs before closing (the source
-// calls f.Sync() first because Close does not flush the page cache). We do not
+// TestCloseSyncsDataToDisk checks close/reopen behavior (the source calls
+// f.Sync() first because Close does not flush the page cache). We do not
 // call any method on the backend after Close (the source doesn't guard against
 // it); instead we reopen the SAME path with a fresh openLoop and confirm the
-// pre-Close data actually landed on disk.
+// pre-Close data remains readable. Reopen retains the shared kernel page
+// cache, so this does not prove synchronization or survival of power loss.
 func TestCloseSyncsDataToDisk(t *testing.T) {
 	dir := scratchDir(t)
 	path := dir + "/close.bin"
@@ -581,7 +582,7 @@ func TestCloseSyncsDataToDisk(t *testing.T) {
 		t.Fatalf("Close: %v", err)
 	}
 
-	// Reopening the file hits the disk, not the old fd's page cache.
+	// Reopening uses a new descriptor but retains the shared kernel page cache.
 	reopened, err := openLoop(path, 0, false, false)
 	if err != nil {
 		t.Fatalf("reopen: %v", err)

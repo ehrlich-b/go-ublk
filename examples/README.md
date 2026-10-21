@@ -135,6 +135,8 @@ sudo ./bin/ublk-loop --file=/var/tmp/disk.img --read-only
 
 Both examples use only the public API, so they compile the same way outside this
 repository. `scripts/vm-loop-e2e.sh` is their test.
+The [file backend guide](ublk-loop/README.md) states the persistence contract
+and the evidence required to qualify a particular binary.
 
 ## Teardown
 
