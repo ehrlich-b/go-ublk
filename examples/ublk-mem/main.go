@@ -52,6 +52,8 @@ func main() {
 		minimal    = flag.Bool("minimal", false, "Use minimal resource parameters for debugging")
 		numQueues  = flag.Int("queues", 0, "Number of I/O queues (0 = auto-detect based on CPU count)")
 		queueDepth = flag.Int("depth", 64, "Queue depth (number of concurrent I/Os per queue)")
+		cpuList    = flag.String("cpus", "", "Pin queue threads round-robin to this comma-separated CPU list")
+		unpriv     = flag.Bool("unprivileged", false, "Create an unprivileged device using administrator-installed udev permissions")
 		cpuprofile = flag.String("cpuprofile", "", "Write CPU profile to file")
 		memprofile = flag.String("memprofile", "", "Write memory profile to file")
 		delSpec    = flag.String("del", "", "Delete stuck device(s) and exit: a device ID (e.g. 3) or 'all' to reap every registered device")
@@ -73,6 +75,16 @@ func main() {
 			log.Fatalf("reap failed: %v", err)
 		}
 		return
+	}
+
+	cpus, err := parseQueueCPUs(*cpuList)
+	if err != nil {
+		log.Fatal(err)
+	}
+	if *unpriv {
+		if err := checkUnprivilegedControl(); err != nil {
+			log.Fatal(err)
+		}
 	}
 
 	// Start CPU profiling if requested
@@ -120,6 +132,8 @@ func main() {
 	// Critical for kernel 6.11+: use ioctl-encoded control commands
 	// This sets UBLK_F_CMD_IOCTL_ENCODE in the feature flags sent at ADD_DEV.
 	params.EnableIoctlEncode = true
+	params.EnableUnprivileged = *unpriv
+	params.CPUAffinity = cpus
 
 	// Override the library's fail-safe default: a completed write to RAM is
 	// already as durable as this backend can ever make it, so there is no cache

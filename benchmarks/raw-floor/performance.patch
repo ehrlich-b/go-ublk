@@ -1,0 +1,18 @@
+--- a/site/content/go-ublk/performance.md
++++ b/site/content/go-ublk/performance.md
+@@ -40,0 +41,15 @@
++
++## Raw-driver comparison
++
++The 32 GiB comparison against brd and zram on forge2-vm is pending. The
++planned workloads are 4 KiB random read and write and 128 KiB sequential
++read and write at queue depths 1 and 32, with 1, 2, 4 and 8 pinned clients.
++The ublk RAM targets use the matching queue counts; raw-driver rows describe
++client concurrency. No raw-driver throughput or latency result is available.
++
++Two identical go-ublk runs come first to measure noise. The report will retain
++fio JSON and raw setup receipts, show median run IOPS, p99 run IOPS and
++median fio p50/p99 latency, and compare each cell against both raw drivers.
++Differences within the A/A noise bound will carry no performance claim.
++The earlier measurements above use other devices and environments and do
++not establish this raw-driver floor.

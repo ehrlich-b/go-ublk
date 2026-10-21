@@ -1,0 +1,21 @@
+{
+  "description": "SYNTHETIC parser fixture; no device or fio process was used",
+  "fio version": "fio-synthetic",
+  "jobs": [{
+    "jobname": "replaced-by-fixture-builder",
+    "error": 0,
+    "job options": {},
+    "read": {
+      "iops": 100,
+      "runtime": 30000,
+      "total_ios": 3000,
+      "lat_ns": {"percentile": {"50.000000": 10000, "99.000000": 20000}}
+    },
+    "write": {
+      "iops": 100,
+      "runtime": 30000,
+      "total_ios": 3000,
+      "lat_ns": {"percentile": {"50.000000": 10000, "99.000000": 20000}}
+    }
+  }]
+}
