@@ -343,7 +343,7 @@ func (s *SQE) Cmd() *[16]byte {
 
 // Cmd returns the 80-byte URING_CMD command area of a 128-byte SQE (bytes 48..127).
 func (s *SQE128) Cmd() *[80]byte {
-	return (*[80]byte)(unsafe.Pointer(&s.SQE.Addr3))
+	return (*[80]byte)(unsafe.Pointer(&s.Addr3))
 }
 
 // SetBufferSelect makes the request take its buffer from provided-buffer group

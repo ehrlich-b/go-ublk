@@ -72,7 +72,7 @@ func main() {
 		}
 		var sz uint64
 		_, _, errno := syscall.Syscall(syscall.SYS_IOCTL, uintptr(fd), blkGetSize64, uintptr(unsafe.Pointer(&sz)))
-		syscall.Close(fd)
+		_ = syscall.Close(fd)
 		if errno != 0 {
 			fmt.Fprintf(os.Stderr, "verify: BLKGETSIZE64 %s: %v\n", *devPath, errno)
 			os.Exit(1)
@@ -120,7 +120,7 @@ func main() {
 				fail("worker %d: open: %v", w, err)
 				return
 			}
-			defer syscall.Close(fd)
+			defer func() { _ = syscall.Close(fd) }()
 
 			// Each worker keeps a byte-exact shadow of its own stripe. The
 			// RNG is seeded per-worker so a failing run reproduces exactly.

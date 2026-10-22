@@ -79,7 +79,7 @@ func integrity(t *T, params ublk.DeviceParams, b *memBackend, direct bool, dur t
 	if err != nil {
 		return err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	fd := int(f.Fd())
 
 	size := b.Size()
@@ -169,7 +169,7 @@ func testBoundaries(t *T) error {
 	if err != nil {
 		return err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	fd := int(f.Fd())
 	r := newRNG(7)
 
@@ -229,7 +229,7 @@ func testFlush(t *T) error {
 	if err != nil {
 		return err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	if err := pwriteFull(int(f.Fd()), alignedBuf(4096), 0); err != nil {
 		return err
 	}
@@ -246,7 +246,7 @@ func testFlush(t *T) error {
 	if err != nil {
 		return err
 	}
-	defer g.Close()
+	defer func() { _ = g.Close() }()
 	before = b.flushes.Load()
 	if err := pwriteFull(int(g.Fd()), alignedBuf(4096), 8192); err != nil {
 		return err
@@ -271,7 +271,7 @@ func testNoVolatileCache(t *T) error {
 	if err != nil {
 		return err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	if err := pwriteFull(int(f.Fd()), alignedBuf(4096), 0); err != nil {
 		return err
 	}
@@ -317,7 +317,7 @@ func rangeTest(t *T, size, off, length int64, discard bool) error {
 	if err != nil {
 		return err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	fd := int(f.Fd())
 
 	// Surround the range with data that must survive, and fill its first MiB.
@@ -396,7 +396,7 @@ func testNoDiscardAdvertised(t *T) error {
 	if err != nil {
 		return err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	if err := blkRange(int(f.Fd()), blkDiscard, 0, 1<<20); !errors.Is(err, syscall.EOPNOTSUPP) {
 		return fmt.Errorf("BLKDISCARD on a device without discard: %v, want EOPNOTSUPP", err)
 	}
@@ -421,7 +421,7 @@ func testErrorPropagation(t *T) error {
 	if err != nil {
 		return err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	fd := int(f.Fd())
 	p := alignedBuf(4096)
 
@@ -466,13 +466,13 @@ func testReadOnly(t *T) error {
 		return err
 	}
 	ro, err := ioctlInt(int(f.Fd()), blkROGet)
-	f.Close()
+	_ = f.Close()
 	if err != nil || ro != 1 {
 		return fmt.Errorf("BLKROGET = %d (%v), want 1", ro, err)
 	}
 	if g, err := os.OpenFile(dev.Path, os.O_RDWR|syscall.O_DIRECT, 0); err == nil {
 		werr := pwriteFull(int(g.Fd()), alignedBuf(4096), 0)
-		g.Close()
+		_ = g.Close()
 		if werr == nil {
 			return fmt.Errorf("write to a read-only device succeeded")
 		}
@@ -515,7 +515,7 @@ func testGeometry(t *T) error {
 	if err != nil {
 		return err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	fd := int(f.Fd())
 	if sz, err := blockSize64(fd); err != nil || sz != 64<<20 {
 		return fmt.Errorf("BLKGETSIZE64 = %d (%v), want %d", sz, err, 64<<20)
@@ -554,9 +554,10 @@ func testFilesystem(t *T, fs string) error {
 		return err
 	}
 	args := []string{"-q", dev.Path}
-	if fs == "ext4" {
+	switch fs {
+	case "ext4":
 		args = []string{"-q", "-F", dev.Path}
-	} else if fs == "xfs" {
+	case "xfs":
 		args = []string{"-q", "-f", dev.Path}
 	}
 	if err := run(mkfs, args...); err != nil {

@@ -64,7 +64,7 @@ func Probe() (KernelSupport, error) {
 	if err != nil {
 		return KernelSupport{}, explainControlError(err)
 	}
-	defer c.Close()
+	defer func() { _ = c.Close() }()
 	fs, err := c.Features(context.Background())
 	if err != nil {
 		return KernelSupport{}, err
@@ -146,7 +146,7 @@ func GetDeviceInfo(id uint32) (KernelDeviceInfo, error) {
 	if err != nil {
 		return KernelDeviceInfo{}, explainControlError(err)
 	}
-	defer c.Close()
+	defer func() { _ = c.Close() }()
 	info, err := c.GetDevInfo(context.Background(), id)
 	if err != nil {
 		return KernelDeviceInfo{}, fmt.Errorf("device %d: %w", id, err)
@@ -198,7 +198,7 @@ func (d *Device) Resize(newSize int64) error {
 	if err != nil {
 		return err
 	}
-	defer c.Close()
+	defer func() { _ = c.Close() }()
 	if err := c.UpdateSize(context.Background(), d.ID, uint64(newSize/uapi.SectorSize)); err != nil {
 		return fmt.Errorf("resize device %d: %w", d.ID, err)
 	}
@@ -244,7 +244,7 @@ func (d *Device) Detach() error {
 			ctx, cancel := context.WithTimeout(context.Background(), quiesceTimeout+5*time.Second)
 			_ = c.QuiesceDev(ctx, d.ID, quiesceTimeout)
 			cancel()
-			c.Close()
+			_ = c.Close()
 		}
 	}
 	// QUIESCE_DEV stops the kernel dispatching new requests and aborts the
@@ -295,7 +295,7 @@ func Recover(ctx context.Context, id uint32, params DeviceParams, options *Optio
 	if err != nil {
 		return nil, explainControlError(err)
 	}
-	defer c.Close()
+	defer func() { _ = c.Close() }()
 	bg := context.Background()
 	info, err := c.GetDevInfo(bg, id)
 	if err != nil {
@@ -378,7 +378,7 @@ func Recover(ctx context.Context, id uint32, params DeviceParams, options *Optio
 	sctx, cancel := context.WithTimeout(bg, startTimeout)
 	defer cancel()
 	if err := c.EndUserRecovery(sctx, id, os.Getpid()); err != nil {
-		d.abandonQueues()
+		_ = d.abandonQueues() // Keep the recovery failure as the primary error.
 		return nil, fmt.Errorf("END_USER_RECOVERY on device %d: %w", id, err)
 	}
 	d.state = DeviceStateRunning
@@ -409,7 +409,7 @@ func (d *Device) RegisterSharedMemory(mem []byte, readOnly bool) (uint16, error)
 	if err != nil {
 		return 0, err
 	}
-	defer c.Close()
+	defer func() { _ = c.Close() }()
 	var flags uint32
 	if readOnly {
 		flags = uapi.UBLK_SHMEM_BUF_READ_ONLY
@@ -431,7 +431,7 @@ func (d *Device) UnregisterSharedMemory(index uint16) error {
 	if err != nil {
 		return err
 	}
-	defer c.Close()
+	defer func() { _ = c.Close() }()
 	if err := c.UnregBuf(context.Background(), d.ID, index); err != nil {
 		return fmt.Errorf("unregister shared memory %d: %w", index, err)
 	}

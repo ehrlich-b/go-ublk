@@ -422,8 +422,8 @@ func TestZipBoundaryAndErrorBehaviour(t *testing.T) {
 	// With off=-5, pos/cast gives idx=0 and inChunk=-5, and chunk[-5:] (in
 	// ReadAt) or chunk[-5:2] (in WriteAt) panics at runtime. A block device
 	// should reject a negative offset with an error. SUSPECTED DEFECT.
-	zipExpectPanic(t, "ReadAt negative offset", func() { b.ReadAt(make([]byte, 10), -5) })
-	zipExpectPanic(t, "WriteAt negative offset", func() { b.WriteAt([]byte{1, 2, 3}, -5) })
+	zipExpectPanic(t, "ReadAt negative offset", func() { _, _ = b.ReadAt(make([]byte, 10), -5) })
+	zipExpectPanic(t, "WriteAt negative offset", func() { _, _ = b.WriteAt([]byte{1, 2, 3}, -5) })
 }
 
 // 9. Flush is safe to call, returns nil, and does not disturb contents.

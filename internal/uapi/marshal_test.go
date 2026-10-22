@@ -92,7 +92,7 @@ func TestUnitUAPISizes(t *testing.T) {
 // byte offset where the kernel reads it. ublk_param_basic fields are read by
 // the block layer directly out of the SET_PARAMS buffer.
 func TestUnitParamBlockOffsets(t *testing.T) {
-	b := UblkParamBasic{}
+	var b UblkParamBasic
 	basic := []struct {
 		name   string
 		offset uintptr
@@ -114,7 +114,7 @@ func TestUnitParamBlockOffsets(t *testing.T) {
 		}
 	}
 
-	d := UblkParamDiscard{}
+	var d UblkParamDiscard
 	discard := []struct {
 		name   string
 		offset uintptr
@@ -133,7 +133,7 @@ func TestUnitParamBlockOffsets(t *testing.T) {
 		}
 	}
 
-	p := UblkParams{}
+	var p UblkParams
 	params := []struct {
 		name   string
 		offset uintptr

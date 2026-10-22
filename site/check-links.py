@@ -50,6 +50,8 @@ def main():
         p = Page()
         p.feed(text)
         pages[f.resolve()] = p
+    if not pages:
+        problems.append("no HTML pages in build output")
     for f, p in pages.items():
         rel = f.relative_to(root)
         seen = set()

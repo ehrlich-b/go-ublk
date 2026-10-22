@@ -152,7 +152,7 @@ func doWrite(argv []string) {
 		if err != nil {
 			fatal("open %s: %v", *devPath, err)
 		}
-		defer syscall.Close(fd)
+		defer func() { _ = syscall.Close(fd) }()
 
 		// A pass is issued in 256KB batches rather than one block per syscall:
 		// each block is still independently self-describing, but a per-block
@@ -200,7 +200,7 @@ func doWrite(argv []string) {
 			if err != nil {
 				fatal("open %s: %v", *devPath, err)
 			}
-			defer syscall.Close(fd)
+			defer func() { _ = syscall.Close(fd) }()
 
 			buf := alignedBuf(blockSize)
 			first := blocksA + int64(w)*stripe
@@ -269,7 +269,7 @@ func doCheck(argv []string) {
 	if err != nil {
 		fatal("open %s: %v", *target, err)
 	}
-	defer syscall.Close(fd)
+	defer func() { _ = syscall.Close(fd) }()
 
 	fmt.Printf("crash check: target=%s size=%d flushed-generations=%d (region A owes gen >= %d, constrained=%v) blocksA=%d blocksB=%d\n",
 		*target, size, generations, minGen, constrained, blocksA, blocksB)
@@ -417,7 +417,7 @@ func targetSize(path string) int64 {
 	if err != nil {
 		fatal("open %s: %v", path, err)
 	}
-	defer syscall.Close(fd)
+	defer func() { _ = syscall.Close(fd) }()
 
 	var st syscall.Stat_t
 	if err := syscall.Fstat(fd, &st); err != nil {
@@ -450,11 +450,11 @@ func putWitness(path string, gen uint32) error {
 		return err
 	}
 	if _, err := f.WriteString(strconv.FormatUint(uint64(gen), 10) + "\n"); err != nil {
-		f.Close()
+		_ = f.Close()
 		return err
 	}
 	if err := f.Sync(); err != nil {
-		f.Close()
+		_ = f.Close()
 		return err
 	}
 	if err := f.Close(); err != nil {
@@ -468,7 +468,7 @@ func putWitness(path string, gen uint32) error {
 	if err != nil {
 		return err
 	}
-	defer d.Close()
+	defer func() { _ = d.Close() }()
 	return d.Sync()
 }
 
