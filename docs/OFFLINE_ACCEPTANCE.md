@@ -1,0 +1,100 @@
+# Offline acceptance
+
+From a clean committed checkout on Linux, run one command as an ordinary user:
+
+```sh
+nice -n 10 python3 -B scripts/offline_acceptance.py --output ../offline-evidence-001
+```
+
+Choose a **new directory outside the checkout** each time. Requires Python 3.12+,
+Git, `nice`, Go 1.25+, and this commit's Go dependencies already in `GOMODCACHE`.
+Provision the toolchain and dependency cache before going offline. The command
+sets `GOPROXY=off`, `GOSUMDB=off`, `GOTOOLCHAIN=local`, `GOWORK=off`, `GOENV=off`,
+clears `GOFLAGS`, and disables cgo and Go telemetry. It does not fetch anything.
+It needs no root, control device, module, mount, VM or kernel configuration.
+
+Exit 0 means **the offline subset passed**. It never means a release is complete.
+Exit 1 means a check, setup, artifact validation, interruption or cleanup failed.
+`handoff.json` starts at `RUNNING`; SIGINT/SIGTERM become `INTERRUPTED` and stop
+the active command group. SIGKILL or machine death can leave `RUNNING` or an
+absent receipt, neither of which verifies. Never treat receipt existence as success.
+
+## Fresh consumer and demos
+
+The command archives the exact recorded commit into `offline-evidence-001/work/source`.
+Uncommitted tracked or untracked files cause failure; ignored local files and
+`Makefile.local` are never copied. Each invocation has a fresh source, consumer
+module and temporary directory. Go's normal build/module caches may be reused;
+tests always use `-count=1 -p 2 -run ^Test`, so no fuzz target or seed runs.
+
+The recorded commands execute these supported steps:
+
+1. Test the acceptance harness with controlled successful, failed, interrupted
+   and missing-artifact command runners.
+2. Run public API, UAPI fixture, fake controller, fake queue and logging unit
+   tests. Run RAM/compression, snapshot and ordinary-file backend tests. The
+   io_uring test package and `test/unit` real-ring test are excluded; no real
+   io_uring setup or ublk kernel command is part of this mode.
+3. Create a separate `offline-consumer` Go module, copy
+   [`test/offline/consumer/main.go`](../test/offline/consumer/main.go), and replace
+   `github.com/ehrlich-b/go-ublk` with the fresh source directory. `go run -p 2
+   -mod=mod .` verifies a public backend round trip and default parameters. The
+   generated module inputs are retained in `consumer-inputs/` for inspection.
+4. Run the existing snapshot demo (`go run -p 2 ./examples/ublk-snapshot -out ...`)
+   and compression demo (`go run -p 2 ./examples/ublk-mem --demo --demo-dir=...`).
+   Check the expected snapshot changed blocks and zero live views after close,
+   and require both compression backends to verify all six phases without a
+   mismatch. Require both JSON and HTML artifacts to be present and nonempty.
+5. Remove only the generated `work/` scratch tree, including the fresh source,
+   ordinary-file fixtures, consumer and Go temporary files. A cleanup failure
+   fails acceptance. Logs, the source archive, consumer inputs and demo outputs
+   stay in the evidence directory. No device cleanup is needed.
+
+Open `../offline-evidence-001/snapshots/diff.html` and
+`../offline-evidence-001/compression/index.html` directly in a browser. Both are
+standalone reports. This acceptance verifies generated HTML/JSON and their
+existing unit tests; it does not certify browser interaction or accessibility.
+
+Verify a retained handoff after copying it or before handing it to a release owner:
+
+```sh
+nice -n 10 python3 -B scripts/offline_acceptance.py --verify ../offline-evidence-001
+```
+
+The verifier requires the complete command list, zero exits, passed checks and
+cleanup, and SHA-256 hashes of every required artifact and command log. Missing,
+changed or symlink artifacts fail verification. Keep the evidence directory at
+its original absolute path; execution paths are part of its provenance. These
+hashes detect missing or changed evidence; they are not signatures or protection
+against someone rewriting the receipt and all evidence.
+
+## Release handoff
+
+`handoff.json` version 1 records `source_sha`, Python/Go versions, Go environment,
+UID, exact argument arrays, working directories, timestamps, exit codes, per-check
+states, log paths and artifact hashes. Offline states are `RUNNING`, `PASSED`,
+`FAILED` or `INTERRUPTED`; checks not reached remain `NOT_RUN` with null exits.
+`release_status` is always `OUTSTANDING` and `release_complete` is always false.
+
+The existing release owner follows
+[`site/content/go-ublk/releases.md`](../site/content/go-ublk/releases.md).
+`live_gates` preserves the full release-check, kernel matrix, integration,
+systemd recovery, ordinary VM, integrity, crash, guest reset, shutdown, soak,
+unprivileged and remaining durability/coverage cells as `NOT_RUN`, with their
+original source documents and no evidence. Performance and longer fuzzing also
+remain unexecuted. This mode does not change or substitute for those gates.
+
+Attach real evidence in a **separate file**, referencing the handoff's SHA-256
+and identical `source_sha`. The machine-readable `live_evidence_attachment_fields`
+lists the fields to collect per gate: gate ID, exact command and exit, kernel,
+architecture, driver srcversion, environment, test results and skips, and log
+paths/hashes. Matrix evidence should retain its native per-kernel results and
+console logs. The release owner must assess that evidence and the original
+release contract; this tool cannot promote a live gate or issue a release PASS.
+
+RAM snapshots are ephemeral. Ordinary-file flush/reopen tests observe the local
+OS and filesystem; they do not prove physical power-loss persistence or correct
+FLUSH/FUA behavior through a live block device. Demo resource/latency counters
+are observations of that experiment, not throughput or hardware performance
+evidence. Offline acceptance makes no physical power-loss, throughput or
+done-done completion claim.
