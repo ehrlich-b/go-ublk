@@ -108,7 +108,7 @@ func testCreateStartStopClose(t *T) error {
 		return fmt.Errorf("state after Create = %s", dev.State())
 	}
 	if err := dev.Start(context.Background()); err != nil {
-		return fmt.Errorf("Start: %w", err)
+		return fmt.Errorf("start: %w", err)
 	}
 	if err := waitForNode(dev.Path, 5*time.Second); err != nil {
 		return err
@@ -118,12 +118,12 @@ func testCreateStartStopClose(t *T) error {
 		return err
 	}
 	if err := pwriteFull(int(f.Fd()), alignedBuf(4096), 0); err != nil {
-		f.Close()
+		_ = f.Close()
 		return err
 	}
-	f.Close()
+	_ = f.Close()
 	if err := dev.Stop(); err != nil {
-		return fmt.Errorf("Stop: %w", err)
+		return fmt.Errorf("stop: %w", err)
 	}
 	if err := dev.Close(); err != nil {
 		return fmt.Errorf("Close after Stop: %w", err)
@@ -145,10 +145,10 @@ func testRestartAfterStop(t *T) error {
 		return fmt.Errorf("first Start: %w", err)
 	}
 	if err := dev.Stop(); err != nil {
-		return fmt.Errorf("Stop: %w", err)
+		return fmt.Errorf("stop: %w", err)
 	}
 	if err := dev.Start(context.Background()); !errors.Is(err, ublk.ErrStopped) {
-		return fmt.Errorf("Start after Stop = %v, want ErrStopped", err)
+		return fmt.Errorf("start after Stop = %v, want ErrStopped", err)
 	}
 	return nil
 }
@@ -196,7 +196,7 @@ func testChurnLeaks(t *T) error {
 			p := alignedBuf(64 << 10)
 			newRNG(5).fill(p)
 			err = pwriteFull(int(f.Fd()), p, 0)
-			f.Close()
+			_ = f.Close()
 		}
 		if cerr := dev.Close(); err == nil {
 			err = cerr
@@ -254,7 +254,7 @@ func testConcurrentCreate(t *T) error {
 								err = fmt.Errorf("read back differs")
 							}
 						}
-						f.Close()
+						_ = f.Close()
 					}
 				}
 				if cerr := dev.Close(); err == nil {
@@ -309,7 +309,7 @@ func closeUnderLoad(t *T, mutate func(*ublk.DeviceParams)) error {
 		wg.Add(1)
 		go func(w int, f *os.File) {
 			defer wg.Done()
-			defer f.Close()
+			defer func() { _ = f.Close() }()
 			r := newRNG(uint64(w + 1))
 			p := alignedBuf(64 << 10)
 			for {
@@ -366,7 +366,7 @@ func testServerKilled(t *T) error {
 	if err != nil {
 		return err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	if err := pwriteFull(int(f.Fd()), alignedBuf(1<<20), 0); err != nil {
 		return fmt.Errorf("write before kill: %w", err)
 	}
@@ -388,7 +388,7 @@ func testServerKilled(t *T) error {
 	case <-time.After(30 * time.Second):
 		return fmt.Errorf("I/O to a device whose server died hung for 30s")
 	}
-	f.Close()
+	_ = f.Close()
 
 	delDone := make(chan error, 1)
 	go func() { delDone <- ublk.DeleteDevice(id) }()
@@ -496,7 +496,7 @@ func testChaos(t *T) error {
 				if err != nil {
 					return err
 				}
-				defer f.Close()
+				defer func() { _ = f.Close() }()
 				p, q := alignedBuf(64<<10), alignedBuf(64<<10)
 				r2 := newRNG(r.next())
 				for i := 0; i < 16; i++ {

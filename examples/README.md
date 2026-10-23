@@ -170,6 +170,13 @@ RAM/Zip toggles and a 512-chunk map. `report.json` records exact bytes, per-stag
 shadow hashes, verification counts, ratios and nearest-rank p50/p99 latency with
 sample counts. `make demo-compression DEMO_DIR=some-directory` selects the output.
 
+The output directory is reserved for `index.html` and `report.json`; unrelated
+entries are rejected and preserved. Both artifacts are prepared before an atomic
+directory exchange on Linux. A failed write preserves the previous pair. The
+filesystem must support `renameat2` with `RENAME_EXCHANGE`; there is no partial
+publication fallback. Use one publisher at a time. This does not promise crash
+durability.
+
 Stored payload is the sum of compressed slice **lengths**; allocated payload is
 their **capacities**, including unused backing storage. Neither includes locks,
 slice metadata or compression pools. All-zero zip chunks have no payload or

@@ -25,7 +25,7 @@ func ListDevices() ([]uint32, error) {
 	if err != nil {
 		return nil, fmt.Errorf("open control device: %w", err)
 	}
-	defer c.Close()
+	defer func() { _ = c.Close() }()
 	getInfo := func(id uint32) (*uapi.UblksrvCtrlDevInfo, error) { return c.GetDevInfo(context.Background(), id) }
 	// Every registered device has a ublkcN entry in the ublk-char class, so
 	// sysfs lists them all, whatever their IDs; fall back to probing IDs
@@ -91,7 +91,7 @@ func DeleteDevice(id uint32) error {
 	if err != nil {
 		return fmt.Errorf("open control device: %w", err)
 	}
-	defer c.Close()
+	defer func() { _ = c.Close() }()
 
 	if _, err := c.GetDevInfo(context.Background(), id); err != nil {
 		return fmt.Errorf("device %d: %w", id, err)
@@ -111,7 +111,7 @@ func DeleteDeviceAsync(id uint32) error {
 	if err != nil {
 		return fmt.Errorf("open control device: %w", err)
 	}
-	defer c.Close()
+	defer func() { _ = c.Close() }()
 	if _, err := c.GetDevInfo(context.Background(), id); err != nil {
 		return fmt.Errorf("device %d: %w", id, err)
 	}

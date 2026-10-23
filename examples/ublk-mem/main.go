@@ -93,7 +93,7 @@ func main() {
 		if err != nil {
 			log.Fatalf("Could not create CPU profile: %v", err)
 		}
-		defer f.Close()
+		defer func() { _ = f.Close() }()
 		if err := pprof.StartCPUProfile(f); err != nil {
 			log.Fatalf("Could not start CPU profile: %v", err)
 		}
@@ -117,7 +117,7 @@ func main() {
 	} else {
 		backend = newMemoryBackend(size)
 	}
-	defer backend.Close()
+	defer func() { _ = backend.Close() }()
 
 	// Create device parameters
 	params := ublk.DefaultParams(backend)
@@ -129,9 +129,6 @@ func main() {
 		params.QueueDepth = *queueDepth
 		params.NumQueues = *numQueues // 0 = auto-detect based on CPU count
 	}
-	// Critical for kernel 6.11+: use ioctl-encoded control commands
-	// This sets UBLK_F_CMD_IOCTL_ENCODE in the feature flags sent at ADD_DEV.
-	params.EnableIoctlEncode = true
 	params.EnableUnprivileged = *unpriv
 	params.CPUAffinity = cpus
 
@@ -201,15 +198,15 @@ func main() {
 			// Also dump to a file
 			filename := fmt.Sprintf("ublk-stacks-%d.txt", time.Now().Unix())
 			if f, err := os.Create(filename); err == nil {
-				fmt.Fprintf(f, "Goroutine stack dump at %s\n", time.Now().Format(time.RFC3339))
-				fmt.Fprintf(f, "Process ID: %d\n\n", os.Getpid())
+				_, _ = fmt.Fprintf(f, "Goroutine stack dump at %s\n", time.Now().Format(time.RFC3339))
+				_, _ = fmt.Fprintf(f, "Process ID: %d\n\n", os.Getpid())
 				_, _ = f.Write(buf[:n]) // Best effort write
 
 				// Also dump goroutine profile
-				fmt.Fprintf(f, "\n\n=== GOROUTINE PROFILE ===\n")
+				_, _ = fmt.Fprintf(f, "\n\n=== GOROUTINE PROFILE ===\n")
 				_ = pprof.Lookup("goroutine").WriteTo(f, 2) // Best effort write
 
-				f.Close()
+				_ = f.Close()
 				logger.Info("stack trace written to file", "file", filename)
 			}
 		}
@@ -283,7 +280,7 @@ func main() {
 			if err := pprof.WriteHeapProfile(f); err != nil {
 				logger.Error("could not write memory profile", "error", err)
 			}
-			f.Close()
+			_ = f.Close()
 			logger.Info("memory profile written", "file", *memprofile)
 		}
 	}

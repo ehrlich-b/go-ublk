@@ -105,7 +105,7 @@ func testRoundTrip(t *testing.T, inline, userCopy bool) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		t.Cleanup(func() { f.Close() })
+		t.Cleanup(func() { _ = f.Close() })
 		k.ufile = int(f.Fd())
 	}
 	b := &memBackend{data: make([]byte, 1<<20)}
@@ -522,7 +522,7 @@ func testBatch(t *testing.T, inline, userCopy bool, commitLimit int) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		t.Cleanup(func() { f.Close() })
+		t.Cleanup(func() { _ = f.Close() })
 		k.ufile = int(f.Fd())
 	}
 	b := &memBackend{data: make([]byte, 1<<20)}
@@ -589,7 +589,7 @@ func TestEngineSharedMemory(t *testing.T) {
 	t.Cleanup(func() { e.abandon(); <-e.done })
 	k.inject(0, fkReq{op: uapi.UBLK_IO_OP_WRITE, nr: 8, shm: 3<<32 | 8192, id: 1})
 	k.inject(1, fkReq{op: uapi.UBLK_IO_OP_READ, nr: 8, shm: 3<<32 | 65536, id: 2})
-	k.inject(0, fkReq{op: uapi.UBLK_IO_OP_WRITE, nr: 8, shm: 9<<32 | 0, id: 3})
+	k.inject(0, fkReq{op: uapi.UBLK_IO_OP_WRITE, nr: 8, shm: 9 << 32, id: 3})
 	c := k.waitCommits(3, 5*time.Second)
 	byID := map[int]int32{}
 	for _, x := range c {

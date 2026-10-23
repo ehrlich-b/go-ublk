@@ -74,10 +74,7 @@ func TestURingInterface(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewRing failed: %v", err)
 	}
-	defer ring.Close()
-
-	// Test interface compliance
-	var _ uring.Ring = ring
+	defer func() { _ = ring.Close() }()
 
 	// Test basic operations with stub implementation
 	ctrlCmd := &uapi.UblksrvCtrlCmd{

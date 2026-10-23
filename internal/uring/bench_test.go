@@ -41,7 +41,7 @@ func TestHotPathDoesNotAllocate(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewMinimalRing: %v", err)
 	}
-	defer ring.Close()
+	defer func() { _ = ring.Close() }()
 	ioCmd := &uapi.UblksrvIOCmd{}
 	legacy := testing.AllocsPerRun(1000, func() {
 		if err := ring.PrepareIOCmd(0, ioCmd, 1); err != nil {
@@ -93,13 +93,13 @@ func BenchmarkRingIOCmd(b *testing.B) {
 	if err != nil {
 		b.Fatal(err)
 	}
-	defer pr.Close()
-	defer pw.Close()
+	defer func() { _ = pr.Close() }()
+	defer func() { _ = pw.Close() }()
 	ring, err := NewMinimalRing(64, int32(pr.Fd()))
 	if err != nil {
 		b.Skipf("io_uring unavailable: %v", err)
 	}
-	defer ring.Close()
+	defer func() { _ = ring.Close() }()
 	ioCmd := &uapi.UblksrvIOCmd{}
 	b.ReportAllocs()
 	b.ResetTimer()

@@ -74,8 +74,8 @@ func TestRealRingNewCloseWithPipe(t *testing.T) {
 	if err != nil {
 		t.Fatalf("os.Pipe: %v", err)
 	}
-	defer pw.Close()
-	defer pr.Close()
+	defer func() { _ = pw.Close() }()
+	defer func() { _ = pr.Close() }()
 
 	ring, err := NewMinimalRing(4, int32(pr.Fd()))
 	if err != nil {
@@ -132,7 +132,7 @@ func TestSubmitCtrlCmdStagesCallerBuffer(t *testing.T) {
 	if err != nil {
 		t.Fatalf("newMinimalRing: %v", err)
 	}
-	defer ring.Close()
+	defer func() { _ = ring.Close() }()
 	buf := make([]byte, 64)
 	for i := range buf {
 		buf[i] = byte(0xA0 + i)
@@ -163,7 +163,7 @@ func TestSubmitCtrlCmdStagesCallerBuffer(t *testing.T) {
 	if err != nil {
 		t.Fatalf("newMinimalRing: %v", err)
 	}
-	defer bare.Close()
+	defer func() { _ = bare.Close() }()
 	if _, err := bare.SubmitCtrlCmd(0, &uapi.UblksrvCtrlCmd{}, 1); err != nil || bare.ctrlScratch != nil {
 		t.Fatalf("bufferless command: err %v, staging allocated %v", err, bare.ctrlScratch != nil)
 	}
@@ -193,7 +193,7 @@ func TestCtrlTimeoutAndStragglerCQE(t *testing.T) {
 	if err != nil {
 		t.Fatalf("newMinimalRing: %v", err)
 	}
-	defer ring.Close()
+	defer func() { _ = ring.Close() }()
 	tag := queueStandInCtrlCmd(t, ring, rfd)
 	start := time.Now()
 	if _, reaped, err := ring.waitCtrlCompletion(context.Background(), tag); reaped || !errors.Is(err, ErrCtrlTimeout) {
@@ -225,7 +225,7 @@ func TestCtrlContextCancelReapsCommand(t *testing.T) {
 	if err != nil {
 		t.Fatalf("newMinimalRing: %v", err)
 	}
-	defer ring.Close()
+	defer func() { _ = ring.Close() }()
 	tag := queueStandInCtrlCmd(t, ring, rfd)
 	ctx, cancel := context.WithCancel(context.Background())
 	time.AfterFunc(30*time.Millisecond, cancel)
@@ -265,7 +265,7 @@ func TestCtrlContextCancelGraceExpires(t *testing.T) {
 	if err != nil {
 		t.Fatalf("newMinimalRing: %v", err)
 	}
-	defer ring.Close()
+	defer func() { _ = ring.Close() }()
 	ring.ctrlCancelGrace = 50 * time.Millisecond
 	queueStandInCtrlCmd(t, ring, rfd)
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)

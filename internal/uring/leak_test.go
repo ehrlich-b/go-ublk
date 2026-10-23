@@ -92,8 +92,8 @@ func TestRingCloseReleasesMappingsAndFds(t *testing.T) {
 	if err != nil {
 		t.Fatalf("os.Pipe: %v", err)
 	}
-	defer pr.Close()
-	defer pw.Close()
+	defer func() { _ = pr.Close() }()
+	defer func() { _ = pw.Close() }()
 	assertNoLeak(t, func() error {
 		ring, err := NewRing(Config{Entries: 4, FD: int32(pr.Fd())})
 		if err != nil {

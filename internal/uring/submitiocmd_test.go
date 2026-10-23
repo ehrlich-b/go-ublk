@@ -82,14 +82,14 @@ func TestSubmitIOCmdReturnsFabricatedSuccess(t *testing.T) {
 	if err != nil {
 		t.Fatalf("os.Pipe: %v", err)
 	}
-	defer pr.Close()
-	defer pw.Close()
+	defer func() { _ = pr.Close() }()
+	defer func() { _ = pw.Close() }()
 
 	ring, err := NewMinimalRing(4, int32(pr.Fd()))
 	if err != nil {
 		t.Fatalf("NewMinimalRing: %v", err)
 	}
-	defer ring.Close()
+	defer func() { _ = ring.Close() }()
 
 	// Round 1: SubmitIOCmd against a pipe (which cannot service URING_CMD).
 	fakeValue1, realValue1 := submitOneRound(t, ring, 4242)
@@ -140,14 +140,14 @@ func TestSubmitIOCmdProductionCallSiteDiscardsResult(t *testing.T) {
 	if err != nil {
 		t.Fatalf("os.Pipe: %v", err)
 	}
-	defer pr.Close()
-	defer pw.Close()
+	defer func() { _ = pr.Close() }()
+	defer func() { _ = pw.Close() }()
 
 	ring, err := NewMinimalRing(4, int32(pr.Fd()))
 	if err != nil {
 		t.Fatalf("NewMinimalRing: %v", err)
 	}
-	defer ring.Close()
+	defer func() { _ = ring.Close() }()
 
 	const userData = 4244
 	ioCmd := &uapi.UblksrvIOCmd{QID: 0, Tag: 1, Result: 0, Addr: uint64(userData)}

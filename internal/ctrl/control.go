@@ -144,13 +144,13 @@ func newSlot() (*slot, error) {
 	// SubmitCtrlCmdContext cancels the command when it ends.
 	ring, err := uring.NewRing(uring.Config{Entries: 4, FD: int32(fd), CtrlTimeout: -1})
 	if err != nil {
-		syscall.Close(fd)
+		_ = syscall.Close(fd)
 		return nil, fmt.Errorf("failed to create io_uring: %w", err)
 	}
 	mem, err := unix.Mmap(-1, 0, scratchSize, unix.PROT_READ|unix.PROT_WRITE, unix.MAP_PRIVATE|unix.MAP_ANONYMOUS)
 	if err != nil {
-		ring.Close()
-		syscall.Close(fd)
+		_ = ring.Close()
+		_ = syscall.Close(fd)
 		return nil, fmt.Errorf("failed to map control buffer: %w", err)
 	}
 	return &slot{ring: ring, fd: fd, mem: mem, unmap: unix.Munmap}, nil

@@ -24,7 +24,7 @@ func scratchDir(t *testing.T) string {
 	if err != nil {
 		t.Fatalf("os.MkdirTemp inside package dir: %v", err)
 	}
-	t.Cleanup(func() { os.RemoveAll(dir) })
+	t.Cleanup(func() { _ = os.RemoveAll(dir) })
 	return dir
 }
 
@@ -65,7 +65,7 @@ func TestOpenLoopFreshPath(t *testing.T) {
 	if err != nil {
 		t.Fatalf("openLoop: %v", err)
 	}
-	defer backend.Close()
+	defer func() { _ = backend.Close() }()
 
 	// 100 < 512, so (2^20+100) rounds down to 2^20.
 	expectedSize := int64(1024 * 1024)
@@ -125,7 +125,7 @@ func TestOpenLoopGrowsExistingFile(t *testing.T) {
 	if err != nil {
 		t.Fatalf("openLoop: %v", err)
 	}
-	defer backend.Close()
+	defer func() { _ = backend.Close() }()
 
 	// Check 1: the backend reports the requested size.
 	if backend.Size() != requested {
@@ -165,7 +165,7 @@ func TestOpenLoopReadOnlyCannotGrow(t *testing.T) {
 
 	backend, err := openLoop(path, requested, true, false)
 	if err == nil {
-		backend.Close()
+		_ = backend.Close()
 		t.Fatal("openLoop readOnly on a file smaller than the requested size should fail")
 	}
 	if !strings.Contains(err.Error(), "read-only") {
@@ -191,7 +191,7 @@ func TestOpenLoopRoundsDownToZeroFails(t *testing.T) {
 	t.Run("freshPathSubBlockSize", func(t *testing.T) {
 		backend, err := openLoop(dir+"/tiny.bin", 100, false, false)
 		if err == nil {
-			backend.Close()
+			_ = backend.Close()
 			t.Fatal("openLoop with a sub-block requested size should fail, not yield a zero-capacity device")
 		}
 	})
@@ -201,7 +201,7 @@ func TestOpenLoopRoundsDownToZeroFails(t *testing.T) {
 		// which also rounds down to zero.
 		backend, err := openLoop(dir+"/empty.bin", 0, false, false)
 		if err == nil {
-			backend.Close()
+			_ = backend.Close()
 			t.Fatal("openLoop on an empty file with size=0 should fail")
 		}
 	})
@@ -215,7 +215,7 @@ func TestOpenLoopRoundsDownToZeroFails(t *testing.T) {
 		}
 		backend, err := openLoop(path, 100, false, false)
 		if err == nil {
-			backend.Close()
+			_ = backend.Close()
 			t.Fatal("openLoop with a sub-block requested size should fail even when the file is bigger")
 		}
 	})
@@ -233,7 +233,7 @@ func TestLoopRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("openLoop: %v", err)
 	}
-	defer backend.Close()
+	defer func() { _ = backend.Close() }()
 
 	shadow := make([]byte, size)
 
@@ -336,7 +336,7 @@ func TestReadPastEOFZerosWritePastSizeError(t *testing.T) {
 	if err != nil {
 		t.Fatalf("openLoop: %v", err)
 	}
-	defer backend.Close()
+	defer func() { _ = backend.Close() }()
 
 	// Write real data only in the first 4096 bytes.
 	written := patternBytes(4096, 0)
@@ -470,7 +470,7 @@ func TestDiscardAndWriteZeroes(t *testing.T) {
 		if err != nil {
 			t.Fatalf("openLoop: %v", err)
 		}
-		defer l.Close()
+		defer func() { _ = l.Close() }()
 
 		expected := seedWholeDevice(t, l)
 		if err := l.Discard(zeroOff, zeroLen); err != nil {
@@ -487,7 +487,7 @@ func TestDiscardAndWriteZeroes(t *testing.T) {
 		if err != nil {
 			t.Fatalf("openLoop: %v", err)
 		}
-		defer l.Close()
+		defer func() { _ = l.Close() }()
 
 		expected := seedWholeDevice(t, l)
 		if err := l.WriteZeroes(zeroOff, zeroLen); err != nil {
@@ -507,7 +507,7 @@ func TestDiscardAndWriteZeroes(t *testing.T) {
 		if err != nil {
 			t.Fatalf("openLoop: %v", err)
 		}
-		defer l.Close()
+		defer func() { _ = l.Close() }()
 
 		expected := seedWholeDevice(t, l)
 		for i := 0; i < 50; i++ {
@@ -533,7 +533,7 @@ func TestFlush(t *testing.T) {
 	if err != nil {
 		t.Fatalf("openLoop: %v", err)
 	}
-	defer l.Close()
+	defer func() { _ = l.Close() }()
 
 	data := patternBytes(8192, 7)
 	if n, err := l.WriteAt(data, 0); err != nil || n != len(data) {
@@ -586,7 +586,7 @@ func TestCloseSyncsDataToDisk(t *testing.T) {
 	if err != nil {
 		t.Fatalf("reopen: %v", err)
 	}
-	defer reopened.Close()
+	defer func() { _ = reopened.Close() }()
 
 	// size=0 means "use the file's current size", so size survived Close.
 	if reopened.Size() != size {
@@ -615,7 +615,7 @@ func TestSyncWritesO_DSYNC(t *testing.T) {
 	if err != nil {
 		t.Fatalf("openLoop(syncWrites=true): %v", err)
 	}
-	defer l.Close()
+	defer func() { _ = l.Close() }()
 
 	if l.Size() != size {
 		t.Errorf("Size() = %d, want %d", l.Size(), size)
