@@ -17,6 +17,11 @@ EXAMPLES = ['ublk-chown', 'ublk-loop', 'ublk-mem', 'ublk-snapshot']
 MANIFEST = 'scripts/desk/examples.json'
 
 
+def require(condition, message):
+    if not condition:
+        raise RuntimeError(message)
+
+
 def sha(source):
     return hashlib.sha256(source.encode()).hexdigest()
 
@@ -59,7 +64,7 @@ def inventory(root, manifest):
         if key not in manifest:
             raise RuntimeError('unclassified code fence: ' + key)
         spec = manifest[key]
-        if spec['role'] not in {'run-shell', 'run-go', 'kernel', 'guest', 'declaration', 'illustration', 'maintenance'}:
+        if spec['role'] not in {'run-shell', 'run-go', 'kernel', 'guest', 'declaration', 'illustration', 'maintenance', 'network', 'host'}:
             raise RuntimeError('unknown role: ' + key)
         if spec['sha256'] != row['sha256'] or spec['language'] != row['language']:
             raise RuntimeError('source changed; re-audit example and expected result: ' + key)
@@ -67,7 +72,8 @@ def inventory(root, manifest):
             raise RuntimeError('runnable example needs an independent expected result: ' + key)
         if not spec.get('reason'):
             raise RuntimeError('classification needs a reason: ' + key)
-        row.update(spec, executed=False, compiled=False, status='UNRUN: ' + spec['reason'], commands=[])
+        status = 'PENDING: runnable example has not been reached' if spec['role'] in ('run-go', 'run-shell') or spec.get('compile') else 'UNRUN: ' + spec['reason']
+        row.update(spec, executed=False, compiled=False, status=status, commands=[])
         seen.add(key)
     if seen != set(manifest):
         raise RuntimeError('stale example classifications: ' + ', '.join(sorted(set(manifest)-seen)))
@@ -115,25 +121,25 @@ def check_artifacts(row, directory):
     kind = row.get('artifacts')
     if kind == 'compression':
         data = json.loads((directory / 'compression/report.json').read_text())
-        assert data['logical_bytes'] == 32 * 1024 * 1024 and data['seed'] == 1016
-        assert [x['name'] for x in data['backends']] == ['RAM', 'Zip']
+        require(data['logical_bytes'] == 32 * 1024 * 1024 and data['seed'] == 1016, 'compression logical size or seed differs')
+        require([x['name'] for x in data['backends']] == ['RAM', 'Zip'], 'compression backend inventory differs')
         for backend in data['backends']:
-            assert [p['name'] for p in backend['phases']] == [
-                'Zero', 'Repeated text', 'Seeded random', 'Partial overwrites', 'Partial discard', 'Full discard']
+            require([p['name'] for p in backend['phases']] == [
+                'Zero', 'Repeated text', 'Seeded random', 'Partial overwrites', 'Partial discard', 'Full discard'], 'compression phase inventory differs')
             for phase in backend['phases']:
-                assert phase['mismatches'] == 0 and phase['verified_bytes'] == 32 * 1024 * 1024
-            assert backend['phases'][-1]['shadow_sha256'] == hashlib.sha256(bytes(32 * 1024 * 1024)).hexdigest()
-        assert data['backends'][1]['phases'][-1]['allocated_payload_bytes'] == 0
-        assert (directory / 'compression/index.html').stat().st_size > 1000
+                require(phase['mismatches'] == 0 and phase['verified_bytes'] == 32 * 1024 * 1024, 'compression byte verification failed')
+            require(backend['phases'][-1]['shadow_sha256'] == hashlib.sha256(bytes(32 * 1024 * 1024)).hexdigest(), 'compression final shadow differs from zero bytes')
+        require(data['backends'][1]['phases'][-1]['allocated_payload_bytes'] == 0, 'compression retained allocated payload after discard')
+        require((directory / 'compression/index.html').stat().st_size > 1000, 'compression HTML artifact missing or too small')
     elif kind == 'snapshots':
         data = json.loads((directory / 'snapshots/receipt.json').read_text())
-        assert [[b['index'] for b in d['blocks']] for d in data['comparisons']] == [
-            [7, 8, 128, 2048], [1024, 1025, 2048], [7, 8, 128, 1024, 1025, 2048]]
-        assert data['after_all_views_closed']['distinct_allocated_page_payload_bytes'] == 0
-        assert data['after_all_views_closed']['live_views'] == 0
-        assert (directory / 'snapshots/diff.html').stat().st_size > 1000
+        require([[b['index'] for b in d['blocks']] for d in data['comparisons']] == [
+            [7, 8, 128, 2048], [1024, 1025, 2048], [7, 8, 128, 1024, 1025, 2048]], 'snapshot changed block indexes differ')
+        require(data['after_all_views_closed']['distinct_allocated_page_payload_bytes'] == 0, 'snapshot payload retained after closing all views')
+        require(data['after_all_views_closed']['live_views'] == 0, 'snapshot live views retained after close')
+        require((directory / 'snapshots/diff.html').stat().st_size > 1000, 'snapshot HTML artifact missing or too small')
     elif kind == 'site':
-        assert (directory / 'site/learn/one-request/index.html').is_file()
+        require((directory / 'site/learn/one-request/index.html').is_file(), 'site lesson HTML artifact missing')
     row['oracle'] = 'PASS: expected stdout' + (f' and independent {kind} receipt assertions' if kind else '')
 
 
@@ -166,11 +172,32 @@ def execute_example(row, runner):
         path.write_text(row['source'])
         row['extracted_source'] = str(path)
         runner.env.update(DOCS_EXAMPLE_OUT=str(directory), DOCS_SOURCE=str(runner.root))
-        actual = runner.run(['bash', '-euo', 'pipefail', path], row)
+        cwd = runner.root
+        if row.get('scratch_checkout'):
+            cwd = directory / 'checkout'
+            cwd.mkdir()
+            names = subprocess.check_output(['git', 'ls-files', '-z'], cwd=runner.root).decode().split('\0')
+            for name in filter(None, names):
+                target = cwd / name
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(runner.root / name, target)
+        actual = runner.run(['bash', '-euo', 'pipefail', path], row, cwd=cwd)
         row['executed'] = True
         expected_output(actual, row)
         check_artifacts(row, directory)
         row.update(executed=True, status='PASS: executed shell and checked expected results')
+
+
+def execute_examples(rows, runner):
+    for row in rows:
+        try:
+            execute_example(row, runner)
+        except (OSError, RuntimeError, AssertionError, ValueError, subprocess.SubprocessError) as exc:
+            row['status'] = 'FAIL: ' + str(exc)
+            for pending in rows:
+                if pending['status'].startswith('PENDING:'):
+                    pending['status'] = 'BLOCKED: earlier example failed: ' + row['id']
+            raise
 
 
 def build_site(runner, hugo, source=None, destination=None):
@@ -182,10 +209,10 @@ def build_site(runner, hugo, source=None, destination=None):
 
 def check_lesson(root, runner, rows):
     text = (root / 'site/content/learn/one-request.md').read_text()
-    assert len(re.findall(r'\*\*Checkpoint [1-6]\.\*\*', text)) == 6
-    assert text.count('**Answer.**') == 6
+    require(len(re.findall(r'\*\*Checkpoint [1-6]\.\*\*', text)) == 6, 'lesson must retain six checkpoints')
+    require(text.count('**Answer.**') == 6, 'lesson must retain six answers')
     for marker in ['WRITE, sector 16, 8 sectors', 'WriteAt(data, 8192)', 'FLUSH', 'READ', 'STOP']:
-        assert marker in text, 'missing worked read/write/flush trace: ' + marker
+        require(marker in text, 'missing worked read/write/flush trace: ' + marker)
     runner.run(['python3', 'scripts/desk/acceptance.py', 'A1'])
     (runner.out / 'learner-walkthrough.json').write_text(json.dumps({
         'lesson_sha256': sha(text), 'answered_checkpoints': 6,
@@ -219,30 +246,25 @@ def main():
         report['examples'] = inventory(ROOT, manifest)
         lock = json.loads((ROOT / 'scripts/desk/toolchain.json').read_text())
         version = runner.run(['go', 'version'])
-        assert version.split()[2] == lock['go'], 'Go differs from toolchain.json'
-        assert sys.version.split()[0] == lock['python'], 'Python differs from toolchain.json'
+        require(version.split()[2] == lock['go'], 'Go differs from toolchain.json')
+        require(sys.version.split()[0] == lock['python'], 'Python differs from toolchain.json')
         hugo = shutil.which(args.hugo)
         if not hugo:
             raise RuntimeError('pinned Hugo required; use --hugo /path/to/hugo')
         hugo = str(Path(hugo).resolve())
         runner.env['HUGO'] = hugo
         hv = runner.run([hugo, 'version'])
-        assert re.search(r'\bv' + re.escape(lock['hugo']) + r'(?:[-+\s]|$)', hv), 'Hugo differs from lock'
+        require(re.search(r'\bv' + re.escape(lock['hugo']) + r'(?:[-+\s]|$)', hv), 'Hugo differs from lock')
         gomod = (ROOT / 'go.mod').read_text()
-        assert f'module {lock["module"]}' in gomod and f'golang.org/x/sys {lock["x_sys"]}' in gomod
+        require(f'module {lock["module"]}' in gomod and f'golang.org/x/sys {lock["x_sys"]}' in gomod, 'module dependencies differ from toolchain.json')
         runner.run(['go', 'mod', 'verify'])
         (out / 'bin').mkdir()
         (out / 'snippets').mkdir()
         actual = sorted(p.name for p in (ROOT / 'examples').iterdir() if p.is_dir() and any(p.glob('*.go')))
-        assert actual == sorted(EXAMPLES), 'shipped example inventory changed'
+        require(actual == sorted(EXAMPLES), 'shipped example inventory changed')
         for name in EXAMPLES:
             runner.run(['go', 'build', '-p', '2', '-trimpath', '-o', out / 'bin' / name, './examples/' + name])
-        for row in report['examples']:
-            try:
-                execute_example(row, runner)
-            except (OSError, RuntimeError, AssertionError, ValueError, subprocess.SubprocessError) as exc:
-                row['status'] = 'FAIL: ' + str(exc)
-                raise
+        execute_examples(report['examples'], runner)
         build_site(runner, hugo)
         check_lesson(ROOT, runner, report['examples'])
         if args.scope == 'full':

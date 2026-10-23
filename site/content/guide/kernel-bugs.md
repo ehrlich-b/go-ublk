@@ -39,6 +39,21 @@ Ubuntu 6.17 builds from before the backport (6.17.0-7, -8 and -14 were checked) 
 
 **Checking a build.** Look for the prerequisite in the package changelog:
 
+**Unrun host/guest diagnostic (network).** On the Ubuntu machine being diagnosed,
+look up the running kernel's package changelog:
+
+```sh
+apt changelog linux-image-$(uname -r) | grep -c 'reorder tag_set initialization before queue allocation'
+```
+
+A positive count means that changelog mentions the prerequisite fix; it is not a
+runtime test of the driver. A zero count (grep exit 1) means no matching entry;
+an apt error means the changelog could not be retrieved. Inspect those errors
+before drawing a conclusion. To save the real input for offline inspection, run
+`apt changelog linux-image-$(uname -r) > "$HOME/kernel-changelog.txt"` on that
+machine, then set `UBLK_CHANGELOG="$HOME/kernel-changelog.txt"` below.
+
+**Offline synthetic lesson.** Run from the root of the go-ublk checkout.
 The offline lesson below searches a saved changelog. Its default input is a
 synthetic fixture with one matching entry, so this demonstrates the diagnostic
 without claiming that the current host carries the fix. Set `UBLK_CHANGELOG` to

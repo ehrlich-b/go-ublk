@@ -197,11 +197,21 @@ Each queue maps `QueueDepth × MaxIOSize` bytes of anonymous memory for request 
 
 ## Example: a file backend
 
-A condensed version of `examples/ublk-loop`, which exports a regular file:
+A condensed version of `examples/ublk-loop`, which exports a regular file.
+The small `backendFile` interface accepts an `*os.File` and lets a test wrap it
+to observe `Sync` calls and inject failures without creating a device:
 
 ```go
+type backendFile interface {
+	io.ReaderAt
+	io.WriterAt
+	Sync() error
+	Close() error
+	Fd() uintptr
+}
+
 type fileBackend struct {
-	f    *os.File
+	f    backendFile
 	size int64
 }
 

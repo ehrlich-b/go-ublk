@@ -32,6 +32,21 @@ If `modprobe` cannot find the module, the kernel may ship it in a separate packa
 
 ## Install
 
+From your application's Go module directory, add the public dependency:
+
+**Unrun network example.** Public module resolution is not exercised by the offline check.
+
+```sh
+go get github.com/ehrlich-b/go-ublk
+```
+
+### Offline import lesson
+
+From the root of a local go-ublk checkout (obtained with the clone command in
+[The example servers](/go-ublk/getting-started/#the-example-servers)), the following
+checks an import using that checkout. Its expected result is independent of public
+module availability.
+
 ```sh
 # Run from this source checkout; this is a local import test, not a public install.
 source_root=$(pwd)
@@ -145,6 +160,19 @@ Press Ctrl-C in the first terminal to tear the device down. Two things in that p
 ## The example servers
 
 The repository has two complete servers built only on the public API. They are the best reference for a real backend.
+
+To obtain and build the public source:
+
+**Unrun network example.** Cloning requires network access; no server is started.
+
+```sh
+git clone https://gitlab.com/ehrlich-b/go-ublk && cd go-ublk
+make build
+```
+
+For the source-edition lessons, pin that checkout before continuing with
+`git checkout b04d520a3f0fb6e4ddd825d52d78776f594a43a1`. The offline check uses
+an existing pinned checkout and retains its builds outside the source tree:
 
 ```sh
 # From an existing pinned checkout; builds serving binaries but never starts them.

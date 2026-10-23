@@ -152,7 +152,7 @@ mainline and distribution kernels. Results are on the
 
 The source-edition tutorial starts at `site/content/learn/_index.md`; separate
 go-ublk and lib-ublk sections state verified contracts and unresolved source gaps.
-Run `make desk-docs-check` with the pinned tools; `make desk-tutorial-check`
+Run `make desk-docs-check DOCS_SCOPE=go-ublk` with the pinned tools; `make desk-tutorial-check`
 reports the outstanding disposable-guest journey. See the validation page for coverage.
 
 ## License

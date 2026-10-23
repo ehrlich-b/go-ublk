@@ -1,17 +1,30 @@
 {
   "CLAUDE.md:1": {
+    "role": "run-shell",
+    "reason": "Device-free build and Linux unit tests in a temporary source copy.",
+    "scratch_checkout": true,
+    "stdout_patterns": [
+      "^Building ublk-mem",
+      "^Building ublk-loop",
+      "^Building ublk-chown",
+      "^ok[ \\t]+github.com/ehrlich-b/go-ublk(?:[ \\t]|$)"
+    ],
     "language": "bash",
-    "sha256": "e3608001e86f411fa0c853a7a971ee0fe6970e5ea4345bfb145b55b098e8bd5a",
-    "role": "guest",
-    "reason": "Guest/kernel operational recipe (may mix build and VM commands); UNRUN, no syntax check counts as execution."
+    "sha256": "e842c55a0bcb2472f2941dbb99cf34b55e19a797c63afbdaf861c7fa89c52c83"
   },
   "CLAUDE.md:2": {
+    "role": "guest",
+    "reason": "VM/kernel operational commands require a disposable guest; UNRUN.",
+    "language": "bash",
+    "sha256": "34d76c4271466f26986ec2ce36cb5b1a854ee103915a6953ecca0203617cb705"
+  },
+  "CLAUDE.md:3": {
     "language": "",
     "sha256": "1f911e340dcca58aad3bf4cb82bc827062ff80a6797953b2bb94c0879ad6de17",
     "role": "illustration",
     "reason": "Declarative configuration, tree, diagnostic output or worked protocol diagram. UNRUN."
   },
-  "CLAUDE.md:3": {
+  "CLAUDE.md:4": {
     "language": "bash",
     "sha256": "ae5836de1ea0e3c46fa42b9de7c1741426102e9fd39579df3a1bedb0e82ddc98",
     "role": "guest",
@@ -255,6 +268,12 @@
     "reason": "Guest/kernel operational recipe (may mix build and VM commands); UNRUN, no syntax check counts as execution."
   },
   "site/content/go-ublk/_index.md:1": {
+    "role": "network",
+    "reason": "Public network installation/source acquisition; UNRUN by the offline check.",
+    "language": "sh",
+    "sha256": "4d3df9448a5e447175b0a3403aa835cf1b5928c39136431dfdd794df75a271f2"
+  },
+  "site/content/go-ublk/_index.md:2": {
     "language": "sh",
     "sha256": "37e39d178683cd940ef44b1127f1d2a0345ccba66e2c883744aa74a718406401",
     "role": "run-shell",
@@ -299,11 +318,11 @@
   },
   "site/content/go-ublk/backends.md:6": {
     "language": "go",
-    "sha256": "2bfb5c600b7910e741bf7f54bd12cad2d773fc0757048437b7af79d3e18f35ee",
+    "sha256": "dbb4c9c5dfb27d27b4cf47f18c8c84c5064a9ccde741a9b0808ffbc7dedfc5bc",
     "role": "run-go",
     "reason": "Actual fenced source compiled and executed in a regular-file or type-contract harness.",
     "harness": "scripts/desk/fixtures/backend.go.tmpl",
-    "stdout": "WRITE offset=8192 length=4096\nFLUSH file Sync succeeded\nREAD offset=8192 matches 4096 fixed bytes\nPASS file backend: zero fill, discard, close and flush error\n"
+    "stdout": "WRITE offset=8192 length=4096\nFLUSH observed file Sync and propagated injected error\nREAD offset=8192 matches 4096 fixed bytes\nPASS file backend: zero fill, discard, close and flush error\n"
   },
   "site/content/go-ublk/configuration.md:1": {
     "language": "go",
@@ -344,6 +363,12 @@
     "reason": "Guest/kernel operational recipe (may mix build and VM commands); UNRUN, no syntax check counts as execution."
   },
   "site/content/go-ublk/getting-started.md:2": {
+    "role": "network",
+    "reason": "Public network installation/source acquisition; UNRUN by the offline check.",
+    "language": "sh",
+    "sha256": "4d3df9448a5e447175b0a3403aa835cf1b5928c39136431dfdd794df75a271f2"
+  },
+  "site/content/go-ublk/getting-started.md:3": {
     "language": "sh",
     "sha256": "37e39d178683cd940ef44b1127f1d2a0345ccba66e2c883744aa74a718406401",
     "role": "run-shell",
@@ -352,26 +377,32 @@
       "^offline import: FLUSH$"
     ]
   },
-  "site/content/go-ublk/getting-started.md:3": {
+  "site/content/go-ublk/getting-started.md:4": {
     "language": "go",
     "sha256": "2946dd3adab98212d2f7c1a42e7da7bd7a48d9b13d0f0bbf7e775924e65485a7",
     "role": "kernel",
     "reason": "Complete server creates a kernel device; compile only, main is UNRUN.",
     "compile": true
   },
-  "site/content/go-ublk/getting-started.md:4": {
+  "site/content/go-ublk/getting-started.md:5": {
     "language": "sh",
     "sha256": "6cb13e76e154c4ca0983fca34f933b2977aa6aaea6f4583544ee3c98c4e38f5e",
     "role": "guest",
     "reason": "Guest/kernel operational recipe (may mix build and VM commands); UNRUN, no syntax check counts as execution."
   },
-  "site/content/go-ublk/getting-started.md:5": {
+  "site/content/go-ublk/getting-started.md:6": {
     "language": "sh",
     "sha256": "3571b15b51a40d6fae25692016ae3b1907d58a0c45611ef0f148a446a6332e2d",
     "role": "guest",
     "reason": "Guest/kernel operational recipe (may mix build and VM commands); UNRUN, no syntax check counts as execution."
   },
-  "site/content/go-ublk/getting-started.md:6": {
+  "site/content/go-ublk/getting-started.md:7": {
+    "role": "network",
+    "reason": "Public network installation/source acquisition; UNRUN by the offline check.",
+    "language": "sh",
+    "sha256": "720f5346db6f5ec8b1a05871bcc6fa7e81045d9d6fd7aee8faccd18c3c4c1759"
+  },
+  "site/content/go-ublk/getting-started.md:8": {
     "language": "sh",
     "sha256": "708bdb8b3be5008b0dc296f13881cef97435af8e80550d4135001a47566cddcc",
     "role": "run-shell",
@@ -380,25 +411,25 @@
       "^PASS serving binaries built; entry points unrun$"
     ]
   },
-  "site/content/go-ublk/getting-started.md:7": {
+  "site/content/go-ublk/getting-started.md:9": {
     "language": "sh",
     "sha256": "d0f20d4d0f7b0f9e4d9a6c0c9b4d370b53bef49493cd22a0e228e719e909b5b5",
     "role": "guest",
     "reason": "Guest/kernel operational recipe (may mix build and VM commands); UNRUN, no syntax check counts as execution."
   },
-  "site/content/go-ublk/getting-started.md:8": {
+  "site/content/go-ublk/getting-started.md:10": {
     "language": "sh",
     "sha256": "93ec90087a87e11970e0e14f904c4af590a6cd7e39245491b4fb4db3dade3308",
     "role": "guest",
     "reason": "Guest/kernel operational recipe (may mix build and VM commands); UNRUN, no syntax check counts as execution."
   },
-  "site/content/go-ublk/getting-started.md:9": {
+  "site/content/go-ublk/getting-started.md:11": {
     "language": "sh",
     "sha256": "e71f3f582a7690d20ef3c09305c46b182a4e89467a34071fac15fdd67e2a2e83",
     "role": "guest",
     "reason": "Guest/kernel operational recipe (may mix build and VM commands); UNRUN, no syntax check counts as execution."
   },
-  "site/content/go-ublk/getting-started.md:10": {
+  "site/content/go-ublk/getting-started.md:12": {
     "language": "go",
     "sha256": "714a15611dae0f005e6b4f98061ab4163b989c0309e5e6eefc67f2b001fef0ec",
     "role": "kernel",
@@ -437,10 +468,19 @@
     ]
   },
   "site/content/go-ublk/testing.md:1": {
+    "role": "run-shell",
+    "reason": "Device-free Linux unit tests with independent package success oracle.",
+    "stdout_patterns": [
+      "^ok[ \\t]+github.com/ehrlich-b/go-ublk(?:[ \\t]|$)"
+    ],
     "language": "sh",
-    "sha256": "a93c6a76e29557c0ab79d9c99fd61c27f7d5ad063b850e9f599bef8bf8a31f7b",
+    "sha256": "09ad2639a1450cc8749446325a8bb55d151b9d76d27207785bd8fcbaf46ecd3d"
+  },
+  "site/content/go-ublk/testing.md:2": {
     "role": "guest",
-    "reason": "Guest/kernel operational recipe (may mix build and VM commands); UNRUN, no syntax check counts as execution."
+    "reason": "VM/kernel operational commands require a disposable guest; UNRUN.",
+    "language": "sh",
+    "sha256": "243695e9fd2223368593b7c74a784a719cfa313b6281625a32e979d63e9b968f"
   },
   "site/content/guide/batch-io.md:1": {
     "language": "c",
@@ -575,19 +615,25 @@
     "reason": "Kernel UAPI declaration or protocol pseudocode, not lib-ublk source or a standalone executable. UNRUN."
   },
   "site/content/guide/kernel-bugs.md:1": {
+    "role": "host",
+    "reason": "Running-kernel package diagnostic needs the target Ubuntu host and network; UNRUN by the offline check.",
+    "language": "sh",
+    "sha256": "38d4c62a17b2eb57a027eee867c063b4bbd864b2d98af407240c3dfa67cf5dcc"
+  },
+  "site/content/guide/kernel-bugs.md:2": {
     "language": "sh",
     "sha256": "b6ecd10bddae1874414efa694a5454a073e9ded0a0dcbc644f4f7d0fa6443fc1",
     "role": "run-shell",
     "reason": "Device-free shell example with explicit stdout and/or artifact oracle.",
     "stdout": "matching fixes: 1\n"
   },
-  "site/content/guide/kernel-bugs.md:2": {
+  "site/content/guide/kernel-bugs.md:3": {
     "language": "text",
     "sha256": "ee304145a8af95f8d4402727495150bc664875ff711b736607b48e14fa05537b",
     "role": "illustration",
     "reason": "Declarative configuration, tree, diagnostic output or worked protocol diagram. UNRUN."
   },
-  "site/content/guide/kernel-bugs.md:3": {
+  "site/content/guide/kernel-bugs.md:4": {
     "language": "text",
     "sha256": "82c1495f8680ab6bb9d2ee088684668261777f072464bf2f43fbf97e025ad18b",
     "role": "illustration",
