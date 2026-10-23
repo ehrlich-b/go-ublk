@@ -203,6 +203,12 @@ def process(argv, cwd, env, log):
         return exit_code
     except BaseException as original:
         cleaning = True
+        # wait() can reap the child before a signal interrupts its assignment.
+        # Snapshot that observation before cleanup can terminate a running child.
+        if child is not None and exit_code is None:
+            exit_code = child.returncode
+        if isinstance(original, (Interrupted, KeyboardInterrupt)) and getattr(original, "exit_code", None) is None:
+            original.exit_code = exit_code
         if child is not None and not cleanup_attempted:
             cleanup_attempted = True
             try:

@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import signal
 import shlex
+import subprocess
 import sys
 import time
 from unittest.mock import patch
@@ -22,7 +23,7 @@ def child(base, mode):
 
     def term(signum, frame):
         (base / (role + "-term")).write_text(str(signum))
-        if mode == "exit" or (mode == "leader-exits" and role == "leader"):
+        if mode in ("exit", "wait-before") or (mode == "leader-exits" and role == "leader"):
             time.sleep(0.2)
             os._exit(0)
 
@@ -42,8 +43,37 @@ def harness(base, mode, module):
     from test_acceptance import FakeRunner
     original_killpg = os.killpg
     original_group_alive = acceptance.group_alive
+    wait_status = {"wait_results": []}
+    injected = False
+
+    def record_wait():
+        (base / "wait-status.json").write_text(json.dumps(wait_status))
+
+    class ObservedChild(subprocess.Popen):
+        def wait(self, timeout=None):
+            nonlocal injected
+            if mode == "wait-before" and not injected:
+                wait_for(base / "leader-pid", 5)
+                wait_for(base / "descendant-pid", 5)
+                injected = True
+                wait_status["interrupted_returncode"] = self.returncode
+                record_wait()
+                os.kill(os.getpid(), signal.SIGTERM)
+            code = super().wait(timeout)
+            wait_status["wait_results"].append(code)
+            record_wait()
+            if mode.startswith("normal-wait-") and not injected:
+                injected = True
+                wait_status["interrupted_returncode"] = self.returncode
+                record_wait()
+                os.kill(os.getpid(), signal.SIGTERM)
+            return code
 
     def group_alive(pgid):
+        nonlocal injected
+        if mode == "normal-inspection-nonzero" and not injected:
+            injected = True
+            os.kill(os.getpid(), signal.SIGTERM)
         if mode == "normal-race" and not (base / "normal-inspection").exists():
             (base / "normal-inspection").touch()
             wait_for(base / "release-inspection", 5)
@@ -69,12 +99,14 @@ def harness(base, mode, module):
         if mode.startswith("normal-"):
             sleeper = shlex.join([sys.executable, "-B", __file__, "sleeper", str(base), mode])
             ready = shlex.join([sys.executable, "-B", __file__, "ready", str(base), mode])
-            code = 23 if mode == "normal-nonzero" else 0
+            code = (23 if mode == "normal-nonzero" else
+                    7 if mode in ("normal-wait-nonzero", "normal-inspection-nonzero") else 0)
             command = ["sh", "-c", f'echo $$ > {shlex.quote(str(base / "leader-pid"))}; '
                        f'{sleeper} & {ready}; exit {code}']
         try:
             return acceptance.process(command, cwd=base, env=env, log=log)
         finally:
+            record_wait()
             pid = int((base / "leader-pid").read_text())
             try:
                 result = os.waitpid(pid, os.WNOHANG)
@@ -83,13 +115,14 @@ def harness(base, mode, module):
                 (base / "reaping.json").write_text(json.dumps({"already_reaped": True}))
 
     with patch.object(acceptance.os, "geteuid", return_value=1000), \
+            patch.object(acceptance.subprocess, "Popen", ObservedChild), \
             patch.object(acceptance.os, "killpg", side_effect=killpg), \
             patch.object(acceptance, "group_alive", side_effect=group_alive):
         session = acceptance.Acceptance(base, base / "receipt", runner=runner)
         previous = {sig: signal.getsignal(sig) for sig in (signal.SIGTERM, signal.SIGINT)}
         remove = acceptance.shutil.rmtree
         save = session.save
-        injected = False
+        publication_injected = False
 
         def signals():
             for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGTERM, signal.SIGINT):
@@ -101,10 +134,10 @@ def harness(base, mode, module):
             remove(path)
 
         def final_save():
-            nonlocal injected
+            nonlocal publication_injected
             save()
-            if mode == "normal-final-save" and "finished_at" in session.receipt and not injected:
-                injected = True
+            if mode == "normal-final-save" and "finished_at" in session.receipt and not publication_injected:
+                publication_injected = True
                 signals()
 
         with patch.object(acceptance.shutil, "rmtree", side_effect=final_cleanup), \
