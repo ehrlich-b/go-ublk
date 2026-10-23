@@ -29,7 +29,7 @@ Invalid values are rejected before anything is sent to the kernel, with a plain 
 | `Handler` | nil | Instead of a `Backend`: receives each raw `*Request` (operation, flags, offset, buffer) and completes it, possibly asynchronously. Exposes every operation and flag the kernel sends |
 | `Size` | 0 | Device size in bytes. Required with `Handler`; with a `Backend`, 0 means `Backend.Size()` |
 | `HandlerDiscard`, `HandlerWriteZeroes` | false | With a `Handler`, advertise discard and write-zeroes |
-| `Inline` | false | Run the backend on each queue's own I/O thread instead of a goroutine per request. Lowest latency, but one request at a time per queue: only for backends that never block (RAM) |
+| `Inline` | false | Run the backend on each queue's own I/O thread instead of a goroutine per request. One request at a time per queue; use only for backends that never block (RAM) |
 
 ### Geometry and limits
 

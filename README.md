@@ -142,6 +142,13 @@ load, chaos — and the [kernel matrix](test/matrix/) boots it under dozens of
 mainline and distribution kernels. Results are on the
 [compatibility page](https://ublk.ehrlich.dev/reference/matrix/).
 
+## Source-edition lessons
+
+The source-edition tutorial starts at `site/content/learn/_index.md`; separate
+go-ublk and lib-ublk sections state verified contracts and unresolved source gaps.
+Run `make desk-docs-check` with the pinned tools; `make desk-tutorial-check`
+reports the outstanding disposable-guest journey. See the validation page for coverage.
+
 ## License
 
 MIT

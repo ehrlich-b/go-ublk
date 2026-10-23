@@ -17,3 +17,12 @@ It is written entirely in Go. The io_uring setup, the submission and completion 
 
 > [!NOTE]
 > go-ublk v0.2.0 implements the whole ublk kernel interface as of Linux 7.3-rc5 and is tested by a real-kernel conformance suite under many kernels — see [Testing and compatibility](/go-ublk/testing/) and the [compatibility matrix](/reference/matrix/). It is pre-1.0, so the API may still change. Read [Deployment](/go-ublk/deployment/) before running it under a filesystem that matters.
+
+## Start with the source edition
+
+Read [why choose go-ublk](/go-ublk/pitch/), the [pinned installation](/go-ublk/source-installation/),
+[API/ownership contracts](/go-ublk/contracts/), [kernel compatibility](/go-ublk/source-compatibility/),
+[diagnostics](/go-ublk/source-operations/), [migration](/go-ublk/source-migration/) and
+[benchmark method](/go-ublk/performance/). The [walkthrough](/learn/walkthrough/)
+reuses the shipped loop, compression and snapshot examples. Its real-device portion
+remains INCOMPLETE; see [validation coverage](/learn/validation/).
