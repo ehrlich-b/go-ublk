@@ -20,10 +20,26 @@ the active command group. Repeated SIGINT/SIGTERM preserve the first interruptio
 while cleanup waits up to five seconds for TERM, then up to five seconds after
 KILL. The directly launched child is reaped and the private group is checked for
 surviving processes before cleanup succeeds, even if its leader exits first.
+Every normal child exit also checks the private group and applies the same
+bounded cleanup if descendants remain. The step's original exit code is kept
+separately from cleanup success or failure.
 On Linux, unreaped zombies are already stopped; they cannot execute and may
 remain visible until their new parent reaps them. Unconfirmed group cleanup
 fails acceptance. Unrelated process groups are never signalled. SIGKILL or
-machine death can leave `RUNNING` or an absent receipt, neither of which verifies. Never treat receipt existence as success.
+machine death can leave `RUNNING` or an absent receipt, neither of which verifies.
+Never treat receipt existence as success.
+
+Signals between commands and throughout final scratch removal, receipt
+publication and verification are latched. Repeated INT/TERM preserve the first
+interruption and allow finalization to finish. A surviving run publishes
+`INTERRUPTED`, or `FAILED` if cleanup/publication also fails, with explicit
+`cleanup` state. `interruption` preserves the original interruption separately
+from `cleanup_error` and `publication_error`. A signal during JSON serialization
+or atomic replacement forces another publication before returning. Final save
+errors are retried at most three times and fail acceptance; permanently
+unwritable storage cannot guarantee a new terminal receipt; inspect the last
+persisted record, and reject any `RUNNING` record. There is no durability promise beyond the last
+persisted record after SIGKILL.
 
 ## Fresh consumer and demos
 
