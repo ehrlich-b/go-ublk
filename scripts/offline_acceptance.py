@@ -13,6 +13,7 @@ import signal
 import subprocess
 import sys
 import tarfile
+import time
 from datetime import datetime, timezone
 
 
@@ -101,24 +102,96 @@ class Interrupted(Exception):
     pass
 
 
-def process(argv, cwd, env, log):
-    # A private group lets SIGTERM/INT terminate go and its children as well.
-    with subprocess.Popen(argv, cwd=cwd, env=env, stdout=log, stderr=subprocess.STDOUT,
-                          start_new_session=True) as child:
+class CleanupError(RuntimeError):
+    """The owned process group could not be confirmed stopped."""
+
+
+def group_alive(pgid):
+    # Linux /proc distinguishes unreaped zombies from processes that can run.
+    # Grandchildren may be reparented to an init that does not promptly reap.
+    for entry in Path("/proc").iterdir():
+        if not entry.name.isdecimal():
+            continue
         try:
-            return child.wait()
-        except BaseException:
-            os.killpg(child.pid, signal.SIGTERM)
+            fields = (entry / "stat").read_text().rsplit(")", 1)[1].split()
+            if int(fields[2]) == pgid and fields[0] not in ("Z", "X"):
+                return True
+        except (FileNotFoundError, ProcessLookupError):
+            continue
+    return False
+
+
+def stop_group(child, grace=5, escalation=5):
+    def send(signum):
+        try:
+            os.killpg(child.pid, signum)
+        except ProcessLookupError:
+            pass  # The child/group may have exited since the last observation.
+
+    def stopped_before(deadline):
+        while True:
+            child.poll()  # Reap the directly launched child, even if it exited first.
+            if child.returncode is not None and not group_alive(child.pid):
+                return True
+            if time.monotonic() >= deadline:
+                return False
+            time.sleep(0.02)
+
+    send(signal.SIGTERM)
+    if stopped_before(time.monotonic() + grace):
+        child.wait()
+        return
+    send(signal.SIGKILL)
+    if not stopped_before(time.monotonic() + escalation):
+        raise CleanupError("owned process group survived cancellation")
+    child.wait()
+
+
+def process(argv, cwd, env, log):
+    # Latch the first signal before raising. Later TERM/INT cannot interrupt
+    # the grace wait, escalation, or reaping, and the first result is preserved.
+    cancelling = False
+    launching = True
+    pending_signal = None
+
+    def interrupt(signum, frame):
+        nonlocal cancelling, pending_signal
+        if not cancelling:
+            cancelling = True
+            pending_signal = signum
+            if not launching:
+                raise Interrupted(f"signal {signum}")
+
+    previous = {sig: signal.getsignal(sig) for sig in (signal.SIGTERM, signal.SIGINT)}
+    child = None
+    try:
+        for sig in previous:
+            signal.signal(sig, interrupt)
+        # Defer a launch-window interruption until the Popen handle is owned.
+        child = subprocess.Popen(argv, cwd=cwd, env=env, stdout=log,
+                                 stderr=subprocess.STDOUT, start_new_session=True)
+        launching = False
+        if pending_signal is not None:
+            raise Interrupted(f"signal {pending_signal}")
+        return child.wait()
+    except BaseException:
+        cancelling = True
+        if child is not None:
             try:
-                child.wait(timeout=5)
-            except subprocess.TimeoutExpired:
-                os.killpg(child.pid, signal.SIGKILL)
-                child.wait()
-            raise
+                stop_group(child)
+            except Exception as error:
+                raise CleanupError(f"process group cleanup failed: {error}") from error
+        raise
+    finally:
+        for sig, handler in previous.items():
+            signal.signal(sig, handler)
 
 
 class Acceptance:
     def __init__(self, repo, output, runner=process):
+        uid = os.geteuid()
+        if type(uid) is not int or uid <= 0:
+            raise ValueError("offline acceptance requires a non-root UID")
         self.repo, self.output, self.runner = repo, output, runner
         output.mkdir(parents=True, exist_ok=False)
         (output / "logs").mkdir()
@@ -131,7 +204,7 @@ class Acceptance:
                     "GOTELEMETRY": "off", "PYTHONDONTWRITEBYTECODE": "1"}
         self.receipt = {"version": 1, "kind": "go-ublk-offline-acceptance", "started_at": now(),
                         "output": str(output), "repo": str(repo), "source_sha": None,
-                        "python": platform.python_version(), "uid": os.geteuid(),
+                        "python": platform.python_version(), "uid": uid,
                         "offline_status": "RUNNING", "release_status": "OUTSTANDING",
                         "release_complete": False, "live_gates": live_gates(),
                         "release_contract": "site/content/go-ublk/releases.md",
@@ -202,6 +275,7 @@ class Acceptance:
 
     def run(self):
         active = None
+        group_cleanup_failed = False
         try:
             for step in self.receipt["steps"]:
                 active = step
@@ -226,6 +300,7 @@ class Acceptance:
             if active:
                 active["status"] = "INTERRUPTED"
         except Exception as error:
+            group_cleanup_failed = isinstance(error, CleanupError)
             self.receipt.update(offline_status="FAILED", error=str(error))
             if active:
                 active["status"] = "FAILED"
@@ -233,7 +308,7 @@ class Acceptance:
             # Only our newly created scratch workspace is removed. Evidence stays.
             try:
                 shutil.rmtree(self.output / "work")
-                self.receipt["cleanup"] = "PASSED"
+                self.receipt["cleanup"] = "FAILED" if group_cleanup_failed else "PASSED"
             except OSError as error:
                 self.receipt.update(cleanup="FAILED", offline_status="FAILED", error=str(error))
             self.receipt["finished_at"] = now()
@@ -248,7 +323,28 @@ class Acceptance:
 
 
 def verify(output):
+    try:
+        return verify_receipt(output)
+    except (KeyError, TypeError, AttributeError) as error:
+        raise ValueError("malformed offline evidence") from error
+
+
+def verify_receipt(output):
     r = json.loads((output / "handoff.json").read_text())
+    if (type(r) is not dict or type(r.get("version")) is not int or
+            type(r.get("uid")) is not int or r["uid"] <= 0 or
+            type(r.get("claims")) is not dict or
+            set(r["claims"]) != {"physical_power_loss", "throughput", "done_done"} or
+            any(value is not False for value in r["claims"].values()) or
+            type(r.get("steps")) is not list or
+            any(type(step) is not dict for step in r["steps"]) or
+            type(r.get("artifacts")) is not dict or
+            any(type(k) is not str or type(v) is not str for k, v in r["artifacts"].items()) or
+            type(r.get("repo")) is not str or not r["repo"] or
+            type(r.get("source_sha")) is not str or
+            type(r.get("go_version")) is not str or
+            type(r.get("go_environment")) is not dict):
+        raise ValueError("malformed offline evidence or invalid UID/claims")
     if (r["version"] != 1 or r["kind"] != "go-ublk-offline-acceptance" or
             r["offline_status"] != "PASSED" or r["cleanup"] != "PASSED" or
             r["release_status"] != "OUTSTANDING" or r["release_complete"] is not False or
@@ -265,7 +361,8 @@ def verify(output):
         for key in ("id", "command", "cwd", "required_artifacts"):
             if actual[key] != want[key]:
                 raise ValueError(f"check definition changed: {want['id']}")
-        if actual["status"] != "PASSED" or actual["exit_code"] != 0:
+        if (actual["status"] != "PASSED" or type(actual["exit_code"]) is not int or
+                actual["exit_code"] != 0):
             raise ValueError(f"check did not pass: {want['id']}")
         if actual["log"] != "logs/" + want["id"] + ".log":
             raise ValueError("invalid log path")

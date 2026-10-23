@@ -16,8 +16,14 @@ It needs no root, control device, module, mount, VM or kernel configuration.
 Exit 0 means **the offline subset passed**. It never means a release is complete.
 Exit 1 means a check, setup, artifact validation, interruption or cleanup failed.
 `handoff.json` starts at `RUNNING`; SIGINT/SIGTERM become `INTERRUPTED` and stop
-the active command group. SIGKILL or machine death can leave `RUNNING` or an
-absent receipt, neither of which verifies. Never treat receipt existence as success.
+the active command group. Repeated SIGINT/SIGTERM preserve the first interruption
+while cleanup waits up to five seconds for TERM, then up to five seconds after
+KILL. The directly launched child is reaped and the private group is checked for
+surviving processes before cleanup succeeds, even if its leader exits first.
+On Linux, unreaped zombies are already stopped; they cannot execute and may
+remain visible until their new parent reaps them. Unconfirmed group cleanup
+fails acceptance. Unrelated process groups are never signalled. SIGKILL or
+machine death can leave `RUNNING` or an absent receipt, neither of which verifies. Never treat receipt existence as success.
 
 ## Fresh consumer and demos
 
@@ -67,6 +73,14 @@ changed or symlink artifacts fail verification. Keep the evidence directory at
 its original absolute path; execution paths are part of its provenance. These
 hashes detect missing or changed evidence; they are not signatures or protection
 against someone rewriting the receipt and all evidence.
+
+Version and UID must be JSON integers: version exactly 1 and UID greater than
+zero. Root execution is refused. Every passed step requires an integer zero
+exit; booleans, strings, floats, nulls and missing fields are rejected. The
+release-completion flag and all three claim fields must be JSON `false`, with
+all claim fields present. Malformed containers fail verification cleanly.
+The Python fixture suite supplies a synthetic UID 1000 so it also runs on a
+root test host; that fixture identity provides no real-user execution evidence.
 
 ## Release handoff
 
