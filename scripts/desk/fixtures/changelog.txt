@@ -1,0 +1,4 @@
+Synthetic saved changelog for the offline diagnostic example; not host evidence.
+linux (example-only) testing; urgency=medium
+  * reorder tag_set initialization before queue allocation
+  * another unrelated change

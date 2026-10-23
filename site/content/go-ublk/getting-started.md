@@ -20,6 +20,8 @@ weight: 10
 
 Load the module and make it load at boot:
 
+**Unrun kernel/guest example.** Requires a disposable guest; the offline check never executes it.
+
 ```sh
 sudo modprobe ublk_drv
 echo ublk_drv | sudo tee /etc/modules-load.d/ublk.conf
@@ -31,14 +33,29 @@ If `modprobe` cannot find the module, the kernel may ship it in a separate packa
 ## Install
 
 ```sh
-go get github.com/ehrlich-b/go-ublk
+# Run from this source checkout; this is a local import test, not a public install.
+source_root=$(pwd)
+out=${DOCS_EXAMPLE_OUT:-../docs-output}
+mkdir -p "$out"
+client=$(mktemp -d "$out/client.XXXXXX")
+cd "$client"
+go mod init example.com/offline-client
+go mod edit -replace="github.com/ehrlich-b/go-ublk=$source_root"
+go get github.com/ehrlich-b/go-ublk@v0.0.0
+printf '%s\n' 'package main' 'import("fmt"; ublk "github.com/ehrlich-b/go-ublk")' 'func main(){fmt.Println("offline import:", ublk.OpFlush)}' > main.go
+go run -p 2 .
 ```
+
+Expected output ends with `offline import: FLUSH`. The dependency uses the current
+checkout through an explicit local replacement; this does not test public installation.
 
 The package is Linux-only: it talks to io_uring and the ublk driver directly. It has no cgo, so `CGO_ENABLED=0` builds and cross-compilation from another OS work as for any Go program (`GOOS=linux GOARCH=arm64 go build`). It does not compile for other operating systems.
 
 ## Your first device
 
 A RAM disk in about forty lines. The backend is a byte slice behind a lock; go-ublk calls it from many goroutines at once (one per in-flight request), so it must be safe for concurrent use.
+
+**Unrun kernel/guest example.** Requires a disposable guest; the offline check never executes it.
 
 ```go
 package main
@@ -103,9 +120,13 @@ func main() {
 
 Build and run it as root, then use the device from another terminal:
 
+**Unrun kernel/guest example.** Requires a disposable guest; the offline check never executes it.
+
 ```sh
 go build -o ramdisk . && sudo ./ramdisk
 ```
+
+**Unrun kernel/guest example.** Requires a disposable guest; the offline check never executes it.
 
 ```sh
 sudo mkfs.ext4 /dev/ublkb0
@@ -126,11 +147,18 @@ Press Ctrl-C in the first terminal to tear the device down. Two things in that p
 The repository has two complete servers built only on the public API. They are the best reference for a real backend.
 
 ```sh
-git clone https://gitlab.com/ehrlich-b/go-ublk && cd go-ublk
-make build
+# From an existing pinned checkout; builds serving binaries but never starts them.
+out=${DOCS_EXAMPLE_OUT:-../docs-output}
+mkdir -p "$out/bin"
+go build -p 2 -o "$out/bin/ublk-mem" ./examples/ublk-mem
+go build -p 2 -o "$out/bin/ublk-loop" ./examples/ublk-loop
+test -x "$out/bin/ublk-mem" && test -x "$out/bin/ublk-loop"
+echo 'PASS serving binaries built; entry points unrun'
 ```
 
 **`ublk-mem`** is a RAM disk with sharded locks, and with `--zip` a compressed one (64 KiB chunks, flate):
+
+**Unrun kernel/guest example.** Requires a disposable guest; the offline check never executes it.
 
 ```sh
 sudo ./bin/ublk-mem --size=1G
@@ -138,6 +166,8 @@ sudo ./bin/ublk-mem --size=1G --zip --queues=4 --depth=64
 ```
 
 **`ublk-loop`** exports a file the way `losetup` does: sparse allocation, discard that punches holes, write-zeroes, and both durability modes.
+
+**Unrun kernel/guest example.** Requires a disposable guest; the offline check never executes it.
 
 ```sh
 sudo ./bin/ublk-loop --file=/var/tmp/disk.img --size=10G          # buffered, flush = fsync
@@ -151,12 +181,16 @@ Both accept `-v` for debug logging and stop cleanly on SIGINT or SIGTERM.
 
 If a server is killed with SIGKILL, crashes, or exits without `Close`, its device stays registered: the kernel removes `/dev/ublkbN` and fails the I/O that was in flight, but `/dev/ublkcN` and the device ID remain until someone deletes them. Both examples can reap such devices:
 
+**Unrun kernel/guest example.** Requires a disposable guest; the offline check never executes it.
+
 ```sh
 sudo ./bin/ublk-mem --del=all     # every registered ublk device
 sudo ./bin/ublk-mem --del=3       # just device 3
 ```
 
 In your own program, the same takes two calls:
+
+**Unrun kernel/guest example.** Requires a disposable guest; the offline check never executes it.
 
 ```go
 ids, err := ublk.ListDevices()

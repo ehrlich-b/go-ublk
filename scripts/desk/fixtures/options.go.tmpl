@@ -1,0 +1,11 @@
+package main
+import("context"; "fmt"; "time"; ublk "github.com/ehrlich-b/go-ublk")
+type Logger = ublk.Logger
+type Observer = ublk.Observer
+// DOCS_SNIPPET
+func main(){
+ opts:=Options{StopTimeout:3*time.Second,Debug:true}
+ actual:=ublk.Options(opts)
+ if actual.StopTimeout!=3*time.Second || !actual.Debug { panic("option fields differ") }
+ fmt.Println("PASS options fields and duration match source")
+}

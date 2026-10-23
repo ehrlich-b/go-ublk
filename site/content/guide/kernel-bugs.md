@@ -39,9 +39,21 @@ Ubuntu 6.17 builds from before the backport (6.17.0-7, -8 and -14 were checked) 
 
 **Checking a build.** Look for the prerequisite in the package changelog:
 
+The offline lesson below searches a saved changelog. Its default input is a
+synthetic fixture with one matching entry, so this demonstrates the diagnostic
+without claiming that the current host carries the fix. Set `UBLK_CHANGELOG` to
+your saved package changelog when investigating a guest.
+
 ```sh
-apt changelog linux-image-$(uname -r) 2>/dev/null \
-  | grep -c 'reorder tag_set initialization before queue allocation'
+# UBLK_CHANGELOG may select a saved package changelog; the default is synthetic.
+changelog=${UBLK_CHANGELOG:-scripts/desk/fixtures/changelog.txt}
+python3 - "$changelog" <<'PYTHON'
+from pathlib import Path
+import sys
+needle = 'reorder tag_set initialization before queue allocation'
+count = Path(sys.argv[1]).read_text().count(needle)
+print(f'matching fixes: {count}')
+PYTHON
 ```
 
 The broken module in -35, -40 and -1019-aws had `srcversion` `6A00163FD3030280266148D` (`modinfo ublk_drv | grep srcversion`), but compare against a known-good build of your own kernel rather than relying on one hash.
@@ -61,6 +73,8 @@ Three driver fixes from the 7.0 and 7.1 cycles harden what happens when a server
 7.0.y reached end of life at 7.0.14 without the first and third, so every 7.0-based kernel lacks them unless a distribution backports them by hand. kernel.org 7.1.y has all three. `0842186d2c4e` fixes a recovery-specific hang: a server that dies after fetching only part of a queue's tags could leave those fetches uncancellable forever. `f7700a4415af` also covers the `USER_RECOVERY` reset path, which matters before you build on [user recovery](/guide/recovery/).
 
 **The one observed crash.** On x86_64 Ubuntu 6.17.0-14, a graceful stop of a busy device produced:
+
+**Unrun reference excerpt.** This is a declaration, sketch or sample output, rather than a standalone program.
 
 ```text
 BUG: kernel NULL pointer dereference, address: 0000000000000008
@@ -88,6 +102,8 @@ Running one conformance suite under dozens of kernels turned up these. They affe
 **Provided-buffer rings cannot be registered on Ubuntu's 6.8 kernels.** On Ubuntu 6.8.0-146 (24.04 GA) and 6.8.0-138 (22.04 HWE), `IORING_REGISTER_PBUF_RING` fails with `-EINVAL` for every valid registration: user memory or `IOU_PBUF_RING_MMAP`, any ring size. A registration with a non-zero reserved field, which the kernel must reject, is accepted instead. The changelog for 6.8.0-146 includes a backport of "io_uring/kbuf: use mem_is_zero()", which replaced the reserved-field check, and the backported check is inverted. Mainline 6.8.12, 6.9, Ubuntu's 6.11 and 7.0 are not affected. ublk itself uses provided-buffer rings only for batch I/O, which needs 7.0, but a server whose backend uses them for its own io_uring I/O (liburing's `io_uring_setup_buf_ring`, for example) fails on these kernels.
 
 **UBSAN `array-index-out-of-bounds` in `io_buffer_register_bvec`.** Zero copy, through `UBLK_U_IO_REGISTER_IO_BUF` or automatic buffer registration, logs this on Fedora 42 (6.19.14) and Fedora 43 and 44 (7.2.8):
+
+**Unrun reference excerpt.** This is a declaration, sketch or sample output, rather than a standalone program.
 
 ```text
 UBSAN: array-index-out-of-bounds in io_uring/rsrc.c:1070:12

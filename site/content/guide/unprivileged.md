@@ -19,6 +19,8 @@ Every ublk control command normally requires `CAP_SYS_ADMIN`. {{< uapi "UBLK_F_U
 
 Two rules are needed: one that opens up the control node, and one that hands each new device's nodes to its owner. A minimal sketch:
 
+**Unrun reference excerpt.** This is a declaration, sketch or sample output, rather than a standalone program.
+
 ```text
 # /etc/udev/rules.d/99-ublk.rules (sketch)
 KERNEL=="ublk-control", MODE="0666"
@@ -30,6 +32,8 @@ The helper looks the device up with `UBLK_U_CMD_GET_DEV_INFO2` and `chown`s both
 ## The device-path prefix
 
 The kernel cannot tell from a device ID alone whether the caller should be allowed to touch that device, so for an unprivileged device each control command must name the device's char node, and the kernel applies ordinary file-permission checks to it. The path goes at the front of the command's buffer:
+
+**Unrun reference excerpt.** This is a declaration, sketch or sample output, rather than a standalone program.
 
 ```text
 header.addr ─► ┌──────────────────────────────┬───────────────────────────┐
@@ -57,6 +61,8 @@ If both pass, the kernel advances `addr` and shrinks `len` by `dev_path_len` bef
 Two commands never carry the path: `ADD_DEV`, because the device does not exist yet, and `UBLK_U_CMD_GET_FEATURES`, which the kernel answers before looking up any device.
 
 libublk-rs reserves a fixed 32-byte, zero-padded slot for the path and sets `dev_path_len = 32`, which keeps the payload 8-byte aligned. That is a good layout to copy:
+
+**Unrun reference excerpt.** This is a declaration, sketch or sample output, rather than a standalone program.
 
 ```c
 /* control command for an unprivileged device */

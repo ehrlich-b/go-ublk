@@ -33,6 +33,8 @@ Measured on the rig (TCG): the stock Ubuntu 24.04 image boots, runs cloud-init
 and powers off in about 90 s. It reports `no-ublk` (kernel 6.8.0-142-generic
 without linux-modules-extra), and all unit tests pass.
 
+**Unrun kernel/guest example.** The offline documentation check does not execute this recipe.
+
 ```bash
 # on the rig, in the toolbox image
 M=$HOME/goublk-matrix

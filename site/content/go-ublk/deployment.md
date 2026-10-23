@@ -27,6 +27,8 @@ The I/O-error result is deterministic (10 against 0 on every cycle). The wedge r
 
 The repository ships units for the `ublk-loop` example in [`examples/systemd/`](https://gitlab.com/ehrlich-b/go-ublk/-/tree/main/examples/systemd); adapt them for your server. They are the configuration the shutdown-storm test validated, plus recovery.
 
+**Unrun reference excerpt.** This is a declaration, sketch or sample output, rather than a standalone program.
+
 ```ini
 # /etc/systemd/system/ublk-loop@.service — instance = device ID
 [Unit]
@@ -48,6 +50,8 @@ RestartSec=200ms
 [Install]
 WantedBy=multi-user.target
 ```
+
+**Unrun reference excerpt.** This is a declaration, sketch or sample output, rather than a standalone program.
 
 ```ini
 # /etc/systemd/system/srv-ublk0.mount  (the file name must match Where=)
@@ -92,6 +96,8 @@ With [user recovery](/go-ublk/lifecycle/#detach-and-recover) (`DeviceParams.Reco
 Measured on Ubuntu 24.04 with kernel 7.0.0-38 (emulated x86_64), with ext4 mounted on the device and `fio --verify=crc32c` writing through it: two upgrade handoffs (2.2 s and 2.4 s, including systemd's 200 ms restart delay) and one SIGKILL crash (1.1 s) in a single run, **zero I/O errors**, fio's verification clean, and the mount active throughout.
 
 The startup logic in `ublk-loop` is the pattern to copy:
+
+**Unrun kernel/guest example.** Requires a disposable guest; the offline check never executes it.
 
 ```go
 info, err := ublk.GetDeviceInfo(id)

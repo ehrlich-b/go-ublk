@@ -24,6 +24,8 @@ This is what you get with no copy flag set, and what most servers should start w
 
 The server allocates one buffer per tag, at least `max_io_buf_bytes` long. Use the value `ADD_DEV` returned, not the one you requested: the kernel rounds it down to a page multiple. The buffer's address goes in `ublksrv_io_cmd.addr` of every `FETCH_REQ` and `COMMIT_AND_FETCH_REQ`. Each command names the buffer for the *next* request on that tag, so a server may hand over a different buffer on every commit. An `addr` of 0 is `-EINVAL`.
 
+**Unrun reference excerpt.** This is a declaration, sketch or sample output, rather than a standalone program.
+
 ```text
 WRITE                                   READ
 kernel: request arrives                 kernel: request arrives
@@ -51,6 +53,8 @@ go-ublk uses this mode by default, with one anonymous mapping per queue sliced i
 
 The server then allocates a buffer and issues {{< uapi "UBLK_U_IO_NEED_GET_DATA" >}} (`0xc0107522`) for the same `q_id` and `tag`, with the buffer in `addr`. The kernel copies the data into it and completes that command with `UBLK_IO_RES_OK`. From there it is an ordinary WRITE, finished with `COMMIT_AND_FETCH_REQ`.
 
+**Unrun reference excerpt.** This is a declaration, sketch or sample output, rather than a standalone program.
+
 ```c
 if (cqe->res == UBLK_IO_RES_NEED_GET_DATA) {
 	io->buf = alloc_buffer(desc->nr_sectors << 9);
@@ -66,6 +70,8 @@ The cost is an extra command and an extra `io_uring_enter` round trip per WRITE.
 ## User copy
 
 {{< since "6.5" >}} With {{< uapi "UBLK_F_USER_COPY" >}} the kernel never copies. `FETCH_REQ` and `COMMIT_AND_FETCH_REQ` must pass `addr = 0` (zone append, which reuses the field for an LBA, is the only exception). Instead, while a request is in flight the server reads and writes its data through the character device, at an offset that names the request:
+
+**Unrun reference excerpt.** This is a declaration, sketch or sample output, rather than a standalone program.
 
 ```c
 static inline __u64 ublk_user_copy_pos(__u16 q_id, __u16 tag, __u32 offset)
@@ -105,6 +111,8 @@ Setup: register a sparse buffer table on the io_uring that will do the backend I
 
 Per request:
 
+**Unrun reference excerpt.** This is a declaration, sketch or sample output, rather than a standalone program.
+
 ```text
 CQE for (q_id, tag)                      descriptor is valid
 REGISTER_IO_BUF   q_id, tag, addr = idx  request pages installed at buffer index idx
@@ -130,6 +138,8 @@ Alignment matters here more than anywhere else. With zero copy the request's pag
 {{< since "6.16" >}} {{< uapi "UBLK_F_AUTO_BUF_REG" >}} removes the two registration commands. Before delivering a request, the kernel registers its buffer into the buffer table of the io_uring that issued the tag's `FETCH_REQ` or `COMMIT_AND_FETCH_REQ`, at an index the server chose; when the next `COMMIT_AND_FETCH_REQ` for that tag arrives, it unregisters it. The server's backend I/O no longer depends on a registration command completing first, so it can be submitted immediately and concurrently.
 
 The index is not in `struct ublksrv_io_cmd`. It travels in the **SQE's own `addr` field** of the fetch or commit command, as a packed `struct ublk_auto_buf_reg`:
+
+**Unrun reference excerpt.** This is a declaration, sketch or sample output, rather than a standalone program.
 
 ```c
 struct ublk_auto_buf_reg {
@@ -157,6 +167,8 @@ Requirements and pitfalls:
 
 The server maps a shared region (a memfd received from the client over a unix socket with `SCM_RIGHTS`, or a hugetlbfs file both sides open) and registers it with the control command {{< uapi "UBLK_U_CMD_REG_BUF" >}} (`0xc0207518`):
 
+**Unrun reference excerpt.** This is a declaration, sketch or sample output, rather than a standalone program.
+
 ```c
 struct ublk_shmem_buf_reg reg = {
 	.addr  = (__u64)(uintptr_t)base,  /* server's mapping of the shared memory */
@@ -173,6 +185,8 @@ The kernel pins the pages long-term and records their page frame numbers in a pe
 The registration structure is passed by pointer rather than inline so that an unprivileged device can prefix the control payload with the device path, and the kernel accepts shared-memory zero copy on unprivileged devices (upstream does not explain why). That is consistent with the trust argument above: a request only takes this path when its pages already belong to memory the server has mapped, so a READ the server fails to fill exposes nothing but the client's own shared buffer. Note that `REG_BUF` pins the region long-term (up to 4 GiB per buffer) with no memlock accounting visible in the driver.
 
 When an O_DIRECT request's data lies entirely within one registered buffer, the descriptor arrives with `UBLK_IO_F_SHMEM_ZC` (bit 19) in `op_flags`, and `addr` holds a reference instead of a server address:
+
+**Unrun reference excerpt.** This is a declaration, sketch or sample output, rather than a standalone program.
 
 ```c
 if (ublksrv_get_flags(desc) & (UBLK_IO_F_SHMEM_ZC >> 8)) {

@@ -7,6 +7,8 @@ weight: 30
 
 A device is configured by a `DeviceParams` value, normally obtained from `DefaultParams(backend)` and then adjusted, and an optional `*Options`. Both are read once, at `Create` or `CreateAndServe` (or `Recover`).
 
+**Unrun kernel/guest example.** Requires a disposable guest; the offline check never executes it.
+
 ```go
 params := ublk.DefaultParams(backend)
 params.NumQueues = 4

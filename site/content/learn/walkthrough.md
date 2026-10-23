@@ -41,7 +41,8 @@ own the device object that will eventually call it.
 Run the existing offline experiment, which branches before device setup:
 
 ```sh
-nice -n 10 go run ./examples/ublk-mem --demo --demo-dir=../docs-output/compression
+out=${DOCS_EXAMPLE_OUT:-../docs-output}
+nice -n 10 go run -p 2 ./examples/ublk-mem --demo --demo-dir="$out/compression"
 nice -n 10 go test -p 2 -count=1 ./examples/ublk-mem
 ```
 
@@ -54,7 +55,8 @@ shadow checks and deliberate-corruption tests are already in this repository.
 ## Snapshot playground
 
 ```sh
-nice -n 10 go run ./examples/ublk-snapshot -out ../docs-output/snapshots
+out=${DOCS_EXAMPLE_OUT:-../docs-output}
+nice -n 10 go run -p 2 ./examples/ublk-snapshot -out "$out/snapshots"
 nice -n 10 go test -p 2 -count=1 ./examples/ublk-snapshot
 ```
 
@@ -72,17 +74,19 @@ writes. This is an example backend ownership rule, separate from request tags.
 ## Build and inspect the local site
 
 ```sh
-nice -n 10 make desk-docs-check DESK_OUT=../docs-output HUGO=../evidence/tools/hugo
+out=${DOCS_EXAMPLE_OUT:-../docs-output}
+"${HUGO:-hugo}" --source site --destination "$out/site" --noBuildLock --minify --panicOnWarning
+nice -n 10 python3 site/check-links.py "$out/site"
 ```
 
-The command verifies the pinned tool versions, builds every shipped example,
-runs the safe backend packages, runs the compression and snapshot demonstrations,
-builds Hugo and checks internal links and anchors. It also emits an inventory of
-all fenced snippets, distinguishing compilable Go programs from contextual
-fragments and operational shell recipes. The latter are not executed. See the
-[validation contract](/learn/validation/) for the exact coverage and gaps.
-Serve the generated `site/` directory locally with any static server if desired;
-no publication is part of this workflow.
+These commands build the local site and check links without starting a server.
+For the complete offline scope, run `make desk-docs-check DOCS_SCOPE=go-ublk
+DESK_OUT=../docs-output HUGO=/absolute/path/to/hugo` on one line. This outer
+command executes the fenced examples above; it is orchestration, rather than
+another recursively executed example. `DOCS_EXAMPLE_OUT` can select an absolute
+output directory for each shell example; the checker assigns a distinct directory
+to every example. No generated evidence is written into the source checkout.
+See the [validation contract](/learn/validation/) for classifications and gaps.
 
 ## Guest handoff: requirements still to execute
 

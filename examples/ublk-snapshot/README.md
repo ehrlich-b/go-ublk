@@ -1,8 +1,9 @@
 # Time-travel RAM
 
 ```sh
-make demo-snapshots
-# Open build/snapshots/diff.html in a browser; no server is needed.
+out=${DOCS_EXAMPLE_OUT:-../docs-output}
+nice -n 10 go run -p 2 ./examples/ublk-snapshot -out "$out/snapshots"
+# Open "$out/snapshots/diff.html" locally; no server is needed.
 ```
 
 An example-only, **ephemeral** copy-on-write backend on the public `ublk.Backend`,

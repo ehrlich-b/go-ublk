@@ -785,9 +785,10 @@ FORCE:
 
 # Reproducible documentation and offline lessons. Outputs stay outside the checkout.
 DESK_OUT ?= $(abspath ../docs-output)
+DOCS_SCOPE ?= full
 .PHONY: desk-docs-check desk-tutorial-check
 desk-docs-check:
-	nice -n 10 python3 scripts/desk/docs-check.py --output "$(DESK_OUT)" --hugo "$(HUGO)"
+	nice -n 10 python3 scripts/desk/docs-check.py --scope "$(DOCS_SCOPE)" --output "$(DESK_OUT)" --hugo "$(HUGO)"
 
 # Intentionally nonzero until the disposable-guest journey is implemented/executed.
 desk-tutorial-check:

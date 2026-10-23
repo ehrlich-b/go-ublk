@@ -24,7 +24,7 @@ none creates a kernel device:
 git rev-parse HEAD
 nice -n 10 go version
 nice -n 10 go mod verify
-nice -n 10 env CGO_ENABLED=0 go build ./...
+nice -n 10 env CGO_ENABLED=0 go build -p 2 ./...
 nice -n 10 go test -p 2 -count=1 ./examples/ublk-loop ./examples/ublk-mem ./examples/ublk-snapshot
 ```
 

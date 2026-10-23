@@ -37,6 +37,8 @@ In the 7.3-rc5 driver, `ublk_ctrl_add_dev()` applies these rules in order (6.17 
 
 {{< since "6.5" >}} {{< uapi "UBLK_U_CMD_GET_FEATURES" >}} returns the kernel's whole `UBLK_F_ALL` mask: every flag this kernel knows, independent of any device. Point `addr` at an 8-byte buffer and set `len` to exactly `UBLK_FEATURES_LEN` (8); any other length is `-EINVAL`. The driver handles it before looking up a device or checking permissions, so `dev_id` is ignored and anyone who can open `/dev/ublk-control` may ask.
 
+**Unrun reference excerpt.** This is a declaration, sketch or sample output, rather than a standalone program.
+
 ```c
 __u64 features = 0;
 struct ublksrv_ctrl_cmd c = {

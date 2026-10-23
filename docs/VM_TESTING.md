@@ -20,6 +20,8 @@ Or use environment variables: `UBLK_VM_HOST`, `UBLK_VM_USER`, `UBLK_VM_PASS`
 
 ## Test Commands
 
+**Unrun kernel/guest example.** The offline documentation check does not execute this recipe.
+
 ```bash
 make vm-simple-e2e    # Basic I/O test
 make vm-e2e           # Full test suite
@@ -33,6 +35,8 @@ Race detector: `RACE=1 make vm-e2e`
 Durability and deployment tests (each documents what it can and cannot prove at
 the top of its script):
 
+**Unrun kernel/guest example.** The offline documentation check does not execute this recipe.
+
 ```bash
 make vm-crash           # SIGKILL the daemon mid-write, recover, verify
 make vm-powerfail       # sysrq hard reset mid-write, then verify after reboot
@@ -45,6 +49,8 @@ make vm-soak            # hours of verified fs I/O via the shipped systemd units
 `make suite` builds `bin/ublk-suite`, the real-kernel conformance suite (about
 60 tests: data integrity, every feature, recovery, teardown under load, chaos).
 Copy it to a disposable guest and run it as root:
+
+**Unrun kernel/guest example.** The offline documentation check does not execute this recipe.
 
 ```bash
 sudo ./ublk-suite                       # everything; one JSON result per line on stdout
@@ -61,6 +67,8 @@ The focused real-kernel regression is intentionally opt-in and must run only in
 a disposable guest that already has `/dev/ublk-control` and sufficient
 privilege:
 
+**Unrun kernel/guest example.** The offline documentation check does not execute this recipe.
+
 ```bash
 GO_UBLK_DISPOSABLE_TEST=1 make test-large-io-kernel
 ```
@@ -71,7 +79,12 @@ sequence, tests both public startup paths, and cleans up only those device IDs
 through `Device.Close`. Compile it without running it with:
 
 ```bash
-make test-large-io-kernel-compile
+# Compile only; never run this integration binary on the host.
+out=${DOCS_EXAMPLE_OUT:-../docs-output}
+mkdir -p "$out"
+nice -n 10 go test -p 2 -c -tags=integration -o "$out/large-io-kernel.test" ./test/integration
+test -x "$out/large-io-kernel.test"
+echo 'PASS integration binary compiled; kernel tests unrun'
 ```
 
 ## Troubleshooting

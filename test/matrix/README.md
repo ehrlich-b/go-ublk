@@ -92,6 +92,8 @@ MATRIX_RUNNER = docker run --rm -v $(MATRIX_HOME):$(MATRIX_HOME) -v $(CURDIR):$(
 
 Then:
 
+**Unrun kernel/guest example.** The offline documentation check does not execute this recipe.
+
 ```bash
 make matrix-toolbox                      # once: docker build -t goublk-matrix test/matrix
 make matrix-fetch                        # every mainline series + every distros.tsv row
@@ -105,6 +107,8 @@ make matrix-report                       # latest run -> test/matrix/results/
 `make matrix-run` blocks. For a long run on the rig, start it detached so it
 does not depend on the ssh session (the WSL distro still has to stay up, so
 hold a keepalive session):
+
+**Unrun kernel/guest example.** The offline documentation check does not execute this recipe.
 
 ```bash
 M=$HOME/goublk-matrix
@@ -123,6 +127,8 @@ under TCG and 1 under KVM), `PROFILE=quick` (shorter integrity sweep),
 spaces), `EXTRA_APPEND` (kernel command line) and `ID_SUFFIX` (records a
 variant as its own row). For example, the RHEL 10 rows with io_uring turned
 on:
+
+**Unrun kernel/guest example.** The offline documentation check does not execute this recipe.
 
 ```bash
 ID_SUFFIX=+io_uring EXTRA_APPEND=sysctl.kernel.io_uring_disabled=0 \
