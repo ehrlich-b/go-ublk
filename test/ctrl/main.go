@@ -149,7 +149,7 @@ func main() {
 		fmt.Println("FAIL open control device:", err)
 		os.Exit(1)
 	}
-	defer c.Close()
+	defer func() { _ = c.Close() }()
 	switch *mode {
 	case "root":
 		rootChecks(c)
@@ -589,7 +589,7 @@ func (p *plane) close() {
 		_ = q.Close()
 	}
 	if p.fd >= 0 {
-		syscall.Close(p.fd)
+		_ = syscall.Close(p.fd)
 		p.fd = -1
 	}
 }
@@ -686,7 +686,7 @@ func liveChecks(c *ctrl.Controller, features uint64) {
 		if _, err := blk.WriteAt(buf, 0); err == nil {
 			_ = blk.Sync()
 		}
-		blk.Close()
+		_ = blk.Close()
 	} else {
 		fail("live: open block device", "%v", err)
 	}
@@ -712,7 +712,7 @@ func liveChecks(c *ctrl.Controller, features uint64) {
 					if fd, err := unix.Open(uapi.UblkBlockDevicePath(id), unix.O_RDONLY|unix.O_DIRECT, 0); err == nil {
 						buf, _ := unix.Mmap(-1, 0, 4096, unix.PROT_READ|unix.PROT_WRITE, unix.MAP_PRIVATE|unix.MAP_ANONYMOUS)
 						n, err := unix.Pread(fd, buf, 0)
-						unix.Close(fd)
+						_ = unix.Close(fd)
 						if err == nil && n == 4096 && string(buf[:12]) == "go-ublk ctrl" {
 							pass("live: I/O after recovery", "O_DIRECT read returns data written before quiesce")
 						} else {
@@ -773,7 +773,7 @@ func unprivChecks(c *ctrl.Controller, keep bool) {
 		fail("unpriv: kernel clears USER_RECOVERY", "res %d flags %s", res, ctrl.FeatureNames(out.Flags))
 	}
 	if res == 0 {
-		waitOwned(out.DevID)
+		_ = waitOwned(out.DevID)
 		check("unpriv: DEL_DEV (rule probe device)", c.DelDev(bg(), out.DevID), "")
 	}
 

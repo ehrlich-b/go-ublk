@@ -2,6 +2,7 @@ package uring
 
 import (
 	"fmt"
+	"runtime"
 	"unsafe"
 
 	"golang.org/x/sys/unix"
@@ -54,5 +55,6 @@ var (
 func escape(p unsafe.Pointer) {
 	if escapeNever {
 		escapeSink = p
+		runtime.KeepAlive(escapeSink)
 	}
 }

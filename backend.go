@@ -336,18 +336,18 @@ func validateParams(params *DeviceParams) error {
 	if ip := params.Integrity; ip != nil {
 		if params.Handler == nil {
 			if _, ok := params.Backend.(IntegrityBackend); !ok {
-				return fmt.Errorf("Integrity needs a Handler or a Backend that implements IntegrityBackend")
+				return fmt.Errorf("integrity needs a Handler or a Backend that implements IntegrityBackend")
 			}
 		}
 		if params.EnableZeroCopy || params.EnableUnprivileged {
-			return fmt.Errorf("Integrity cannot be combined with EnableZeroCopy or EnableUnprivileged")
+			return fmt.Errorf("integrity cannot be combined with EnableZeroCopy or EnableUnprivileged")
 		}
 		iv := ip.IntervalSize
 		if iv == 0 {
 			iv = params.LogicalBlockSize
 		}
 		if ip.MetadataSize < 1 || ip.MetadataSize > 255 || iv < uapi.SectorSize || iv > params.LogicalBlockSize || iv&(iv-1) != 0 {
-			return fmt.Errorf("Integrity: MetadataSize %d must be 1..255 and IntervalSize %d a power of two from 512 to LogicalBlockSize",
+			return fmt.Errorf("integrity: MetadataSize %d must be 1..255 and IntervalSize %d a power of two from 512 to LogicalBlockSize",
 				ip.MetadataSize, iv)
 		}
 	}
@@ -361,7 +361,7 @@ func validateParams(params *DeviceParams) error {
 		return fmt.Errorf("BatchIO cannot be combined with NeedGetData or ThreadsPerQueue > 1")
 	}
 	if params.Recovery < RecoveryNone || params.Recovery > RecoveryFailIO {
-		return fmt.Errorf("Recovery is %d; not a RecoveryMode", params.Recovery)
+		return fmt.Errorf("recovery is %d; not a RecoveryMode", params.Recovery)
 	}
 	if params.ThreadsPerQueue < 0 {
 		return fmt.Errorf("ThreadsPerQueue is %d; must not be negative", params.ThreadsPerQueue)
@@ -602,7 +602,8 @@ func Create(params DeviceParams, options *Options) (*Device, error) {
 	if err != nil {
 		return nil, fmt.Errorf("failed to create controller: %w", explainControlError(err))
 	}
-	defer controller.Close()
+	// Command results determine device state; transport cleanup cannot undo them.
+	defer func() { _ = controller.Close() }()
 
 	ctx := context.Background()
 	ctrlParams := convertToCtrlParams(params)
@@ -720,7 +721,7 @@ func (d *Device) Start(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("failed to create controller for start: %w", err)
 	}
-	defer controller.Close()
+	defer func() { _ = controller.Close() }()
 
 	if err := d.startQueues(); err != nil {
 		return err
@@ -728,7 +729,7 @@ func (d *Device) Start(ctx context.Context) error {
 	sctx, cancel := context.WithTimeout(context.Background(), startTimeout)
 	defer cancel()
 	if err := controller.StartDev(sctx, d.ID, os.Getpid()); err != nil {
-		d.abandonQueues()
+		_ = d.abandonQueues() // Keep the start failure as the primary error.
 		return fmt.Errorf("failed to START_DEV: %w", err)
 	}
 	d.state = DeviceStateRunning
@@ -757,7 +758,7 @@ func (d *Device) startQueues() error {
 		// the block layer routes to that queue (GET_QUEUE_AFFINITY), keeping
 		// a request and its completion on the CPUs that issued it.
 		if c, err := createController(); err == nil {
-			defer c.Close()
+			defer func() { _ = c.Close() }()
 			affinity = func(q uint16) []int {
 				cpus, err := c.GetQueueAffinity(context.Background(), d.ID, q)
 				if err != nil {
@@ -802,7 +803,7 @@ func (d *Device) startQueues() error {
 			err = q.Start()
 		}
 		if err != nil {
-			d.abandonQueues()
+			_ = d.abandonQueues()
 			return fmt.Errorf("failed to start queue %d: %w", i, err)
 		}
 	}
@@ -977,7 +978,7 @@ func (d *Device) stopLocked() error {
 	if err != nil {
 		return fmt.Errorf("failed to create controller for stop: %w", err)
 	}
-	defer controller.Close()
+	defer func() { _ = controller.Close() }()
 
 	// STOP_DEV before anything else: the kernel's stop path (del_gendisk)
 	// waits for in-flight requests, which only the running queues can
@@ -1049,7 +1050,7 @@ func (d *Device) Close() error {
 	if err != nil {
 		return fmt.Errorf("failed to create controller for close: %w", err)
 	}
-	defer controller.Close()
+	defer func() { _ = controller.Close() }()
 	// DEL_DEV waits until the last /dev/ublkcN reference is gone, which the
 	// queue teardown above guarantees.
 	ctx, cancel := context.WithTimeout(context.Background(), d.stopTimeout())

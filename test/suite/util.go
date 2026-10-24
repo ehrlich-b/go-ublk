@@ -330,7 +330,7 @@ func openFileBackend(path string, size int64) (*fileBackend, error) {
 		return nil, err
 	}
 	if err := f.Truncate(size); err != nil {
-		f.Close()
+		_ = f.Close()
 		return nil, err
 	}
 	return &fileBackend{f: f, size: size}, nil
@@ -360,7 +360,7 @@ func openFileIntegBackend(path string, size int64) (*fileIntegBackend, error) {
 	}
 	m, err := os.OpenFile(path+".meta", os.O_RDWR|os.O_CREATE, 0o600)
 	if err != nil {
-		b.Close()
+		_ = b.Close()
 		return nil, err
 	}
 	msize := size / integInterval * integMetaSize
@@ -368,8 +368,8 @@ func openFileIntegBackend(path string, size int64) (*fileIntegBackend, error) {
 		ff := bytes.Repeat([]byte{0xff}, 1<<20)
 		for off := int64(0); off < msize; off += int64(len(ff)) {
 			if _, err := m.WriteAt(ff[:min(int64(len(ff)), msize-off)], off); err != nil {
-				m.Close()
-				b.Close()
+				_ = m.Close()
+				_ = b.Close()
 				return nil, err
 			}
 		}
@@ -388,7 +388,7 @@ func (b *fileIntegBackend) WriteIntegrity(meta []byte, off int64) error {
 }
 
 func (b *fileIntegBackend) Close() error {
-	b.meta.Close()
+	_ = b.meta.Close()
 	return b.fileBackend.Close()
 }
 

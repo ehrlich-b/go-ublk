@@ -54,7 +54,7 @@ func openLoop(path string, size int64, readOnly, syncWrites bool) (*loopBackend,
 
 	info, err := f.Stat()
 	if err != nil {
-		f.Close()
+		_ = f.Close()
 		return nil, err
 	}
 
@@ -62,20 +62,20 @@ func openLoop(path string, size int64, readOnly, syncWrites bool) (*loopBackend,
 		size = info.Size()
 	} else if info.Size() < size {
 		if readOnly {
-			f.Close()
+			_ = f.Close()
 			return nil, fmt.Errorf("file is %d bytes, cannot grow it to %d in read-only mode", info.Size(), size)
 		}
 		// Truncate creates a sparse file: the device is fully addressable but
 		// costs only the blocks actually written.
 		if err := f.Truncate(size); err != nil {
-			f.Close()
+			_ = f.Close()
 			return nil, fmt.Errorf("grow to %d bytes: %w", size, err)
 		}
 	}
 
 	size -= size % loopBlockSize
 	if size == 0 {
-		f.Close()
+		_ = f.Close()
 		return nil, fmt.Errorf("backing file is smaller than one %d-byte block (pass -size)", loopBlockSize)
 	}
 
@@ -125,7 +125,7 @@ func (l *loopBackend) Close() error {
 	// Sync first: Close does not flush the page cache, and by this point the
 	// device is already stopped, so this is the last chance to persist.
 	if err := l.f.Sync(); err != nil {
-		l.f.Close()
+		_ = l.f.Close()
 		return err
 	}
 	return l.f.Close()

@@ -112,13 +112,13 @@ func main() {
 		r.Error = fmt.Sprintf("open %s: %v", controlPath, err)
 		return
 	}
-	defer syscall.Close(fd)
+	defer func() { _ = syscall.Close(fd) }()
 	ring, err := uring.NewMinimalRing(4, int32(fd))
 	if err != nil {
 		r.Error = fmt.Sprintf("io_uring setup: %v", err)
 		return
 	}
-	defer ring.Close()
+	defer func() { _ = ring.Close() }()
 
 	f, err := getFeatures(ring, uapi.IoctlEncode(iocRead, 'u', cmdGetFeatures, 32))
 	r.Opcode = "ioctl"

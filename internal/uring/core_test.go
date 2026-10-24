@@ -309,7 +309,7 @@ func TestEventfdRead(t *testing.T) {
 	if err != nil {
 		t.Fatalf("eventfd: %v", err)
 	}
-	defer unix.Close(efd)
+	defer func() { _ = unix.Close(efd) }()
 	buf := offHeap(t, 8)
 	sqe := mustGetSQE(t, r)
 	PrepRead(sqe, int32(efd), buf, 0)
@@ -534,7 +534,7 @@ func TestDeferTaskrunSingleIssuer(t *testing.T) {
 	if err != nil {
 		t.Fatalf("eventfd: %v", err)
 	}
-	defer unix.Close(efd)
+	defer func() { _ = unix.Close(efd) }()
 	buf := offHeap(t, 8)
 	sqe = mustGetSQE(t, r)
 	PrepRead(sqe, int32(efd), buf, 0)

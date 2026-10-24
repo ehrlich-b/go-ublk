@@ -183,7 +183,7 @@ func testHandlerAsync(t *T) error {
 	if err != nil {
 		return err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	fd := int(f.Fd())
 	r := newRNG(42)
 	shadow := make([]byte, size)
@@ -242,7 +242,7 @@ func testFUA(t *T) error {
 	if err != nil {
 		return err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	if err := pwriteFull(int(f.Fd()), alignedBuf(4096), 0); err != nil {
 		return err
 	}
@@ -296,7 +296,7 @@ func testResize(t *T) error {
 	if err != nil {
 		return err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	if sz, err := blockSize64(int(f.Fd())); err != nil || sz != 128<<20 {
 		return fmt.Errorf("BLKGETSIZE64 after Resize = %d (%v), want %d", sz, err, 128<<20)
 	}
@@ -364,15 +364,15 @@ func testSafeStop(t *T) error {
 	// udev may hold the device briefly after creation; wait for our open to be
 	// the only one by retrying until Stop's refusal is about us.
 	if err := dev.Stop(); !errors.Is(err, ublk.ErrDeviceBusy) {
-		f.Close()
-		return fmt.Errorf("Stop with the device open = %v, want ErrDeviceBusy", err)
+		_ = f.Close()
+		return fmt.Errorf("stop with the device open = %v, want ErrDeviceBusy", err)
 	}
 	before := b.writes.Load()
 	if err := pwriteFull(int(f.Fd()), alignedBuf(4096), 0); err != nil {
-		f.Close()
+		_ = f.Close()
 		return fmt.Errorf("write after a refused Stop: %w", err)
 	}
-	f.Close()
+	_ = f.Close()
 	if b.writes.Load() == before {
 		return fmt.Errorf("device stopped serving after a refused Stop")
 	}
@@ -385,7 +385,7 @@ func testSafeStop(t *T) error {
 		time.Sleep(100 * time.Millisecond) // udev's probe may still hold it
 	}
 	if err != nil {
-		return fmt.Errorf("Stop after closing: %w", err)
+		return fmt.Errorf("stop after closing: %w", err)
 	}
 	return nil
 }
@@ -420,7 +420,7 @@ func testCtxCancelUnderLoad(t *T) error {
 		wg.Add(1)
 		go func(w int, f *os.File) {
 			defer wg.Done()
-			defer f.Close()
+			defer func() { _ = f.Close() }()
 			r := newRNG(uint64(w + 7))
 			p := alignedBuf(64 << 10)
 			for {
@@ -438,7 +438,7 @@ func testCtxCancelUnderLoad(t *T) error {
 			return fmt.Errorf("context cancel ended serving with %v, want a clean stop", err)
 		}
 	case <-time.After(60 * time.Second):
-		return fmt.Errorf("Done not closed 60s after the context was cancelled")
+		return fmt.Errorf("done not closed 60s after the context was cancelled")
 	}
 	writers := make(chan struct{})
 	go func() { wg.Wait(); close(writers) }()
@@ -463,7 +463,6 @@ type verifiedWriter struct {
 	f    *os.File
 	span int64
 	gen  []uint32 // per block, last generation written successfully
-	errs atomic.Int64
 	ops  atomic.Int64
 	err  error
 }
@@ -555,7 +554,7 @@ func killAndRecover(t *T, extra ...string) error {
 	if err != nil {
 		return err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	w := &verifiedWriter{f: f, span: 8 << 20, gen: make([]uint32, (8<<20)/vwBlock)}
 	stop := make(chan struct{})
 	done := make(chan struct{})
@@ -579,7 +578,7 @@ func killAndRecover(t *T, extra ...string) error {
 	params := ublk.DefaultParams(b)
 	dev, err := ublk.Recover(context.Background(), id, params, nil)
 	if err != nil {
-		return fmt.Errorf("Recover: %w", err)
+		return fmt.Errorf("recover: %w", err)
 	}
 	t.Cleanup(func() { _ = dev.Close() })
 	time.Sleep(t.Duration(300 * time.Millisecond))
@@ -630,13 +629,13 @@ func crashIdleServer(t *T, mode string, want ublk.KernelDeviceState) (*os.File, 
 	p := alignedBuf(64 << 10)
 	newRNG(91).fill(p)
 	if err := pwriteFull(int(f.Fd()), p, 0); err != nil {
-		f.Close()
+		_ = f.Close()
 		return nil, nil, "", 0, fmt.Errorf("write before the crash: %w", err)
 	}
 	_ = cmd.Process.Kill()
 	_ = cmd.Wait()
 	if err := waitKernelState(id, want, 30*time.Second); err != nil {
-		f.Close()
+		_ = f.Close()
 		return nil, nil, "", 0, fmt.Errorf("after SIGKILL: %w", err)
 	}
 	return f, p, path, id, nil
@@ -650,7 +649,7 @@ func recoverFile(t *T, path string, id uint32) error {
 	t.Cleanup(func() { _ = b.Close() })
 	dev, err := ublk.Recover(context.Background(), id, ublk.DefaultParams(b), nil)
 	if err != nil {
-		return fmt.Errorf("Recover: %w", err)
+		return fmt.Errorf("recover: %w", err)
 	}
 	t.Cleanup(func() { _ = dev.Close() })
 	return nil
@@ -666,7 +665,7 @@ func testQueueMode(t *T) error {
 	if err != nil {
 		return err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	done := make(chan error, 1)
 	go func() {
 		q := alignedBuf(len(p))
@@ -706,7 +705,7 @@ func testFailIOMode(t *T) error {
 	if err != nil {
 		return err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	q := alignedBuf(len(p))
 	start := time.Now()
 	if err := preadFull(int(f.Fd()), q, 0); err == nil {
@@ -756,7 +755,7 @@ func detachHandoff(t *T, extra ...string) error {
 	if err != nil {
 		return err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	w := &verifiedWriter{f: f, span: 8 << 20, gen: make([]uint32, (8<<20)/vwBlock)}
 	stop := make(chan struct{})
 	done := make(chan struct{})
@@ -774,7 +773,7 @@ func detachHandoff(t *T, extra ...string) error {
 	// timeout (it once took 30s under load: fetches re-armed by late commits
 	// after QUIESCE_DEV were never aborted).
 	if took := time.Since(start); took > 15*time.Second {
-		return fmt.Errorf("Detach under load took %s", took.Round(time.Millisecond))
+		return fmt.Errorf("detach under load took %s", took.Round(time.Millisecond))
 	} else {
 		t.Logf("Detach under load took %s", took.Round(time.Millisecond))
 	}
@@ -786,7 +785,7 @@ func detachHandoff(t *T, extra ...string) error {
 	t.Cleanup(func() { _ = b.Close() })
 	dev, err := ublk.Recover(context.Background(), id, ublk.DefaultParams(b), nil)
 	if err != nil {
-		return fmt.Errorf("Recover after Detach: %w", err)
+		return fmt.Errorf("recover after Detach: %w", err)
 	}
 	t.Cleanup(func() { _ = dev.Close() })
 	time.Sleep(t.Duration(300 * time.Millisecond))
@@ -855,7 +854,7 @@ func zeroCopyTest(t *T, mutate func(*ublk.DeviceParams)) error {
 	if err != nil {
 		return err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	fd := int(f.Fd())
 
 	// Random writes and reads through the device, verified against the file.
@@ -919,7 +918,7 @@ func zeroCopyTest(t *T, mutate func(*ublk.DeviceParams)) error {
 	if err != nil {
 		return err
 	}
-	defer g.Close()
+	defer func() { _ = g.Close() }()
 	if err := pwriteFull(int(g.Fd()), alignedBuf(4096), 0); err != nil {
 		return fmt.Errorf("O_DSYNC write: %w", err)
 	}
@@ -1085,7 +1084,7 @@ func testZoned(t *T) error {
 	if err != nil {
 		return err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	fd := int(f.Fd())
 
 	zones, err := reportZones(fd, 0, 64)
@@ -1214,7 +1213,7 @@ func testIntegrity(t *T) error {
 	if err != nil {
 		return err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	fd := int(f.Fd())
 	p := alignedBuf(64 << 10)
 	newRNG(21).fill(p)
@@ -1297,7 +1296,7 @@ func testSharedMemory(t *T) error {
 	if err != nil {
 		return err
 	}
-	defer unix.Close(fd)
+	defer func() { _ = unix.Close(fd) }()
 	if err := unix.Ftruncate(fd, regionSize); err != nil {
 		return err
 	}
@@ -1305,7 +1304,7 @@ func testSharedMemory(t *T) error {
 	if err != nil {
 		return err
 	}
-	defer unix.Munmap(region)
+	defer func() { _ = unix.Munmap(region) }()
 
 	probe := &shmemProbe{memBackend: newMemBackend(16 << 20), region: region}
 	params := ublk.DefaultParams(nil)
@@ -1323,7 +1322,7 @@ func testSharedMemory(t *T) error {
 	if err != nil {
 		return err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	src := region[64<<10 : 128<<10]
 	newRNG(31).fill(src)
 	if err := pwriteFull(int(f.Fd()), src, 1<<20); err != nil {
@@ -1383,7 +1382,7 @@ func testIODescSize(t *T) error {
 	if err != nil {
 		return err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	p, q := alignedBuf(64<<10), alignedBuf(64<<10)
 	newRNG(41).fill(p)
 	if err := pwriteFull(int(f.Fd()), p, 8<<20); err != nil {
@@ -1470,7 +1469,7 @@ func testUnprivileged(t *T) error {
 	if err == nil {
 		err = preadFull(int(f.Fd()), q, 1<<20)
 	}
-	f.Close()
+	_ = f.Close()
 	if err != nil || !bytes.Equal(p, q) {
 		return fmt.Errorf("I/O through the unprivileged server: %v", err)
 	}

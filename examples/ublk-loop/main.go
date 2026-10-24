@@ -68,14 +68,12 @@ func main() {
 	}
 	// The device does not own the backend: Device.Close() tears down the kernel
 	// device and leaves the backend alone, so closing it is the caller's job.
-	defer backend.Close()
+	defer func() { _ = backend.Close() }()
 
 	params := ublk.DefaultParams(backend)
 	params.QueueDepth = *queueDepth
 	params.NumQueues = *numQueues // 0 = auto-detect based on CPU count
 	params.LogicalBlockSize = loopBlockSize
-	// Required on kernel 6.11+: sets UBLK_F_CMD_IOCTL_ENCODE at ADD_DEV.
-	params.EnableIoctlEncode = true
 	params.ReadOnly = *readOnly
 	params.DeviceID = int32(*devID)
 	params.EnableZeroCopy = *zeroCopy
@@ -273,7 +271,7 @@ func sdNotify(state string) {
 		log.Printf("sd_notify %s: %v", state, err)
 		return
 	}
-	defer conn.Close()
+	defer func() { _ = conn.Close() }()
 	if _, err := conn.Write([]byte(state)); err != nil {
 		log.Printf("sd_notify %s: %v", state, err)
 	}

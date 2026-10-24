@@ -186,7 +186,7 @@ demo-snapshots:
 	$(CGO_SETTING) $(GOCMD) run $(BUILD_FLAGS) ./examples/ublk-snapshot -out "$(SNAPSHOT_OUT)"
 
 test-snapshots:
-	$(GOTEST) -count=1 -v ./examples/ublk-snapshot
+	$(GOTEST) -p 2 -count=1 -v ./examples/ublk-snapshot
 
 test-snapshots-race:
 	$(GOTEST) -count=1 -v -race ./examples/ublk-snapshot
@@ -709,6 +709,7 @@ matrix-native: matrix-payload
 
 HUGO ?= hugo
 SITE_DIR = site
+SITE_DEST ?= $(abspath $(SITE_DIR)/public)
 
 .PHONY: site site-serve site-check
 
@@ -716,7 +717,7 @@ SITE_DIR = site
 # internal Markdown link to a page that does not exist.
 site:
 	@echo "Building docs site..."
-	@$(HUGO) --source $(SITE_DIR) --gc --minify --cleanDestinationDir --panicOnWarning
+	@$(HUGO) --source $(SITE_DIR) --destination "$(SITE_DEST)" --gc --minify --cleanDestinationDir --panicOnWarning
 
 # Local preview with live reload on http://localhost:1313/
 site-serve:
@@ -724,7 +725,7 @@ site-serve:
 
 # Build, then check every internal link and #fragment in the generated HTML.
 site-check: site
-	@python3 $(SITE_DIR)/check-links.py $(SITE_DIR)/public
+	@python3 $(SITE_DIR)/check-links.py "$(SITE_DEST)"
 
 #==============================================================================
 # Help

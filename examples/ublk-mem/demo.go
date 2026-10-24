@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/ehrlich-b/go-ublk"
+	"golang.org/x/sys/unix"
 )
 
 const (
@@ -83,14 +84,8 @@ func runCompressionDemo(directory string) error {
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(directory, 0755); err != nil {
-		return err
-	}
 	data, err := json.MarshalIndent(report, "", "  ")
 	if err != nil {
-		return err
-	}
-	if err := os.WriteFile(filepath.Join(directory, "report.json"), append(data, '\n'), 0644); err != nil {
 		return err
 	}
 	page, err := template.New("demo").Parse(demoHTML)
@@ -101,7 +96,12 @@ func runCompressionDemo(directory string) error {
 	if err := page.Execute(&html, report); err != nil {
 		return err
 	}
-	if err := os.WriteFile(filepath.Join(directory, "index.html"), html.Bytes(), 0644); err != nil {
+	if err := publishDemoDirectory(directory, func(staged string) error {
+		if err := os.WriteFile(filepath.Join(staged, "report.json"), append(data, '\n'), 0644); err != nil {
+			return err
+		}
+		return os.WriteFile(filepath.Join(staged, "index.html"), html.Bytes(), 0644)
+	}); err != nil {
 		return err
 	}
 	fmt.Println("In-memory backend demo · 32 MiB · seed 1016 · no block device")
@@ -115,6 +115,66 @@ func runCompressionDemo(directory string) error {
 	fmt.Printf("Open %s; JSON: %s\n", filepath.Join(directory, "index.html"),
 		filepath.Join(directory, "report.json"))
 	return nil
+}
+
+// publishDemoDirectory stages the complete pair on the same filesystem and
+// exchanges directories in one syscall. Errors before publication leave the old
+// pair intact; readers never see a directory containing half a new generation.
+// The destination is dedicated to these artifacts. Reject other entries rather
+// than discarding user files. Concurrent publishers and crash durability are not
+// supported.
+func publishDemoDirectory(directory string, write func(string) error) error {
+	directory, err := filepath.Abs(directory)
+	if err != nil {
+		return err
+	}
+	mode := os.FileMode(0755)
+	exists := false
+	if info, err := os.Lstat(directory); err == nil {
+		if !info.IsDir() {
+			return fmt.Errorf("demo output must be a directory: %s", directory)
+		}
+		exists = true
+		mode = info.Mode().Perm()
+		entries, err := os.ReadDir(directory)
+		if err != nil {
+			return err
+		}
+		for _, entry := range entries {
+			if (entry.Name() != "report.json" && entry.Name() != "index.html") || !entry.Type().IsRegular() {
+				return fmt.Errorf("demo output contains an unrelated entry: %s", entry.Name())
+			}
+		}
+	} else if !os.IsNotExist(err) {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(directory), 0755); err != nil {
+		return err
+	}
+	staged, err := os.MkdirTemp(filepath.Dir(directory), ".compression-demo-*")
+	if err != nil {
+		return err
+	}
+	defer func() {
+		// The old generation may have been read-only. It is now private and
+		// contains only generated artifacts, so allow its temporary cleanup.
+		_ = os.Chmod(staged, 0700)
+		_ = os.RemoveAll(staged)
+	}()
+	if err := write(staged); err != nil {
+		return err
+	}
+	if err := os.Chmod(staged, mode); err != nil {
+		return err
+	}
+	// NOREPLACE handles the first publication without overwriting an output
+	// directory that appeared while staging. EXCHANGE also works on nonempty
+	// directories, so there is no interval where the destination is absent.
+	err = unix.Renameat2(unix.AT_FDCWD, staged, unix.AT_FDCWD, directory, unix.RENAME_NOREPLACE)
+	if err == unix.EEXIST && exists {
+		err = unix.Renameat2(unix.AT_FDCWD, staged, unix.AT_FDCWD, directory, unix.RENAME_EXCHANGE)
+	}
+	return err
 }
 
 func collectCompressionDemo() (demoReport, error) {
@@ -180,9 +240,10 @@ func demoWorkload(phase int) []demoOperation {
 	if phase < 3 {
 		for offset := int64(0); offset < demoDiskSize; offset += zipChunkSize {
 			data := make([]byte, zipChunkSize)
-			if phase == 1 {
+			switch phase {
+			case 1:
 				fillDemoText(data, offset)
-			} else if phase == 2 {
+			case 2:
 				_, _ = random.Read(data) // math/rand.Read always fills the slice and returns nil.
 			}
 			operations = append(operations, demoOperation{offset: offset, data: data})
@@ -192,9 +253,10 @@ func demoWorkload(phase int) []demoOperation {
 		for i := 0; i < 32; i++ {
 			offset := int64((i*16+1)*zipChunkSize - 123)
 			data := make([]byte, 4097)
-			if i%3 == 1 {
+			switch i % 3 {
+			case 1:
 				fillDemoText(data, offset)
-			} else if i%3 == 2 {
+			case 2:
 				_, _ = random.Read(data)
 			}
 			operations = append(operations, demoOperation{offset: offset, data: data})
