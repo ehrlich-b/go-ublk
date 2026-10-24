@@ -23,6 +23,11 @@ surviving processes before cleanup succeeds, even if its leader exits first.
 Every normal child exit also checks the private group and applies the same
 bounded cleanup if descendants remain. The step's original exit code is kept
 separately from cleanup success or failure.
+An observed child exit and an interruption are independent: a signal immediately
+after `wait()` reaps the child still records its actual exit code (including
+zero), while the step remains `INTERRUPTED` and cannot verify. If the child was
+still running when interrupted, its step exit stays null; a subsequent status
+from stopping that child is cleanup evidence, not a completed command result.
 On Linux, unreaped zombies are already stopped; they cannot execute and may
 remain visible until their new parent reaps them. Unconfirmed group cleanup
 fails acceptance. Unrelated process groups are never signalled. SIGKILL or
