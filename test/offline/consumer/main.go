@@ -10,7 +10,7 @@ import (
 
 func main() {
 	b := ublk.NewMockBackend(1 << 20)
-	defer b.Close()
+	defer func() { _ = b.Close() }()
 	var backend ublk.Backend = b
 	want := []byte("offline consumer")
 	if n, err := backend.WriteAt(want, 4093); err != nil || n != len(want) {
