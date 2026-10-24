@@ -929,5 +929,93 @@
     "sha256": "800ed664d1d44e10e31b28a8927c91413a6c17d80883e28584db4bc8857f8275",
     "role": "illustration",
     "reason": "Declarative configuration, tree, diagnostic output or worked protocol diagram. UNRUN."
+  },
+  "benchmarks/raw-floor/README.md:1": {
+    "language": "sh",
+    "sha256": "7ff511ea9d143e43e6ede259c6a3cd069fe3066dfca10eff28a3513cddc800d0",
+    "role": "kernel",
+    "reason": "Device preflight requires already provisioned character devices and non-root access; UNRUN."
+  },
+  "benchmarks/raw-floor/README.md:2": {
+    "language": "sh",
+    "sha256": "e5ae959080e65be48cb4f39b2a33263c0d4d9f552d8999947022f15f27b5b599",
+    "role": "maintenance",
+    "reason": "Operator plan recipe has placeholder topology and output paths; the device-free planner controls exercise concrete fixtures."
+  },
+  "benchmarks/raw-floor/README.md:3": {
+    "language": "sh",
+    "sha256": "6e3e2c01f3cb84941bcb95b134b1fbc05d253752c924eefb67e2df47a1feacd2",
+    "role": "maintenance",
+    "reason": "Operator report recipe requires a supplied plan, receipt manifest and output path; synthetic report controls are separate from measured results."
+  },
+  "benchmarks/raw-floor/README.md:4": {
+    "language": "sh",
+    "sha256": "8d73c3fbdee17cdd32e0fa63cd190c5cff5bb2b7d652109fb28f6ea404663e66",
+    "role": "maintenance",
+    "reason": "Developer control recipe includes placeholder synthetic output paths; raw-floor unit tests and fixture controls run separately."
+  },
+  "docs/OFFLINE_ACCEPTANCE.md:1": {
+    "language": "sh",
+    "sha256": "dc92afd658c6da2e4ca2ed1d951d13b58088824c92bc86d44037d9fc3e10eea5",
+    "role": "host",
+    "reason": "Standalone non-root acceptance workflow requires a deliberately new sibling evidence directory; execute separately with a fresh output path."
+  },
+  "docs/OFFLINE_ACCEPTANCE.md:2": {
+    "language": "sh",
+    "sha256": "7e7551906d773bce7445db23c1d1972ed388b155b4a0656fbf3281db7ebaeeff",
+    "role": "host",
+    "reason": "Verification requires the independently generated receipt from the preceding standalone acceptance workflow."
+  },
+  "docs/release/CANDIDATE.md:1": {
+    "language": "sh",
+    "sha256": "8f97578814b08bde09bc134eb279633b4cbe0ff7e41c7e90b0cb7d7c71a0028b",
+    "role": "maintenance",
+    "reason": "Private packet workflow requires supplied Go and dependency archives and fresh absolute output paths; placeholders are not installed inputs."
+  },
+  "docs/release/CANDIDATE.md:2": {
+    "language": "sh",
+    "sha256": "66ec98030ad8457fe7fc1c5b766ffc1e06efb4817cbbc3b662a9a01e515abe0f",
+    "role": "maintenance",
+    "reason": "Consumer recipe requires a previously staged private packet, separate consumer module and fresh absolute cache paths; no public fallback is permitted."
+  },
+  "docs/release/QUALIFICATION.md:1": {
+    "language": "sh",
+    "sha256": "02f36ace88592a0787aff2b3f017ee61073e2b5ad64697191dacc2234dd31d6a",
+    "role": "maintenance",
+    "reason": "Qualification audit requires an immutable packet, its final source SHA and a fresh output path; missing live evidence must remain HOLD."
+  },
+  "docs/release/QUALIFICATION.md:2": {
+    "language": "sh",
+    "sha256": "a09c5899d9d8c1dd8a7ec12d4cfac6e8248a05c76d682962805c177764f630c6",
+    "role": "maintenance",
+    "reason": "Developer controls require the placeholder scratch path to be bound to an existing private directory; the standalone control suite supplies this context."
+  },
+  "examples/ublk-loop/README.md:1": {
+    "language": "sh",
+    "sha256": "1c9a6f91623fa2651d2c8713964b83f18f58165da43113a9c49d2a1f61d34a95",
+    "role": "run-shell",
+    "reason": "Ordinary-file backend tests use isolated regular files without kernel devices.",
+    "stdout_patterns": [
+      "^PASS$",
+      "^ok\\s+github.com/ehrlich-b/go-ublk/examples/ublk-loop"
+    ]
+  },
+  "test/durability/README.md:1": {
+    "language": "sh",
+    "sha256": "c88300c84da2eb86edb0a94fb16ad648f5e569c40a48dd09463919c6421dc64b",
+    "role": "maintenance",
+    "reason": "Witness replay recipe needs a supplied external witness, guest directory, binary and source identities; synthetic controls do not establish live durability."
+  },
+  "test/matrix/acceptance.md:1": {
+    "language": "sh",
+    "sha256": "5354dc8a685eceb4f031fb37b685d8a3fa082d2b73c7ef81837978bdaf492dd1",
+    "role": "maintenance",
+    "reason": "Read-only adapter recipe requires a supplied packet at the placeholder path; synthetic adapter tests exercise format controls only."
+  },
+  "test/matrix/packet_audit.md:1": {
+    "language": "sh",
+    "sha256": "4b63246467482706efef9fc1b2dd68a8c24059a7d886b28adbffb13ea7cef5fe",
+    "role": "maintenance",
+    "reason": "Packet audit recipe requires an existing packet and new output path; packet audit controls preserve real pending packets as HOLD."
   }
 }
