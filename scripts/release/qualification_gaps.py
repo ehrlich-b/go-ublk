@@ -74,10 +74,14 @@ def required_matrix():
 
 
 def safe_environment(env):
+    if not isinstance(env, dict):
+        return False
     proxy = env.get('GOPROXY', '')
-    return (proxy.startswith('file:///') and not any(x in proxy for x in [',', '|', '\n', '\r', '?', '#'])
+    return (isinstance(proxy, str) and proxy.startswith('file:///')
+            and not any(x in proxy for x in [',', '|', '\n', '\r', '?', '#'])
             and env.get('GOVCS') == '*:off' and env.get('GOTOOLCHAIN') == 'local'
             and env.get('GONOPROXY') == 'none' and env.get('GOPRIVATE') == ''
+            and env.get('GOSUMDB') == 'off' and env.get('GONOSUMDB') == 'none'
             and env.get('GOENV') == 'off' and env.get('GOWORK') == 'off')
 
 
@@ -151,8 +155,7 @@ def check_record(packet, record, identities):
             or acceptance.get('identities') != identities or not acceptance.get('accepted_by')):
         raise ValueError('acceptance not bound to evidence and identities')
     for key in ['kernel', 'image', 'corpus']:
-        if reference(packet, record.get(key)).name == '':
-            raise ValueError('missing ' + key + ' identity')
+        reference(packet, record.get(key))
     payload = load(evidence)
     if not isinstance(payload, dict):
         raise ValueError('evidence must be an object')

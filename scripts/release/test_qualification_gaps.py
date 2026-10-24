@@ -58,7 +58,8 @@ def fixture(packet):
     write(packet / 'dependency-inputs.json', deps)
     write(packet / 'consumer-environment.json', {
         'GOPROXY': 'file:///unavailable/proxy', 'GOVCS': '*:off', 'GOTOOLCHAIN': 'local',
-        'GONOPROXY': 'none', 'GOPRIVATE': '', 'GOENV': 'off', 'GOWORK': 'off'})
+        'GONOPROXY': 'none', 'GOPRIVATE': '', 'GOENV': 'off', 'GOWORK': 'off',
+        'GOSUMDB': 'off', 'GONOSUMDB': 'none'})
     adapter.seal(packet)
     _, identities = gaps.inspect_packet(packet, HEAD)
     for kind in ['kernel', 'image', 'corpus']:
@@ -148,6 +149,14 @@ class QualificationGapsTest(unittest.TestCase):
         self.claims['obligations']['dl-core']['identities']['toolchain_sha256'] = '6' * 64
         self.rejected('dependency/toolchain identity mismatch')
 
+    def test_mismatched_source(self):
+        self.claims['obligations']['A2']['identities']['source_sha256'] = '7' * 64
+        self.rejected('source/binary/dependency/toolchain identity mismatch')
+
+    def test_mismatched_binary(self):
+        self.claims['obligations']['A1']['identities']['binary_sha256'] = '8' * 64
+        self.rejected('source/binary/dependency/toolchain identity mismatch')
+
     def test_fabricated_benchmark(self):
         self.claims['obligations']['benchmark']['provenance'] = 'fabricated'
         self.rejected('fabricated provenance')
@@ -168,6 +177,28 @@ class QualificationGapsTest(unittest.TestCase):
         self.claims['obligations']['A3']['status'] = 'local-install-pass'
         self.rejected('unaccepted evidence')
 
+    def test_public_sumdb_and_vcs_bypass(self):
+        original = gaps.load(self.packet / 'consumer-environment.json')
+        for key, value in [('GOSUMDB', 'sum.golang.org'), ('GOVCS', '*:all'),
+                           ('GONOPROXY', '*'), ('GOTOOLCHAIN', 'auto'), ('GOWORK', '/tmp/work')]:
+            env = dict(original, **{key: value})
+            self.assertFalse(gaps.safe_environment(env), key)
+
+    def test_missing_checksum_row(self):
+        path = self.packet / 'SHA256SUMS'
+        path.write_text('\n'.join(line for line in path.read_text().splitlines()
+                                  if not line.endswith('  source.tar.gz')) + '\n')
+        self.rejected('missing checksum row')
+
+    def test_tampered_dependency_bytes(self):
+        (self.packet / 'proxy/golang.org/x/sys/@v/v0.28.0.zip').write_bytes(b'corrupt dependency')
+        self.rejected('checksum mismatch')
+
+    def test_duplicate_json_claims(self):
+        path = self.packet / 'packet.json'
+        path.write_text('{"head":"a","head":"b"}')
+        self.rejected('duplicate JSON key')
+
     def test_public_endpoint_claim(self):
         self.change_payload('dl-deps', public_fallback=True)
         self.rejected('public fallback cannot qualify')
@@ -187,6 +218,14 @@ class QualificationGapsTest(unittest.TestCase):
     def test_mismatched_image_identity(self):
         self.change_payload('A1', image_sha256='0' * 64)
         self.rejected('image identity mismatch')
+
+    def test_mismatched_kernel_identity(self):
+        self.change_payload('A1', kernel_sha256='0' * 64)
+        self.rejected('kernel identity mismatch')
+
+    def test_mismatched_corpus_identity(self):
+        self.change_payload('benchmark', corpus_sha256='0' * 64)
+        self.rejected('corpus identity mismatch')
 
     def test_missing_reset(self):
         self.change_payload('reset', reset_before_delivery=False)
