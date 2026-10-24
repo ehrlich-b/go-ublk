@@ -1,0 +1,11 @@
+{
+  "edition": "2026-10-23",
+  "go_ublk_source": "b04d520a3f0fb6e4ddd825d52d78776f594a43a1",
+  "lib_ublk_canonical_repository": null,
+  "lib_ublk_source_revision": null,
+  "lib_ublk_compiled_integration": null,
+  "guest_runner": null,
+  "guest_transcript": null,
+  "independent_receipt": null,
+  "status": "INCOMPLETE"
+}

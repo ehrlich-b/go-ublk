@@ -81,6 +81,8 @@ By default FUA (Force Unit Access) is not advertised, and the block layer emulat
 
 go-ublk does not call `Close`. `Device.Close` tears down the kernel device and leaves the backend alone, because the program that created the backend owns it. Close the backend yourself after `Device.Close` returns, when no more calls can arrive:
 
+**Unrun kernel/guest example.** Requires a disposable guest; the offline check never executes it.
+
 ```go
 defer backend.Close()          // runs second
 device, err := ublk.CreateAndServe(ctx, ublk.DefaultParams(backend), nil)
@@ -134,6 +136,8 @@ Failed operations are counted in [metrics](/go-ublk/lifecycle/#metrics) and repo
 
 With `DeviceParams.Integrity`, every block carries metadata (for example an 8-byte T10-DIF tuple per 512 bytes). Implement `IntegrityBackend`:
 
+**Unrun reference excerpt.** This is a declaration, sketch or sample output, rather than a standalone program.
+
 ```go
 func (b *store) WriteIntegrity(meta []byte, off int64) error // metadata for the blocks at off
 func (b *store) ReadIntegrity(meta []byte, off int64) error  // return what was stored
@@ -156,6 +160,8 @@ The file must be at least `base + Size()` bytes long; creation checks. Zero copy
 ## The Handler interface
 
 `Backend` covers what most storage needs. For everything else, set `DeviceParams.Handler` instead: it receives each raw request and completes it whenever it likes.
+
+**Unrun kernel/guest example.** Requires a disposable guest; the offline check never executes it.
 
 ```go
 h := ublk.HandlerFunc(func(r *ublk.Request) {
@@ -191,11 +197,21 @@ Each queue maps `QueueDepth × MaxIOSize` bytes of anonymous memory for request 
 
 ## Example: a file backend
 
-A condensed version of `examples/ublk-loop`, which exports a regular file:
+A condensed version of `examples/ublk-loop`, which exports a regular file.
+The small `backendFile` interface accepts an `*os.File` and lets a test wrap it
+to observe `Sync` calls and inject failures without creating a device:
 
 ```go
+type backendFile interface {
+	io.ReaderAt
+	io.WriterAt
+	Sync() error
+	Close() error
+	Fd() uintptr
+}
+
 type fileBackend struct {
-	f    *os.File
+	f    backendFile
 	size int64
 }
 

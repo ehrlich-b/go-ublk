@@ -12,3 +12,5 @@ It is written for people building a ublk server, in C, Rust, Go or anything else
 Kernel facts here are taken from the upstream header as of Linux 7.3-rc5, the driver source, the kernel's own ublk documentation, and the reference servers. Where behavior changed between releases, the text says which release, and the [kernel version history](/guide/kernel-versions/) lists every addition in one table. Where the guide describes go-ublk specifically, it says so; everything else applies to any ublk server.
 
 Read the first three chapters in order. After that, each chapter stands alone.
+
+New to block devices? Begin with [one request, end to end](/learn/one-request/), then use these chapters as the protocol reference.

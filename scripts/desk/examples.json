@@ -1,0 +1,933 @@
+{
+  "CLAUDE.md:1": {
+    "role": "run-shell",
+    "reason": "Device-free build and Linux unit tests in a temporary source copy.",
+    "scratch_checkout": true,
+    "stdout_patterns": [
+      "^Building ublk-mem",
+      "^Building ublk-loop",
+      "^Building ublk-chown",
+      "^ok[ \\t]+github.com/ehrlich-b/go-ublk(?:[ \\t]|$)"
+    ],
+    "language": "bash",
+    "sha256": "e842c55a0bcb2472f2941dbb99cf34b55e19a797c63afbdaf861c7fa89c52c83"
+  },
+  "CLAUDE.md:2": {
+    "role": "guest",
+    "reason": "VM/kernel operational commands require a disposable guest; UNRUN.",
+    "language": "bash",
+    "sha256": "34d76c4271466f26986ec2ce36cb5b1a854ee103915a6953ecca0203617cb705"
+  },
+  "CLAUDE.md:3": {
+    "language": "",
+    "sha256": "1f911e340dcca58aad3bf4cb82bc827062ff80a6797953b2bb94c0879ad6de17",
+    "role": "illustration",
+    "reason": "Declarative configuration, tree, diagnostic output or worked protocol diagram. UNRUN."
+  },
+  "CLAUDE.md:4": {
+    "language": "bash",
+    "sha256": "ae5836de1ea0e3c46fa42b9de7c1741426102e9fd39579df3a1bedb0e82ddc98",
+    "role": "guest",
+    "reason": "Guest/kernel operational recipe (may mix build and VM commands); UNRUN, no syntax check counts as execution."
+  },
+  "README.md:1": {
+    "language": "go",
+    "sha256": "389b8b49479f653c851c9817b78805fcb3ca03e746408489a5f248a70247a58e",
+    "role": "kernel",
+    "reason": "Complete server creates a kernel device; compile only, main is UNRUN.",
+    "compile": true
+  },
+  "README.md:2": {
+    "language": "sh",
+    "sha256": "dd68948df790c17155f771a13352c0c66a5bfbca08d7a19d665b1fd1a583e0ad",
+    "role": "guest",
+    "reason": "Guest/kernel operational recipe (may mix build and VM commands); UNRUN, no syntax check counts as execution."
+  },
+  "README.md:3": {
+    "language": "go",
+    "sha256": "91fa815353cd54a14d95b21584867282bb45b03ee049f9918cdf065e86c32b97",
+    "role": "kernel",
+    "reason": "Device lifecycle/recovery excerpt requires a kernel device and application context. UNRUN."
+  },
+  "STYLE.md:1": {
+    "language": "go",
+    "sha256": "7e6f94a9745f881f48a160ce320d6589fee00f46e9aeb52bcbc98b547100021f",
+    "role": "illustration",
+    "reason": "Contributor style illustration, including intentionally invalid BAD code; formatting recipes would modify the source."
+  },
+  "STYLE.md:2": {
+    "language": "go",
+    "sha256": "51aee523ad00ba0aa5e107bdc43ce2606392011049f9ce9e641086636a0441fa",
+    "role": "illustration",
+    "reason": "Contributor style illustration, including intentionally invalid BAD code; formatting recipes would modify the source."
+  },
+  "STYLE.md:3": {
+    "language": "go",
+    "sha256": "eed32035a39444f5acb8c837d698b2cfe489a473b006e210bbcdb9b83cacb054",
+    "role": "illustration",
+    "reason": "Contributor style illustration, including intentionally invalid BAD code; formatting recipes would modify the source."
+  },
+  "STYLE.md:4": {
+    "language": "go",
+    "sha256": "894a63cef155e238ed719af32fe23028fd05aaf8e9d6bfa00826c6e993161045",
+    "role": "illustration",
+    "reason": "Contributor style illustration, including intentionally invalid BAD code; formatting recipes would modify the source."
+  },
+  "STYLE.md:5": {
+    "language": "go",
+    "sha256": "4d8968b07afce7ba49e812b52bb35f90f59d2ee1d1a77576c5b31a3c8271b8c4",
+    "role": "illustration",
+    "reason": "Contributor style illustration, including intentionally invalid BAD code; formatting recipes would modify the source."
+  },
+  "STYLE.md:6": {
+    "language": "go",
+    "sha256": "7c9e11fa8f2234a67aac2a3b7834b9facb8a7de78a0ce2f0e78cd34bf13f58b1",
+    "role": "illustration",
+    "reason": "Contributor style illustration, including intentionally invalid BAD code; formatting recipes would modify the source."
+  },
+  "STYLE.md:7": {
+    "language": "go",
+    "sha256": "ae17da0c74eb77e664974cdbd815a717a7d1a16c990c84a18a769cd167f72fdb",
+    "role": "illustration",
+    "reason": "Contributor style illustration, including intentionally invalid BAD code; formatting recipes would modify the source."
+  },
+  "STYLE.md:8": {
+    "language": "go",
+    "sha256": "5aaa2ef8dd3e1c93b9d1ea9bd1681de473a975e2bd94b86f3fa0d5ba60ad6e59",
+    "role": "illustration",
+    "reason": "Contributor style illustration, including intentionally invalid BAD code; formatting recipes would modify the source."
+  },
+  "STYLE.md:9": {
+    "language": "go",
+    "sha256": "ab8b714d755b98c7055275c1a649fd4b589722cda3f919b40beb4b6aa09864bd",
+    "role": "illustration",
+    "reason": "Contributor style illustration, including intentionally invalid BAD code; formatting recipes would modify the source."
+  },
+  "STYLE.md:10": {
+    "language": "go",
+    "sha256": "99033dfbc6a1a66e491243d9bc47fdfbe55a8390aa704d35bb9e05f6efc43bff",
+    "role": "illustration",
+    "reason": "Contributor style illustration, including intentionally invalid BAD code; formatting recipes would modify the source."
+  },
+  "STYLE.md:11": {
+    "language": "go",
+    "sha256": "3b9b030cb1b33a5b8be5b072764b8d059233dcb6c36e985e6d13f5ee1be55d3b",
+    "role": "illustration",
+    "reason": "Contributor style illustration, including intentionally invalid BAD code; formatting recipes would modify the source."
+  },
+  "STYLE.md:12": {
+    "language": "go",
+    "sha256": "ab629aa75ec4a87c7ff03919008528b6673649351382e676f38782ae38612790",
+    "role": "illustration",
+    "reason": "Contributor style illustration, including intentionally invalid BAD code; formatting recipes would modify the source."
+  },
+  "STYLE.md:13": {
+    "language": "go",
+    "sha256": "5aaffbbc8eb4713ca6f197a375a110d17741cc5e0a4bd95c46f47b9eea9db293",
+    "role": "illustration",
+    "reason": "Contributor style illustration, including intentionally invalid BAD code; formatting recipes would modify the source."
+  },
+  "STYLE.md:14": {
+    "language": "go",
+    "sha256": "f407988e3fc0581226783b24a188c2abdadf409d9c4ec5e79f2e5e478244e4d0",
+    "role": "illustration",
+    "reason": "Contributor style illustration, including intentionally invalid BAD code; formatting recipes would modify the source."
+  },
+  "STYLE.md:15": {
+    "language": "bash",
+    "sha256": "d35c969b19ab4d8dfe9956b02391611fa1e4f9cde4846af22a342d61595fb40e",
+    "role": "maintenance",
+    "reason": "Contributor style illustration, including intentionally invalid BAD code; formatting recipes would modify the source."
+  },
+  "STYLE.md:16": {
+    "language": "go",
+    "sha256": "52835ffeea964935b8513b532e758a259f8da79647d4a0fdb13e8130b9d2dd42",
+    "role": "illustration",
+    "reason": "Contributor style illustration, including intentionally invalid BAD code; formatting recipes would modify the source."
+  },
+  "STYLE.md:17": {
+    "language": "go",
+    "sha256": "e7edb7d3819c68b4c23af1b911540ee196a7e06a0bda78ef557909a30bf98791",
+    "role": "illustration",
+    "reason": "Contributor style illustration, including intentionally invalid BAD code; formatting recipes would modify the source."
+  },
+  "TODO.md:1": {
+    "language": "bash",
+    "sha256": "fe9767a6ca41205c4375f082728838e2b2ead669cd55a3c30fde1c11c65ef2fd",
+    "role": "guest",
+    "reason": "Guest/kernel operational recipe (may mix build and VM commands); UNRUN, no syntax check counts as execution."
+  },
+  "docs/INTERNALS.md:1": {
+    "language": "",
+    "sha256": "e3c37cd089405e6e2df4e6b6d086a176f7f1af341c187b4eb695314e38387725",
+    "role": "illustration",
+    "reason": "Declarative configuration, tree, diagnostic output or worked protocol diagram. UNRUN."
+  },
+  "docs/VM_TESTING.md:1": {
+    "language": "makefile",
+    "sha256": "215acfd99934f274447dea76eb7ddbf266e35e84679ecce8c04a126f5e37e62a",
+    "role": "illustration",
+    "reason": "Declarative configuration, tree, diagnostic output or worked protocol diagram. UNRUN."
+  },
+  "docs/VM_TESTING.md:2": {
+    "language": "bash",
+    "sha256": "4fd40889a501010bd8abb985a476865297cd7b2a393fd855344084e88c5baeaf",
+    "role": "guest",
+    "reason": "Guest/kernel operational recipe (may mix build and VM commands); UNRUN, no syntax check counts as execution."
+  },
+  "docs/VM_TESTING.md:3": {
+    "language": "bash",
+    "sha256": "3f684eecd4b829a0b6ca6af1a94e2f411b4ab1ce1f108dade98bb18fa26b4588",
+    "role": "guest",
+    "reason": "Guest/kernel operational recipe (may mix build and VM commands); UNRUN, no syntax check counts as execution."
+  },
+  "docs/VM_TESTING.md:4": {
+    "language": "bash",
+    "sha256": "9014c9c1d555be5ec3245372db2aa8e177ca4abdf8383ea22fec29f2af99576c",
+    "role": "guest",
+    "reason": "Guest/kernel operational recipe (may mix build and VM commands); UNRUN, no syntax check counts as execution."
+  },
+  "docs/VM_TESTING.md:5": {
+    "language": "bash",
+    "sha256": "fa6f29545ac31254e7b2685040c1525e2a124f9051359b6c457dbe113ac7a984",
+    "role": "guest",
+    "reason": "Guest/kernel operational recipe (may mix build and VM commands); UNRUN, no syntax check counts as execution."
+  },
+  "docs/VM_TESTING.md:6": {
+    "language": "bash",
+    "sha256": "88af564909ee7b57b8300879f0ebd49035f2c41d63d754dc585acaf16f515ba7",
+    "role": "run-shell",
+    "reason": "Device-free shell example with explicit stdout and/or artifact oracle.",
+    "stdout_patterns": [
+      "PASS integration binary compiled; kernel tests unrun"
+    ]
+  },
+  "examples/README.md:1": {
+    "language": "go",
+    "sha256": "d343391a3f325824ae42568b63795a7bba0e406e5ee2d83e32439f04138077d1",
+    "role": "kernel",
+    "reason": "Complete server creates a kernel device; compile only, main is UNRUN.",
+    "compile": true
+  },
+  "examples/README.md:2": {
+    "language": "go",
+    "sha256": "9ddb0ca9840a35715bff97d4b757d63a08f4f0a4088cdef61d4501c89935aec0",
+    "role": "declaration",
+    "reason": "API signature or implementation skeleton with omitted storage logic; not a runnable implementation."
+  },
+  "examples/README.md:3": {
+    "language": "go",
+    "sha256": "af34342b074d0228ddda232c4b3f4212ed58f1178fd89ebb204587c89e5142d0",
+    "role": "declaration",
+    "reason": "API signature or implementation skeleton with omitted storage logic; not a runnable implementation."
+  },
+  "examples/README.md:4": {
+    "language": "bash",
+    "sha256": "13f06dc3d49b35a1de9ac25bb156ceef46e98efec8979880f80251a04bd62f1e",
+    "role": "guest",
+    "reason": "Guest/kernel operational recipe (may mix build and VM commands); UNRUN, no syntax check counts as execution."
+  },
+  "examples/README.md:5": {
+    "language": "bash",
+    "sha256": "70fc7d9bb934d411901b71bb2d10bcbbea2f73152da2bcfb35bba9c5f00b6936",
+    "role": "guest",
+    "reason": "Guest/kernel operational recipe (may mix build and VM commands); UNRUN, no syntax check counts as execution."
+  },
+  "examples/README.md:6": {
+    "language": "sh",
+    "sha256": "35cfe6fe98dcce04f2ec6d5a00314d6aab8afdd62995370130f9626f3212957d",
+    "role": "run-shell",
+    "reason": "Device-free shell example with explicit stdout and/or artifact oracle.",
+    "artifacts": "compression",
+    "stdout_patterns": [
+      "mismatches=0"
+    ]
+  },
+  "examples/ublk-snapshot/README.md:1": {
+    "language": "sh",
+    "sha256": "9001d9a86ebbeb33b7d7696c506303bf124386d5f68fd0e5411755bcbc4c2d78",
+    "role": "run-shell",
+    "reason": "Device-free shell example with explicit stdout and/or artifact oracle.",
+    "artifacts": "snapshots",
+    "stdout_patterns": [
+      "4 changed blocks",
+      "3 changed blocks"
+    ]
+  },
+  "site/content/_index.md:1": {
+    "language": "go",
+    "sha256": "8eea295b879ef7a4348d38e51d01ebef3dab6f7d28e3ebf5af31f7de4a449824",
+    "role": "kernel",
+    "reason": "Complete server creates a kernel device; compile only, main is UNRUN.",
+    "compile": true
+  },
+  "site/content/_index.md:2": {
+    "language": "sh",
+    "sha256": "b6b5dd8ed4b2c8f71bbda7c3682c99047ba1d98245fb75aefcb32dc54454d9ce",
+    "role": "guest",
+    "reason": "Guest/kernel operational recipe (may mix build and VM commands); UNRUN, no syntax check counts as execution."
+  },
+  "site/content/go-ublk/_index.md:1": {
+    "role": "network",
+    "reason": "Public network installation/source acquisition; UNRUN by the offline check.",
+    "language": "sh",
+    "sha256": "4d3df9448a5e447175b0a3403aa835cf1b5928c39136431dfdd794df75a271f2"
+  },
+  "site/content/go-ublk/_index.md:2": {
+    "language": "sh",
+    "sha256": "37e39d178683cd940ef44b1127f1d2a0345ccba66e2c883744aa74a718406401",
+    "role": "run-shell",
+    "reason": "Device-free shell example with explicit stdout and/or artifact oracle.",
+    "stdout_patterns": [
+      "^offline import: FLUSH$"
+    ]
+  },
+  "site/content/go-ublk/backends.md:1": {
+    "language": "go",
+    "sha256": "32fe0df188e51c927836726f2bf173d09abaf58b73e6917bebca05be23770f80",
+    "role": "run-go",
+    "reason": "Actual fenced source compiled and executed in a regular-file or type-contract harness.",
+    "harness": "scripts/desk/fixtures/interfaces.go.tmpl",
+    "stdout": "PASS backend interface method sets match source\n"
+  },
+  "site/content/go-ublk/backends.md:2": {
+    "language": "go",
+    "sha256": "ed4aa28ae56b533b0a79c4a66f505b2c28b2544fed07ac616acd76c12c89f355",
+    "role": "kernel",
+    "reason": "Device lifecycle/recovery excerpt requires a kernel device and application context. UNRUN."
+  },
+  "site/content/go-ublk/backends.md:3": {
+    "language": "go",
+    "sha256": "3f40dffb91c588219fa33bbfd847d902c955588e958c81de4c90f9767cfa0c9e",
+    "role": "declaration",
+    "reason": "API signature or implementation skeleton with omitted storage logic; not a runnable implementation."
+  },
+  "site/content/go-ublk/backends.md:4": {
+    "language": "go",
+    "sha256": "1505fa8b79b70f5ef30736c706921de6d2c61d2945026164a756228aa4b95ff2",
+    "role": "run-go",
+    "reason": "Actual fenced source compiled and executed in a regular-file or type-contract harness.",
+    "harness": "scripts/desk/fixtures/zero-copy.go.tmpl",
+    "stdout": "PASS descriptor accessor: same scratch file, base 0; kernel path unrun\n"
+  },
+  "site/content/go-ublk/backends.md:5": {
+    "language": "go",
+    "sha256": "c1cfdc03f95eac6eaf2965919b185283acbbf9ae02767a05efeff6180d1ff55b",
+    "role": "kernel",
+    "reason": "Kernel Request callback excerpt requires an engine-owned request; constructing a detached Request is invalid. UNRUN."
+  },
+  "site/content/go-ublk/backends.md:6": {
+    "language": "go",
+    "sha256": "dbb4c9c5dfb27d27b4cf47f18c8c84c5064a9ccde741a9b0808ffbc7dedfc5bc",
+    "role": "run-go",
+    "reason": "Actual fenced source compiled and executed in a regular-file or type-contract harness.",
+    "harness": "scripts/desk/fixtures/backend.go.tmpl",
+    "stdout": "WRITE offset=8192 length=4096\nFLUSH observed file Sync and propagated injected error\nREAD offset=8192 matches 4096 fixed bytes\nPASS file backend: zero fill, discard, close and flush error\n"
+  },
+  "site/content/go-ublk/configuration.md:1": {
+    "language": "go",
+    "sha256": "63ef2442debb65842ab7f14dc61f816563c36576b57f6d2104254fcdb5ef4bf4",
+    "role": "kernel",
+    "reason": "Device lifecycle/recovery excerpt requires a kernel device and application context. UNRUN."
+  },
+  "site/content/go-ublk/configuration.md:2": {
+    "language": "go",
+    "sha256": "36ab8dfd85c64b542afd7c03be734dfc837382d39edcc11829825349aa42f5ff",
+    "role": "run-go",
+    "reason": "Actual fenced source compiled and executed in a regular-file or type-contract harness.",
+    "harness": "scripts/desk/fixtures/options.go.tmpl",
+    "stdout": "PASS options fields and duration match source\n"
+  },
+  "site/content/go-ublk/deployment.md:1": {
+    "language": "ini",
+    "sha256": "a1d0d4a10455419f4039ab0c9e8f02b14b6806c842e06656ed955f6969547037",
+    "role": "illustration",
+    "reason": "Declarative configuration, tree, diagnostic output or worked protocol diagram. UNRUN."
+  },
+  "site/content/go-ublk/deployment.md:2": {
+    "language": "ini",
+    "sha256": "cacb1d4102ca9eceee060bc4e4427735f376bd3317e156f00fcb6c2a594b69cc",
+    "role": "illustration",
+    "reason": "Declarative configuration, tree, diagnostic output or worked protocol diagram. UNRUN."
+  },
+  "site/content/go-ublk/deployment.md:3": {
+    "language": "go",
+    "sha256": "bc5ac7e0cbb2a9e010fb183c0b0142fe93c5bf7a717bc918b43767192665f1bf",
+    "role": "kernel",
+    "reason": "Device lifecycle/recovery excerpt requires a kernel device and application context. UNRUN."
+  },
+  "site/content/go-ublk/getting-started.md:1": {
+    "language": "sh",
+    "sha256": "24505070cb7b5c16236c73988af05e57d302579ce77be023c894563283d7a4b7",
+    "role": "guest",
+    "reason": "Guest/kernel operational recipe (may mix build and VM commands); UNRUN, no syntax check counts as execution."
+  },
+  "site/content/go-ublk/getting-started.md:2": {
+    "role": "network",
+    "reason": "Public network installation/source acquisition; UNRUN by the offline check.",
+    "language": "sh",
+    "sha256": "4d3df9448a5e447175b0a3403aa835cf1b5928c39136431dfdd794df75a271f2"
+  },
+  "site/content/go-ublk/getting-started.md:3": {
+    "language": "sh",
+    "sha256": "37e39d178683cd940ef44b1127f1d2a0345ccba66e2c883744aa74a718406401",
+    "role": "run-shell",
+    "reason": "Device-free shell example with explicit stdout and/or artifact oracle.",
+    "stdout_patterns": [
+      "^offline import: FLUSH$"
+    ]
+  },
+  "site/content/go-ublk/getting-started.md:4": {
+    "language": "go",
+    "sha256": "2946dd3adab98212d2f7c1a42e7da7bd7a48d9b13d0f0bbf7e775924e65485a7",
+    "role": "kernel",
+    "reason": "Complete server creates a kernel device; compile only, main is UNRUN.",
+    "compile": true
+  },
+  "site/content/go-ublk/getting-started.md:5": {
+    "language": "sh",
+    "sha256": "6cb13e76e154c4ca0983fca34f933b2977aa6aaea6f4583544ee3c98c4e38f5e",
+    "role": "guest",
+    "reason": "Guest/kernel operational recipe (may mix build and VM commands); UNRUN, no syntax check counts as execution."
+  },
+  "site/content/go-ublk/getting-started.md:6": {
+    "language": "sh",
+    "sha256": "3571b15b51a40d6fae25692016ae3b1907d58a0c45611ef0f148a446a6332e2d",
+    "role": "guest",
+    "reason": "Guest/kernel operational recipe (may mix build and VM commands); UNRUN, no syntax check counts as execution."
+  },
+  "site/content/go-ublk/getting-started.md:7": {
+    "role": "network",
+    "reason": "Public network installation/source acquisition; UNRUN by the offline check.",
+    "language": "sh",
+    "sha256": "720f5346db6f5ec8b1a05871bcc6fa7e81045d9d6fd7aee8faccd18c3c4c1759"
+  },
+  "site/content/go-ublk/getting-started.md:8": {
+    "language": "sh",
+    "sha256": "708bdb8b3be5008b0dc296f13881cef97435af8e80550d4135001a47566cddcc",
+    "role": "run-shell",
+    "reason": "Device-free shell example with explicit stdout and/or artifact oracle.",
+    "stdout_patterns": [
+      "^PASS serving binaries built; entry points unrun$"
+    ]
+  },
+  "site/content/go-ublk/getting-started.md:9": {
+    "language": "sh",
+    "sha256": "d0f20d4d0f7b0f9e4d9a6c0c9b4d370b53bef49493cd22a0e228e719e909b5b5",
+    "role": "guest",
+    "reason": "Guest/kernel operational recipe (may mix build and VM commands); UNRUN, no syntax check counts as execution."
+  },
+  "site/content/go-ublk/getting-started.md:10": {
+    "language": "sh",
+    "sha256": "93ec90087a87e11970e0e14f904c4af590a6cd7e39245491b4fb4db3dade3308",
+    "role": "guest",
+    "reason": "Guest/kernel operational recipe (may mix build and VM commands); UNRUN, no syntax check counts as execution."
+  },
+  "site/content/go-ublk/getting-started.md:11": {
+    "language": "sh",
+    "sha256": "e71f3f582a7690d20ef3c09305c46b182a4e89467a34071fac15fdd67e2a2e83",
+    "role": "guest",
+    "reason": "Guest/kernel operational recipe (may mix build and VM commands); UNRUN, no syntax check counts as execution."
+  },
+  "site/content/go-ublk/getting-started.md:12": {
+    "language": "go",
+    "sha256": "714a15611dae0f005e6b4f98061ab4163b989c0309e5e6eefc67f2b001fef0ec",
+    "role": "kernel",
+    "reason": "Device lifecycle/recovery excerpt requires a kernel device and application context. UNRUN."
+  },
+  "site/content/go-ublk/lifecycle.md:1": {
+    "language": "text",
+    "sha256": "49047336a6f37bc23bd59b59d18fb7bfea8ac64643f323a56f47e4b1be98e863",
+    "role": "illustration",
+    "reason": "Declarative configuration, tree, diagnostic output or worked protocol diagram. UNRUN."
+  },
+  "site/content/go-ublk/lifecycle.md:2": {
+    "language": "go",
+    "sha256": "368e11acc32a4e45c95b1fb29c3f9ccae88e0581e523c3378351731116275c47",
+    "role": "kernel",
+    "reason": "Device lifecycle/recovery excerpt requires a kernel device and application context. UNRUN."
+  },
+  "site/content/go-ublk/lifecycle.md:3": {
+    "language": "go",
+    "sha256": "ee13f1af0ee787a7bf732094d2156b1d9283dad407bd6e65ce12b9cc42aa6466",
+    "role": "kernel",
+    "reason": "Device lifecycle/recovery excerpt requires a kernel device and application context. UNRUN."
+  },
+  "site/content/go-ublk/source-installation.md:1": {
+    "language": "sh",
+    "sha256": "6dbc8019d973d8710430ea23e992d50024b4878b4de81bdab67a282797e23a50",
+    "role": "run-shell",
+    "reason": "Device-free shell example with explicit stdout and/or artifact oracle.",
+    "stdout_patterns": [
+      "^[a-f0-9]{40}$",
+      "go version go1.27.3",
+      "all modules verified",
+      "ok\\s+github.com/ehrlich-b/go-ublk/examples/ublk-loop",
+      "ok\\s+github.com/ehrlich-b/go-ublk/examples/ublk-mem",
+      "ok\\s+github.com/ehrlich-b/go-ublk/examples/ublk-snapshot"
+    ]
+  },
+  "site/content/go-ublk/testing.md:1": {
+    "role": "run-shell",
+    "reason": "Device-free Linux unit tests with independent package success oracle.",
+    "stdout_patterns": [
+      "^ok[ \\t]+github.com/ehrlich-b/go-ublk(?:[ \\t]|$)"
+    ],
+    "language": "sh",
+    "sha256": "09ad2639a1450cc8749446325a8bb55d151b9d76d27207785bd8fcbaf46ecd3d"
+  },
+  "site/content/go-ublk/testing.md:2": {
+    "role": "guest",
+    "reason": "VM/kernel operational commands require a disposable guest; UNRUN.",
+    "language": "sh",
+    "sha256": "243695e9fd2223368593b7c74a784a719cfa313b6281625a32e979d63e9b968f"
+  },
+  "site/content/guide/batch-io.md:1": {
+    "language": "c",
+    "sha256": "96cc7d8691314c8cc71c48e7ec3fd426a99691d8e0a1e2caa122a95fca3d7aee",
+    "role": "declaration",
+    "reason": "Kernel UAPI declaration or protocol pseudocode, not lib-ublk source or a standalone executable. UNRUN."
+  },
+  "site/content/guide/batch-io.md:2": {
+    "language": "c",
+    "sha256": "cf14a19af027de54f29a9b75e4b516c287c933c08c12122e5bc22766ad9e6f33",
+    "role": "declaration",
+    "reason": "Kernel UAPI declaration or protocol pseudocode, not lib-ublk source or a standalone executable. UNRUN."
+  },
+  "site/content/guide/batch-io.md:3": {
+    "language": "c",
+    "sha256": "41df19ad0861367f28689bf4bbe1e73bc49351931e59249764a5d86c0aabe3d0",
+    "role": "declaration",
+    "reason": "Kernel UAPI declaration or protocol pseudocode, not lib-ublk source or a standalone executable. UNRUN."
+  },
+  "site/content/guide/batch-io.md:4": {
+    "language": "c",
+    "sha256": "8a42f4285d39cc7638f2f81a4e46ad7d33865aef402a603c7d42d540f22284cc",
+    "role": "declaration",
+    "reason": "Kernel UAPI declaration or protocol pseudocode, not lib-ublk source or a standalone executable. UNRUN."
+  },
+  "site/content/guide/batch-io.md:5": {
+    "language": "c",
+    "sha256": "8a5aa5ad3b6fe0149c451767c1e27a214b67a86dfe9e7b6547b7666b564dcf0e",
+    "role": "declaration",
+    "reason": "Kernel UAPI declaration or protocol pseudocode, not lib-ublk source or a standalone executable. UNRUN."
+  },
+  "site/content/guide/control-plane.md:1": {
+    "language": "text",
+    "sha256": "4f24f67d41a7312f037a5d1ce05e2ec038c81ea7a64f2e5493372783b8d04a69",
+    "role": "illustration",
+    "reason": "Declarative configuration, tree, diagnostic output or worked protocol diagram. UNRUN."
+  },
+  "site/content/guide/control-plane.md:2": {
+    "language": "c",
+    "sha256": "c402a067efdcec2d1ae6aa46e1dd772d43d24c252cb4f64551abda7359b70804",
+    "role": "declaration",
+    "reason": "Kernel UAPI declaration or protocol pseudocode, not lib-ublk source or a standalone executable. UNRUN."
+  },
+  "site/content/guide/data-copy.md:1": {
+    "language": "text",
+    "sha256": "651398f7e518845faaed7c12e7d010b71112a6b42baaf59ca0637ba81ecb4888",
+    "role": "illustration",
+    "reason": "Declarative configuration, tree, diagnostic output or worked protocol diagram. UNRUN."
+  },
+  "site/content/guide/data-copy.md:2": {
+    "language": "c",
+    "sha256": "579cc4cf3887489f4d5552fbed648c973a829b330a0d84e763271d992f6ff69b",
+    "role": "declaration",
+    "reason": "Kernel UAPI declaration or protocol pseudocode, not lib-ublk source or a standalone executable. UNRUN."
+  },
+  "site/content/guide/data-copy.md:3": {
+    "language": "c",
+    "sha256": "21964c3c4e09f769add80b517e0f68f137f72d8e76ce2128ffffabb1f73542fb",
+    "role": "declaration",
+    "reason": "Kernel UAPI declaration or protocol pseudocode, not lib-ublk source or a standalone executable. UNRUN."
+  },
+  "site/content/guide/data-copy.md:4": {
+    "language": "text",
+    "sha256": "3853881e7e562578e82eeb1422b5dc82b6645020d2d890eb55de1bf95206447f",
+    "role": "illustration",
+    "reason": "Declarative configuration, tree, diagnostic output or worked protocol diagram. UNRUN."
+  },
+  "site/content/guide/data-copy.md:5": {
+    "language": "c",
+    "sha256": "03b5eab93058343ab642902f68731806b57c12c6b71a2b6b3c99b241e9cb226a",
+    "role": "declaration",
+    "reason": "Kernel UAPI declaration or protocol pseudocode, not lib-ublk source or a standalone executable. UNRUN."
+  },
+  "site/content/guide/data-copy.md:6": {
+    "language": "c",
+    "sha256": "a759fa95edf227f12c2430fafe429cc4404f9a342678ebc0f80458e81a8c90fc",
+    "role": "declaration",
+    "reason": "Kernel UAPI declaration or protocol pseudocode, not lib-ublk source or a standalone executable. UNRUN."
+  },
+  "site/content/guide/data-copy.md:7": {
+    "language": "c",
+    "sha256": "acab40cf145bcc72b3e68941c42d5d0da7e7a1ca6f8b3a1723c0a5c219f2f174",
+    "role": "declaration",
+    "reason": "Kernel UAPI declaration or protocol pseudocode, not lib-ublk source or a standalone executable. UNRUN."
+  },
+  "site/content/guide/data-plane.md:1": {
+    "language": "c",
+    "sha256": "a800e2ea7015f2fb87a945646f16dcf47941096167c25adf40f56630e1fa59a9",
+    "role": "declaration",
+    "reason": "Kernel UAPI declaration or protocol pseudocode, not lib-ublk source or a standalone executable. UNRUN."
+  },
+  "site/content/guide/data-plane.md:2": {
+    "language": "c",
+    "sha256": "588d4125b86439ff8bc5f63e15b82995ff0aebb53f2806029b0247d9febff3bb",
+    "role": "declaration",
+    "reason": "Kernel UAPI declaration or protocol pseudocode, not lib-ublk source or a standalone executable. UNRUN."
+  },
+  "site/content/guide/data-plane.md:3": {
+    "language": "c",
+    "sha256": "fc93946f669c6bcbb184e6b86c60bc0c5306201c78734baad456d0a66e70cd95",
+    "role": "declaration",
+    "reason": "Kernel UAPI declaration or protocol pseudocode, not lib-ublk source or a standalone executable. UNRUN."
+  },
+  "site/content/guide/data-plane.md:4": {
+    "language": "c",
+    "sha256": "5761559fe2c2c7d9d67df64ec2425f5f26ef0e12302480b22dca774c7132d6dd",
+    "role": "declaration",
+    "reason": "Kernel UAPI declaration or protocol pseudocode, not lib-ublk source or a standalone executable. UNRUN."
+  },
+  "site/content/guide/features.md:1": {
+    "language": "c",
+    "sha256": "4c0c178e1c45ed17b72a4a33dfa6ed2c1957d3e74e61fda7dbeb11230016dd0a",
+    "role": "declaration",
+    "reason": "Kernel UAPI declaration or protocol pseudocode, not lib-ublk source or a standalone executable. UNRUN."
+  },
+  "site/content/guide/integrity.md:1": {
+    "language": "c",
+    "sha256": "1766da3a5e1728fbd24e17cdc9da9cb6923c6d4bb90e70bbdd48dcfd464b67eb",
+    "role": "declaration",
+    "reason": "Kernel UAPI declaration or protocol pseudocode, not lib-ublk source or a standalone executable. UNRUN."
+  },
+  "site/content/guide/integrity.md:2": {
+    "language": "c",
+    "sha256": "453b34e5c6d4a2847173f8d75ae9cc65d9a11efaa1d7456c6834b341485f85de",
+    "role": "declaration",
+    "reason": "Kernel UAPI declaration or protocol pseudocode, not lib-ublk source or a standalone executable. UNRUN."
+  },
+  "site/content/guide/io-operations.md:1": {
+    "language": "c",
+    "sha256": "49fd4319811f40051e3f52f4382cf40dc3c3868d3e73147341b5212cfef6dbd8",
+    "role": "declaration",
+    "reason": "Kernel UAPI declaration or protocol pseudocode, not lib-ublk source or a standalone executable. UNRUN."
+  },
+  "site/content/guide/kernel-bugs.md:1": {
+    "role": "host",
+    "reason": "Running-kernel package diagnostic needs the target Ubuntu host and network; UNRUN by the offline check.",
+    "language": "sh",
+    "sha256": "38d4c62a17b2eb57a027eee867c063b4bbd864b2d98af407240c3dfa67cf5dcc"
+  },
+  "site/content/guide/kernel-bugs.md:2": {
+    "language": "sh",
+    "sha256": "b6ecd10bddae1874414efa694a5454a073e9ded0a0dcbc644f4f7d0fa6443fc1",
+    "role": "run-shell",
+    "reason": "Device-free shell example with explicit stdout and/or artifact oracle.",
+    "stdout": "matching fixes: 1\n"
+  },
+  "site/content/guide/kernel-bugs.md:3": {
+    "language": "text",
+    "sha256": "ee304145a8af95f8d4402727495150bc664875ff711b736607b48e14fa05537b",
+    "role": "illustration",
+    "reason": "Declarative configuration, tree, diagnostic output or worked protocol diagram. UNRUN."
+  },
+  "site/content/guide/kernel-bugs.md:4": {
+    "language": "text",
+    "sha256": "82c1495f8680ab6bb9d2ee088684668261777f072464bf2f43fbf97e025ad18b",
+    "role": "illustration",
+    "reason": "Declarative configuration, tree, diagnostic output or worked protocol diagram. UNRUN."
+  },
+  "site/content/guide/parameters.md:1": {
+    "language": "c",
+    "sha256": "02cdf3d4f3b1b1accfb5886ea76f77868ff024e994791cd009cbcff619103d9d",
+    "role": "declaration",
+    "reason": "Kernel UAPI declaration or protocol pseudocode, not lib-ublk source or a standalone executable. UNRUN."
+  },
+  "site/content/guide/parameters.md:2": {
+    "language": "c",
+    "sha256": "86748f1928a0d19bc9ba85dee68278d372c8c13c44a29b011bf56e6a9d67fad0",
+    "role": "declaration",
+    "reason": "Kernel UAPI declaration or protocol pseudocode, not lib-ublk source or a standalone executable. UNRUN."
+  },
+  "site/content/guide/parameters.md:3": {
+    "language": "c",
+    "sha256": "bf6a0a230ad0edf6b16c34e18100a0459a6120a4f3378dedc49fbb17d15e33f4",
+    "role": "declaration",
+    "reason": "Kernel UAPI declaration or protocol pseudocode, not lib-ublk source or a standalone executable. UNRUN."
+  },
+  "site/content/guide/parameters.md:4": {
+    "language": "c",
+    "sha256": "e254d346c22ce90c8256ddc4d45d40ef18982617e5be29c3f3b025d620931765",
+    "role": "declaration",
+    "reason": "Kernel UAPI declaration or protocol pseudocode, not lib-ublk source or a standalone executable. UNRUN."
+  },
+  "site/content/guide/parameters.md:5": {
+    "language": "c",
+    "sha256": "5ce201a93cfff181e7843b6766db8e7a7702e131aaf9c79088d9b4d134651a44",
+    "role": "declaration",
+    "reason": "Kernel UAPI declaration or protocol pseudocode, not lib-ublk source or a standalone executable. UNRUN."
+  },
+  "site/content/guide/parameters.md:6": {
+    "language": "c",
+    "sha256": "091335f57399fd86d63935b2e7830f70ad12777e4be1607856e3fd0d567601d9",
+    "role": "declaration",
+    "reason": "Kernel UAPI declaration or protocol pseudocode, not lib-ublk source or a standalone executable. UNRUN."
+  },
+  "site/content/guide/parameters.md:7": {
+    "language": "c",
+    "sha256": "a009ea8e5a6d949de8589674589efcfbbdca9a0dd740f9521cb2ba5301170307",
+    "role": "declaration",
+    "reason": "Kernel UAPI declaration or protocol pseudocode, not lib-ublk source or a standalone executable. UNRUN."
+  },
+  "site/content/guide/parameters.md:8": {
+    "language": "c",
+    "sha256": "5da21d0a606ada2a5573eedba328003b16432e4f531df6ab8c59834f1f96d91d",
+    "role": "declaration",
+    "reason": "Kernel UAPI declaration or protocol pseudocode, not lib-ublk source or a standalone executable. UNRUN."
+  },
+  "site/content/guide/parameters.md:9": {
+    "language": "c",
+    "sha256": "8f42cb307a7c0045e51b414fa8a140f648860ce4adcda931282cb04385de8e6f",
+    "role": "declaration",
+    "reason": "Kernel UAPI declaration or protocol pseudocode, not lib-ublk source or a standalone executable. UNRUN."
+  },
+  "site/content/guide/recovery.md:1": {
+    "language": "c",
+    "sha256": "8d82749446018124e717907acedd0a021b22d3ed1eaf6d96741b4d8afef035f5",
+    "role": "declaration",
+    "reason": "Kernel UAPI declaration or protocol pseudocode, not lib-ublk source or a standalone executable. UNRUN."
+  },
+  "site/content/guide/unprivileged.md:1": {
+    "language": "text",
+    "sha256": "8d3f7d1bbc2ccbd35f3a8805149a15463df439cbed116210bd5d48d6f95d0495",
+    "role": "illustration",
+    "reason": "Declarative configuration, tree, diagnostic output or worked protocol diagram. UNRUN."
+  },
+  "site/content/guide/unprivileged.md:2": {
+    "language": "text",
+    "sha256": "7cd2f2408ff29347091b6c26593d448fbfdac8a5fde4bacd861efe98d24d4a44",
+    "role": "illustration",
+    "reason": "Declarative configuration, tree, diagnostic output or worked protocol diagram. UNRUN."
+  },
+  "site/content/guide/unprivileged.md:3": {
+    "language": "c",
+    "sha256": "beee0514cc7557e620724ac8cb74114e753165119af646c454ba31eaa9b18c51",
+    "role": "declaration",
+    "reason": "Kernel UAPI declaration or protocol pseudocode, not lib-ublk source or a standalone executable. UNRUN."
+  },
+  "site/content/guide/zoned.md:1": {
+    "language": "c",
+    "sha256": "52d47bace69ff2a05646e42e94c0eb92e8e1b6cd9e7bbf36ac10cebef66683a4",
+    "role": "declaration",
+    "reason": "Kernel UAPI declaration or protocol pseudocode, not lib-ublk source or a standalone executable. UNRUN."
+  },
+  "site/content/guide/zoned.md:2": {
+    "language": "c",
+    "sha256": "881f435d7750a77e55ca2da3e3ddef0d69f3ddd8bfd42723eba78163c1e5484a",
+    "role": "declaration",
+    "reason": "Kernel UAPI declaration or protocol pseudocode, not lib-ublk source or a standalone executable. UNRUN."
+  },
+  "site/content/guide/zoned.md:3": {
+    "language": "c",
+    "sha256": "566a733abdb042a8d6a0dffc48ae355bc707e505918bc9343d78ae79410ab77d",
+    "role": "declaration",
+    "reason": "Kernel UAPI declaration or protocol pseudocode, not lib-ublk source or a standalone executable. UNRUN."
+  },
+  "site/content/learn/walkthrough.md:1": {
+    "language": "sh",
+    "sha256": "1c9a6f91623fa2651d2c8713964b83f18f58165da43113a9c49d2a1f61d34a95",
+    "role": "run-shell",
+    "reason": "Device-free shell example with explicit stdout and/or artifact oracle.",
+    "stdout_patterns": [
+      "--- PASS: TestLoopRoundTrip",
+      "--- PASS: TestFlush",
+      "--- PASS: TestCloseSyncsDataToDisk",
+      "--- PASS: TestSyncWritesO_DSYNC"
+    ]
+  },
+  "site/content/learn/walkthrough.md:2": {
+    "language": "sh",
+    "sha256": "6b5518d00a922f0a6f1a3d47450cf68a208a052c2e6da874472630a3c064b467",
+    "role": "run-shell",
+    "reason": "Device-free shell example with explicit stdout and/or artifact oracle.",
+    "artifacts": "compression",
+    "stdout_patterns": [
+      "mismatches=0",
+      "ok\\s+github.com/ehrlich-b/go-ublk/examples/ublk-mem"
+    ]
+  },
+  "site/content/learn/walkthrough.md:3": {
+    "language": "sh",
+    "sha256": "a2fcbfe3a64ea71eeead340f40b1dcb95a2abe8225f17a2a4487bfd1c0b76467",
+    "role": "run-shell",
+    "reason": "Device-free shell example with explicit stdout and/or artifact oracle.",
+    "artifacts": "snapshots",
+    "stdout_patterns": [
+      "4 changed blocks",
+      "3 changed blocks",
+      "ok\\s+github.com/ehrlich-b/go-ublk/examples/ublk-snapshot"
+    ]
+  },
+  "site/content/learn/walkthrough.md:4": {
+    "language": "sh",
+    "sha256": "a60d3cdaa92c50d8abe9802af17af23b350910bb1fc316ca2b49ef454196c65a",
+    "role": "run-shell",
+    "reason": "Device-free shell example with explicit stdout and/or artifact oracle.",
+    "artifacts": "site",
+    "stdout_patterns": [
+      "checked \\d+ pages: 0 problem\\(s\\)"
+    ]
+  },
+  "test/matrix/README.md:1": {
+    "language": "make",
+    "sha256": "c749a6d5b923a5b2014907aaeed8bfca58157b9daabc4b267bb81d42aaddf1a1",
+    "role": "illustration",
+    "reason": "Declarative configuration, tree, diagnostic output or worked protocol diagram. UNRUN."
+  },
+  "test/matrix/README.md:2": {
+    "language": "bash",
+    "sha256": "59cbecdf7686e49bd8edd3fa585f2335c8a2bfa293ae3b7bef2d9c94557ea512",
+    "role": "guest",
+    "reason": "Guest/kernel operational recipe (may mix build and VM commands); UNRUN, no syntax check counts as execution."
+  },
+  "test/matrix/README.md:3": {
+    "language": "bash",
+    "sha256": "324972bbaadefc8b703a225910e72c7b4f9a39bc1e906f925af26ae910beb8c0",
+    "role": "guest",
+    "reason": "Guest/kernel operational recipe (may mix build and VM commands); UNRUN, no syntax check counts as execution."
+  },
+  "test/matrix/README.md:4": {
+    "language": "bash",
+    "sha256": "ac67717ab04c329da612d51672c37ecc861d6e8d0212e264a78484c529f09a31",
+    "role": "guest",
+    "reason": "Guest/kernel operational recipe (may mix build and VM commands); UNRUN, no syntax check counts as execution."
+  },
+  "test/matrix/full-distro/README.md:1": {
+    "language": "bash",
+    "sha256": "8941d3cdf6427351ec88f98c276b608fe11b2c405071451b9f26544bd95adcde",
+    "role": "guest",
+    "reason": "Guest/kernel operational recipe (may mix build and VM commands); UNRUN, no syntax check counts as execution."
+  },
+  "test/matrix/results/evidence-11f8769/summary.md:1": {
+    "language": "",
+    "sha256": "03721e9bd162ed68e5ce47ffafca8fa318377f54f4b9052722e917328531e787",
+    "role": "illustration",
+    "reason": "Declarative configuration, tree, diagnostic output or worked protocol diagram. UNRUN."
+  },
+  "test/matrix/results/evidence-11f8769/summary.md:2": {
+    "language": "",
+    "sha256": "b401e8b3b3782a63bf8c1383c37a523695e6288edce166d2050f595469da7b96",
+    "role": "illustration",
+    "reason": "Declarative configuration, tree, diagnostic output or worked protocol diagram. UNRUN."
+  },
+  "test/matrix/results/evidence-11f8769/summary.md:3": {
+    "language": "",
+    "sha256": "6f1446d46861e410eaf2ca7be087c48aabf7ed5e7f34a620df033a07b6147846",
+    "role": "illustration",
+    "reason": "Declarative configuration, tree, diagnostic output or worked protocol diagram. UNRUN."
+  },
+  "test/matrix/results/evidence-restart-after-stop/summary.md:1": {
+    "language": "",
+    "sha256": "2f57a70925fe66c4489c558d0e380f3dbd2ee46e66b86cf42ec2df3abe2becb8",
+    "role": "illustration",
+    "reason": "Declarative configuration, tree, diagnostic output or worked protocol diagram. UNRUN."
+  },
+  "test/matrix/results/evidence-restart-after-stop/summary.md:2": {
+    "language": "",
+    "sha256": "96394c3b52ce49279c466fc83034f4c6c6d844a0279353ec667fbc57a942b419",
+    "role": "illustration",
+    "reason": "Declarative configuration, tree, diagnostic output or worked protocol diagram. UNRUN."
+  },
+  "test/matrix/results/evidence-restart-after-stop/summary.md:3": {
+    "language": "",
+    "sha256": "c7f863ee913970abbec0178bf450b0a895e43b420e45ec08dbf05f9e07d633c4",
+    "role": "illustration",
+    "reason": "Declarative configuration, tree, diagnostic output or worked protocol diagram. UNRUN."
+  },
+  "test/matrix/results/evidence-restart-after-stop/summary.md:4": {
+    "language": "",
+    "sha256": "a0aa8fc2e44a0172dc67f2bc2ad0359c4128ece0d1fd9ac14ecdbcc066578998",
+    "role": "illustration",
+    "reason": "Declarative configuration, tree, diagnostic output or worked protocol diagram. UNRUN."
+  },
+  "test/matrix/results/evidence-restart-after-stop/summary.md:5": {
+    "language": "",
+    "sha256": "625b74933d5678c0052cdefded39089fe4318c27f5e91f5adb2f5fc64c9f1f46",
+    "role": "illustration",
+    "reason": "Declarative configuration, tree, diagnostic output or worked protocol diagram. UNRUN."
+  },
+  "test/matrix/results/evidence-restart-after-stop/summary.md:6": {
+    "language": "",
+    "sha256": "3dc99e2f9dac4e0e86f0edd9da38cbe0fd0c2dee1dbd31208676b6f4280cc13d",
+    "role": "illustration",
+    "reason": "Declarative configuration, tree, diagnostic output or worked protocol diagram. UNRUN."
+  },
+  "test/matrix/results/evidence-restart-after-stop/summary.md:7": {
+    "language": "",
+    "sha256": "9c82906c8547589738dda42e80f435af44eb7e63a112eb6590e5a07a4556ca07",
+    "role": "illustration",
+    "reason": "Declarative configuration, tree, diagnostic output or worked protocol diagram. UNRUN."
+  },
+  "test/matrix/results/evidence-restart-after-stop/summary.md:8": {
+    "language": "",
+    "sha256": "6a835b9d4cc9265dda69d42cc144eea39f0ee9f4cdee7251e7b35421ddb5f883",
+    "role": "illustration",
+    "reason": "Declarative configuration, tree, diagnostic output or worked protocol diagram. UNRUN."
+  },
+  "test/matrix/results/evidence-restart-after-stop/summary.md:9": {
+    "language": "",
+    "sha256": "5bf1e1addb5f6f5b4ad111d0b676830aff4d0e0a67b79555a678775f540be9a4",
+    "role": "illustration",
+    "reason": "Declarative configuration, tree, diagnostic output or worked protocol diagram. UNRUN."
+  },
+  "test/matrix/results/evidence-restart-after-stop/summary.md:10": {
+    "language": "",
+    "sha256": "18c0973d3bfc99e1973bc679f39a28ae3b48ee14f8b5296264663afe2f230a55",
+    "role": "illustration",
+    "reason": "Declarative configuration, tree, diagnostic output or worked protocol diagram. UNRUN."
+  },
+  "test/matrix/results/evidence-restart-after-stop/summary.md:11": {
+    "language": "",
+    "sha256": "db970c853db3655ab94e90c9c5d732fb08caaac11f7656f43ba3c2ecfc17bd2c",
+    "role": "illustration",
+    "reason": "Declarative configuration, tree, diagnostic output or worked protocol diagram. UNRUN."
+  },
+  "test/matrix/results/evidence-restart-after-stop/summary.md:12": {
+    "language": "",
+    "sha256": "88deacd9f72ebc2d5d1d21c06ed73984eed9f8eed77680685685e44a42a0705d",
+    "role": "illustration",
+    "reason": "Declarative configuration, tree, diagnostic output or worked protocol diagram. UNRUN."
+  },
+  "test/matrix/results/evidence-restart-after-stop/summary.md:13": {
+    "language": "",
+    "sha256": "8513eddc28a5ffd39d974d4cc89c2aadc582ab9f800789e882b8012f3763579c",
+    "role": "illustration",
+    "reason": "Declarative configuration, tree, diagnostic output or worked protocol diagram. UNRUN."
+  },
+  "test/matrix/results/evidence-restart-after-stop/summary.md:14": {
+    "language": "",
+    "sha256": "89f6839f6ce20ecff7ca867f73276a3e9d4d605d48af1a1237ae09cb8f4ca604",
+    "role": "illustration",
+    "reason": "Declarative configuration, tree, diagnostic output or worked protocol diagram. UNRUN."
+  },
+  "test/matrix/results/summary.md:1": {
+    "language": "",
+    "sha256": "542123c1c868d49279a3a1dfd02a9c6d92aebf6f0234ab6932e676fb46af54b0",
+    "role": "illustration",
+    "reason": "Declarative configuration, tree, diagnostic output or worked protocol diagram. UNRUN."
+  },
+  "test/matrix/results/targeted/summary.md:1": {
+    "language": "",
+    "sha256": "f87e1d79f2733f8691530d9b00d5352fc6e47b432cf89a7e5c23e2206a5db7e3",
+    "role": "illustration",
+    "reason": "Declarative configuration, tree, diagnostic output or worked protocol diagram. UNRUN."
+  },
+  "test/matrix/results/targeted/summary.md:2": {
+    "language": "",
+    "sha256": "800ed664d1d44e10e31b28a8927c91413a6c17d80883e28584db4bc8857f8275",
+    "role": "illustration",
+    "reason": "Declarative configuration, tree, diagnostic output or worked protocol diagram. UNRUN."
+  }
+}

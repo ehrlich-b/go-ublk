@@ -118,6 +118,8 @@ Removes `/dev/ublkbN` and returns the device to `UBLK_S_DEV_DEAD`. Internally th
 
 The safe shutdown order for a server is therefore:
 
+**Unrun reference excerpt.** This is a declaration, sketch or sample output, rather than a standalone program.
+
 ```text
 STOP_DEV            (queues still serving; returns after the drain)
 stop queue threads  (their fetches complete with -ENODEV)
@@ -181,6 +183,8 @@ A stopped device cannot be started again. `STOP_DEV` does not reset the queues: 
 ## Putting it together
 
 A minimal server's control thread, error handling elided:
+
+**Unrun reference excerpt.** This is a declaration, sketch or sample output, rather than a standalone program.
 
 ```c
 int ctrl = open("/dev/ublk-control", O_RDWR);

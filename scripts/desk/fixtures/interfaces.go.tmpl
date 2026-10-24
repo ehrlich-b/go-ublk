@@ -1,0 +1,11 @@
+package main
+import("fmt"; ublk "github.com/ehrlich-b/go-ublk")
+// DOCS_SNIPPET
+// Bidirectional compile-time checks against the current library declarations.
+var _ Backend = (ublk.Backend)(nil)
+var _ ublk.Backend = (Backend)(nil)
+var _ DiscardBackend = (ublk.DiscardBackend)(nil)
+var _ ublk.DiscardBackend = (DiscardBackend)(nil)
+var _ WriteZeroesBackend = (ublk.WriteZeroesBackend)(nil)
+var _ ublk.WriteZeroesBackend = (WriteZeroesBackend)(nil)
+func main(){fmt.Println("PASS backend interface method sets match source")}

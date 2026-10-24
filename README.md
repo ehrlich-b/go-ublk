@@ -41,6 +41,8 @@ itself and the go-ublk reference.
 
 ## Quick start
 
+**Unrun kernel/guest example.** The offline documentation check does not execute this recipe.
+
 ```go
 package main
 
@@ -96,6 +98,8 @@ func main() {
 }
 ```
 
+**Unrun kernel/guest example.** The offline documentation check does not execute this recipe.
+
 ```sh
 sudo modprobe ublk_drv
 go build -o ramdisk . && sudo ./ramdisk
@@ -103,6 +107,8 @@ go build -o ramdisk . && sudo ./ramdisk
 ```
 
 Survive restarts with recovery:
+
+**Unrun kernel/guest example.** The offline documentation check does not execute this recipe.
 
 ```go
 params.Recovery = ublk.RecoveryReissue // in-flight I/O is reissued to the next server
@@ -146,6 +152,13 @@ conformance suite — data integrity, every feature, crash recovery, teardown un
 load, chaos — and the [kernel matrix](test/matrix/) boots it under dozens of
 mainline and distribution kernels. Results are on the
 [compatibility page](https://ublk.ehrlich.dev/reference/matrix/).
+
+## Source-edition lessons
+
+The source-edition tutorial starts at `site/content/learn/_index.md`; separate
+go-ublk and lib-ublk sections state verified contracts and unresolved source gaps.
+Run `make desk-docs-check DOCS_SCOPE=go-ublk` with the pinned tools; `make desk-tutorial-check`
+reports the outstanding disposable-guest journey. See the validation page for coverage.
 
 ## License
 

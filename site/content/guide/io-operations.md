@@ -7,6 +7,8 @@ weight: 40
 
 The low eight bits of a descriptor's `op_flags` are the operation; bits 8 to 31 are flags. Which operations a device ever receives is decided by what it advertised in [`SET_PARAMS`](/guide/parameters/): the block layer only sends flushes to a device with a volatile write cache, discards to one with a discard limit, and so on. This chapter lists what can arrive, what each one means, and how to answer it.
 
+**Unrun reference excerpt.** This is a declaration, sketch or sample output, rather than a standalone program.
+
 ```c
 unsigned op    = desc->op_flags & 0xff;   /* ublksrv_get_op()    */
 unsigned flags = desc->op_flags >> 8;     /* ublksrv_get_flags() returns them shifted down */

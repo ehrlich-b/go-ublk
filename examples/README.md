@@ -4,6 +4,8 @@
 
 A backend is anything that can store and retrieve blocks of data. The simplest possible backend is a `/dev/null` equivalent - it accepts writes and returns zeros on read:
 
+**Unrun kernel/guest example.** The offline documentation check does not execute this recipe.
+
 ```go
 package main
 
@@ -42,7 +44,7 @@ func main() {
         log.Fatal(err)
     }
 
-    log.Printf("Device: %s", device.Info().BlockPath)
+    log.Printf("Device: %s", device.Path)
     select {} // Block forever
 }
 ```
@@ -57,6 +59,8 @@ Handle TRIM/discard operations (useful for SSDs and sparse files). Implementing
 it is also what makes the device advertise discard support at all: without it,
 `discard_max_bytes` is 0 and `blkdiscard` reports "operation not supported".
 
+**Unrun implementation sketch.** Storage logic is omitted; this is not a complete backend.
+
 ```go
 func (b *MyBackend) Discard(offset, length int64) error {
     // Mark region as unused, potentially freeing space
@@ -69,6 +73,8 @@ func (b *MyBackend) Discard(offset, length int64) error {
 Zero a range without transferring a buffer of zeros, and likewise what makes the
 device advertise `write_zeroes_max_bytes` at all. Unlike discard, this one is not
 advisory: the range must actually read back as zeros afterwards.
+
+**Unrun implementation sketch.** Storage logic is omitted; this is not a complete backend.
 
 ```go
 func (b *MyBackend) WriteZeroes(offset, length int64) error {
@@ -113,6 +119,8 @@ stores 64KB chunks flate-compressed instead, which shows the block layer cannot
 tell what a backend does with the bytes — 128MB of compressible data fits in
 about 1MB of RAM, and reads back byte-exact.
 
+**Unrun kernel/guest example.** The offline documentation check does not execute this recipe.
+
 ```bash
 make build
 sudo ./bin/ublk-mem --size=512M            # plain RAM disk
@@ -125,6 +133,8 @@ sudo ./bin/ublk-mem --del=all              # reap devices a killed daemon left b
 The backend a real user is more likely to write: positional file I/O, sparse
 allocation, discard that punches holes and actually returns space to the
 filesystem, and an explicit answer to the durability question above.
+
+**Unrun kernel/guest example.** The offline documentation check does not execute this recipe.
 
 ```bash
 make build
@@ -148,10 +158,8 @@ first strands the in-flight requests and hangs teardown on a busy device.
 ### Compression lab — offline, without root
 
 ```sh
-make demo-compression
-# Open build/compression-demo/index.html locally in your browser.
-# Or, after make ublk-mem:
-./bin/ublk-mem --demo --demo-dir=build/compression-demo
+out=${DOCS_EXAMPLE_OUT:-../docs-output}
+nice -n 10 go run -p 2 ./examples/ublk-mem --demo --demo-dir="$out/compression"
 ```
 
 This is an **in-memory backend demo**. It calls the existing RAM and zip backends

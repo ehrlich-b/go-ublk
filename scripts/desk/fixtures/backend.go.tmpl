@@ -1,0 +1,49 @@
+package main
+import (
+ "bytes"
+ "errors"
+ "fmt"
+ "io"
+ "os"
+ "golang.org/x/sys/unix"
+)
+// DOCS_SNIPPET
+// Wrap a real regular file; observe the call and propagate injected Sync errors.
+type observedFile struct {
+ *os.File
+ syncCalls int
+ syncErr error
+}
+func (f *observedFile) Sync() error {
+ f.syncCalls++
+ if f.syncErr != nil { return f.syncErr }
+ return f.File.Sync()
+}
+func must(ok bool) { if !ok { panic("file backend oracle failed") } }
+func main() {
+ f, err := os.CreateTemp("", "docs-backend-"); must(err == nil)
+ defer os.Remove(f.Name())
+ observed := &observedFile{File:f}
+ b := &fileBackend{f:observed, size:16384}
+ must(b.Size() == 16384)
+ // Independent fixed bytes at byte offset 8192 (sector 16).
+ want := bytes.Repeat([]byte{0x5a},4096)
+ n, err := b.WriteAt(want,8192); must(n==4096 && err==nil)
+ fmt.Println("WRITE offset=8192 length=4096")
+ must(b.Flush()==nil && observed.syncCalls==1)
+ sentinel := errors.New("injected Sync failure")
+ observed.syncErr = sentinel
+ must(errors.Is(b.Flush(),sentinel) && observed.syncCalls==2)
+ observed.syncErr = nil
+ fmt.Println("FLUSH observed file Sync and propagated injected error")
+ got:=make([]byte,4096); n,err=b.ReadAt(got,8192)
+ must(n==4096 && err==nil && bytes.Equal(got,want))
+ fmt.Println("READ offset=8192 matches 4096 fixed bytes")
+ // Short underlying file must zero-fill a read past EOF.
+ got=bytes.Repeat([]byte{0xff},4096); n,err=b.ReadAt(got,12288)
+ must(n==4096 && err==nil && bytes.Equal(got,make([]byte,4096)))
+ must(b.Discard(8192,4096)==nil)
+ must(b.Close()==nil)
+ must(b.Flush()!=nil)
+ fmt.Println("PASS file backend: zero fill, discard, close and flush error")
+}

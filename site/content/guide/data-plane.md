@@ -24,6 +24,8 @@ The usual shape is one thread and one io_uring per queue. Two rules constrain it
 
 Each queue has an array of `queue_depth` descriptors that the kernel writes and the server reads through a read-only shared mapping of `/dev/ublkcN`.
 
+**Unrun reference excerpt.** This is a declaration, sketch or sample output, rather than a standalone program.
+
 ```c
 /* include/uapi/linux/ublk_cmd.h */
 struct ublksrv_io_desc {
@@ -38,6 +40,8 @@ struct ublksrv_io_desc {
 ```
 
 Queue *q*'s array lives at a **fixed stride** in the char device's offset space, independent of the queue depth you chose:
+
+**Unrun reference excerpt.** This is a declaration, sketch or sample output, rather than a standalone program.
 
 ```c
 size_t page   = sysconf(_SC_PAGESIZE);
@@ -62,6 +66,8 @@ A descriptor is valid from the moment its tag's command completes until the serv
 ## The I/O commands
 
 I/O commands are `IORING_OP_URING_CMD` submissions on a queue's io_uring, targeting the `/dev/ublkcN` descriptor, with a 16-byte `struct ublksrv_io_cmd` at byte 48 of the SQE. Sixteen bytes fit in a normal 64-byte SQE, so data-plane rings do not need `IORING_SETUP_SQE128`.
+
+**Unrun reference excerpt.** This is a declaration, sketch or sample output, rather than a standalone program.
 
 ```c
 struct ublksrv_io_cmd {
@@ -107,6 +113,8 @@ Any other negative value means the command itself was refused: `EINVAL` for a ba
 Tags are independent. A server may handle requests in any order, hold several at once, and commit each whenever its backend work finishes; nothing requires commits in fetch order. That is how a single queue thread overlaps backend latency: submit the backend I/O (on the same io_uring, ideally), and commit the tag from that operation's completion. A server that handles requests one at a time, synchronously, gets at most one request in flight per queue no matter how deep the queue is.
 
 ### A queue thread
+
+**Unrun reference excerpt.** This is a declaration, sketch or sample output, rather than a standalone program.
 
 ```c
 void queue_thread(int q, int char_fd, struct ublksrv_ctrl_dev_info *info) {

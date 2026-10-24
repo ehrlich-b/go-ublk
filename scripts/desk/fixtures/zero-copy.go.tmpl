@@ -1,0 +1,10 @@
+package main
+import("fmt"; "os")
+type fileBackend struct { f *os.File }
+// DOCS_SNIPPET
+func main() {
+ f,err:=os.CreateTemp("", "docs-fd-"); if err!=nil { panic(err) }; defer os.Remove(f.Name()); defer f.Close()
+ b:=&fileBackend{f:f}; fd,base:=b.ZeroCopyFile()
+ if fd!=int(f.Fd()) || base!=0 { panic("wrong fd or base") }
+ fmt.Println("PASS descriptor accessor: same scratch file, base 0; kernel path unrun")
+}

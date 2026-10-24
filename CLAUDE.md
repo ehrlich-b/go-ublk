@@ -39,6 +39,14 @@ make build              # Build all binaries
 # Unit tests. The code is Linux-only (io_uring), so test-unit does not even
 # compile on macOS — cross-compile and run them on the VM instead.
 make test-unit          # Run unit tests (on Linux)
+```
+
+The commands above are device-free on Linux. The documentation check runs them
+in a temporary source copy so build outputs stay outside the working checkout.
+
+**Unrun guest examples.** The following commands require a disposable VM.
+
+```bash
 make vm-test-unit       # Cross-compile the unit tests and run them on the VM
 
 # VM tests (requires VM setup)

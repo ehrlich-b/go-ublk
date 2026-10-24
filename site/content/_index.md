@@ -38,6 +38,8 @@ An application reads and writes `/dev/ublkbN` like any disk. The kernel's `ublk_
 
 A complete block device that discards writes and reads zeros. Implement five methods and hand the backend to `CreateAndServe`:
 
+**Unrun kernel/guest example.** Requires a disposable guest; the offline check never executes it.
+
 ```go
 package main
 
@@ -69,6 +71,8 @@ func main() {
 	dev.Close() // delete the device
 }
 ```
+
+**Unrun kernel/guest example.** Requires a disposable guest; the offline check never executes it.
 
 ```sh
 sudo modprobe ublk_drv

@@ -72,8 +72,15 @@ These are the hand-run verifications; the [compatibility matrix](/reference/matr
 
 Unit tests need Linux; on macOS, `make vm-test-unit` cross-compiles them and runs them on the test VM. Everything with `vm-` in its name runs against a VM configured in `Makefile.local` (`VM_SSH`, `VM_SCP`, or `VM_HOST`/`VM_USER`; see `Makefile.local.example` and `docs/VM_TESTING.md`). These targets load modules, create and delete ublk devices, kill processes and reboot the machine: use a disposable VM, never a host you care about.
 
+**Device-free Linux tests.** The offline check runs these unit tests.
+
 ```sh
 make test-unit          # Linux
+```
+
+**Unrun kernel/guest example.** Requires a disposable guest; the offline check never executes it.
+
+```sh
 make vm-test-unit       # from macOS
 make vm-verify          # integrity sweep
 make vm-crash           # crash consistency

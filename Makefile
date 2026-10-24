@@ -763,6 +763,8 @@ help:
 	@echo "  make site           Build the Hugo site into site/public"
 	@echo "  make site-serve     Preview the site on http://localhost:1313/"
 	@echo "  make site-check     Build, then check internal links and anchors"
+	@echo "  make desk-docs-check Build pinned docs and run device-free examples"
+	@echo "  make desk-tutorial-check Report the incomplete disposable-guest journey"
 	@echo "  (deploy: bash site/deploy.sh, see the script header)"
 	@echo ""
 	@echo "Kernel:"
@@ -781,3 +783,14 @@ help:
 	@echo "  make vm-kernel-switch VER=6.8.0-31  Switch to specific kernel"
 
 FORCE:
+
+# Reproducible documentation and offline lessons. Outputs stay outside the checkout.
+DESK_OUT ?= $(abspath ../docs-output)
+DOCS_SCOPE ?= full
+.PHONY: desk-docs-check desk-tutorial-check
+desk-docs-check:
+	nice -n 10 python3 scripts/desk/docs-check.py --scope "$(DOCS_SCOPE)" --output "$(DESK_OUT)" --hugo "$(HUGO)"
+
+# Intentionally nonzero until the disposable-guest journey is implemented/executed.
+desk-tutorial-check:
+	nice -n 10 python3 scripts/desk/tutorial-check.py
