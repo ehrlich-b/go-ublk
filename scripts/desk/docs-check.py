@@ -173,6 +173,19 @@ def execute_example(row, runner):
         row['extracted_source'] = str(path)
         runner.env.update(DOCS_EXAMPLE_OUT=str(directory), DOCS_SOURCE=str(runner.root))
         cwd = runner.root
+        if row.get('git_context'):
+            key = row['git_context']
+            require(isinstance(key, str) and re.fullmatch(r'[a-z0-9-]+', key),
+                    'invalid example Git context')
+            cwd = runner.out / 'git-contexts' / key / 'source'
+            head = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=runner.root).decode().strip()
+            if not cwd.exists():
+                cwd.parent.mkdir(parents=True, exist_ok=True)
+                runner.run(['git', 'clone', '--quiet', '--no-hardlinks', '--no-checkout',
+                            runner.root, cwd], row)
+                runner.run(['git', '-C', cwd, 'checkout', '--quiet', '--detach', head], row)
+            actual = runner.run(['git', '-C', cwd, 'rev-parse', 'HEAD'], row).strip()
+            require(actual == head, 'example Git context differs from committed source')
         if row.get('scratch_checkout'):
             cwd = directory / 'checkout'
             cwd.mkdir()

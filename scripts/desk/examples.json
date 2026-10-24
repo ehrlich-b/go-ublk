@@ -957,14 +957,22 @@
   "docs/OFFLINE_ACCEPTANCE.md:1": {
     "language": "sh",
     "sha256": "dc92afd658c6da2e4ca2ed1d951d13b58088824c92bc86d44037d9fc3e10eea5",
-    "role": "host",
-    "reason": "Standalone non-root acceptance workflow requires a deliberately new sibling evidence directory; execute separately with a fresh output path."
+    "role": "run-shell",
+    "reason": "Run the standalone device-free acceptance workflow in a fresh pinned local Git checkout with isolated sibling evidence.",
+    "git_context": "offline-acceptance",
+    "stdout_patterns": [
+      "Offline PASSED; release OUTSTANDING:"
+    ]
   },
   "docs/OFFLINE_ACCEPTANCE.md:2": {
     "language": "sh",
     "sha256": "7e7551906d773bce7445db23c1d1972ed388b155b4a0656fbf3281db7ebaeeff",
-    "role": "host",
-    "reason": "Verification requires the independently generated receipt from the preceding standalone acceptance workflow."
+    "role": "run-shell",
+    "reason": "Verify the retained receipt from the same standalone device-free acceptance workflow and committed source.",
+    "git_context": "offline-acceptance",
+    "stdout_patterns": [
+      "Offline evidence verified; release gates remain outstanding."
+    ]
   },
   "docs/release/CANDIDATE.md:1": {
     "language": "sh",
