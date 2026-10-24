@@ -15,6 +15,10 @@ Until 1.0 the public API can change between minor versions. Code written against
 
 Every tag passes the same gates, and the evidence ships with it:
 
+The optional [offline source acceptance](https://gitlab.com/ehrlich-b/go-ublk/-/blob/main/docs/OFFLINE_ACCEPTANCE.md)
+produces a source-bound handoff for the device-free subset. It leaves every gate
+below outstanding and cannot approve a release or establish power-loss durability.
+
 1. **`make release-check`** — formatting, `go vet`, unit tests, the race detector, and a longer fuzzing pass over the UAPI decoders and the queue engine.
 2. **The kernel matrix** — `ublk-suite` booted under every kernel in [`test/matrix`](https://gitlab.com/ehrlich-b/go-ublk/-/tree/main/test/matrix): mainline 6.0–7.3-rc and the current kernels of the major distributions. A release requires every test to pass on every kernel that has ublk, except failures traced to a documented kernel bug. The results for the tagged commit are committed as `site/data/matrix.json` and published on the [compatibility matrix](/reference/matrix/).
 3. **Recovery under systemd** — the shipped units, a mounted filesystem, a verifying writer, a crash and an upgrade handoff, zero I/O errors.
