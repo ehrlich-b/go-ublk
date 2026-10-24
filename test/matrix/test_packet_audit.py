@@ -6,6 +6,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 from acceptance_test import Fixture
 import acceptance
@@ -70,6 +71,87 @@ class PacketAuditTest(unittest.TestCase):
         self.f.packet["provenance"] = "live"
         self.f.receipt()
         self.assertTrue(self.run_audit()["format_valid"])
+
+    def test_initial_pair_with_extra_pairs_matches_adapter(self):
+        self.f.packet["runs"] = self.f.packet["runs"][:2]
+        self.f.receipt()
+        result = self.run_audit()
+        original = acceptance.Packet(self.f.path, "initial").check()
+        self.assertEqual(result["stages"]["initial"], original)
+        self.assertFalse(result["format_valid"])
+        self.assertFalse(result["initial_pair_complete"])
+        self.assertIn("one initial or three complete capped pairs required", json.dumps(original))
+
+    def test_partial_matrix_with_extra_runs_matches_adapter(self):
+        runs = self.f.packet["runs"]
+        self.f.packet["pairs"] = self.f.packet["pairs"][:1]
+        for count in (3, 4, 5):
+            with self.subTest(runs=count):
+                self.f.packet["runs"] = runs[:count]
+                self.f.receipt()
+                result = self.run_audit()
+                self.assertEqual(result["stages"]["initial"],
+                                 acceptance.Packet(self.f.path, "initial").check())
+                self.assertFalse(result["format_valid"])
+                self.assertFalse(result["initial_pair_complete"])
+
+    def test_full_packet_with_later_checker_failure_keeps_initial_pair(self):
+        records = self.f.rows[4]
+        next(row for row in records if "test" in row)["status"] = "fail"
+        self.f.packet["runs"][4]["results"] = self.f.put("cell-4/results.log", self.f.jsonl(records))
+        self.f.receipt()
+        result = self.run_audit()
+        self.assertTrue(result["initial_pair_complete"])
+        self.assertFalse(result["six_cell_complete"])
+        self.assertFalse(result["format_valid"])
+
+    def test_six_runs_with_incomplete_pairs_matches_adapter(self):
+        self.f.packet["pairs"] = self.f.packet["pairs"][:2]
+        self.f.receipt()
+        result = self.run_audit()
+        self.assertEqual(result["stages"]["initial"],
+                         acceptance.Packet(self.f.path, "initial").check())
+        self.assertFalse(result["format_valid"])
+        self.assertFalse(result["initial_pair_complete"])
+
+    def test_relative_packet_with_parent_components(self):
+        absolute = self.run_audit()
+        self.f.path = Path(os.path.relpath(self.root)) / ".." / self.root.name / self.f.path.name
+        self.assertIn("..", self.f.path.parts)
+        self.assertEqual(self.run_audit(), absolute)
+
+    def test_symlinked_packet_directory_ancestor(self):
+        absolute = self.run_audit()
+        linked = self.root / "packet-parent"
+        linked.symlink_to(self.root.parent, target_is_directory=True)
+        self.f.path = linked / self.root.name / self.f.path.name
+        self.assertEqual(self.run_audit(), absolute)
+
+    def test_symlinked_checkout_ancestor(self):
+        linked = self.root / "checkout-parent"
+        script = Path(packet_audit.__file__).resolve()
+        linked.symlink_to(script.parents[2].parent, target_is_directory=True)
+        output = self.root / "linked-checkout-audit.json"
+        run = subprocess.run([sys.executable, "-B", str(linked / script.parents[2].name / "test/matrix/packet_audit.py"),
+                              "--packet", str(self.f.path), "--out", str(output), "--offline"],
+                             capture_output=True, text=True)
+        (self.root / "linked-checkout.log").write_text(run.stdout + run.stderr)
+        self.assertEqual(run.returncode, 2, run.stderr)
+        self.assertEqual(json.loads(output.read_text()), self.run_audit())
+
+    def test_source_read_error_is_reported_and_packet_stays_hashed(self):
+        read = packet_audit.confined_read
+
+        def failing_read(path):
+            if Path(path).name == "packet_audit.py":
+                raise OSError("synthetic unreadable audit source")
+            return read(path)
+
+        with mock.patch.object(packet_audit, "confined_read", side_effect=failing_read):
+            result = self.run_audit()
+        self.assertFalse(result["format_valid"])
+        self.assertIn("synthetic unreadable audit source", json.dumps(result["missing"]))
+        self.assertEqual(result["inputs"]["packet.json"], acceptance.sha(self.f.path.read_bytes()))
 
     def test_pending(self):
         self.f.packet.update(manifest=None, approval=None, runs=[], pairs=[],

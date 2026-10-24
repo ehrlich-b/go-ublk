@@ -40,7 +40,9 @@ def confined_read(path):
 
 class SnapshotPacket(acceptance.Packet):
     def __init__(self, path, stage="complete"):
-        self.root = Path(path).absolute().parent
+        # The caller selects the packet directory; normalize its ancestors only.
+        # Evidence links below this boundary (including the packet) stay forbidden.
+        self.root = Path(path).absolute().parent.resolve()
         self.stage = stage
         self.snapshot = {}
         self.data = acceptance.decode(self.regular(self.root / Path(path).name))
@@ -83,24 +85,27 @@ def audit(path):
               "initial_pair_complete": False, "six_cell_complete": False,
               "format_valid": False, "unsupported": [], "missing": [],
               "audit_sources": {}, "inputs": {}}
-    here = Path(__file__).absolute().parent
-    for name in ("packet_audit.py", "acceptance.py", "report.py"):
-        result["audit_sources"][name] = acceptance.sha(confined_read(here / name))
     packet = None
     try:
         packet = SnapshotPacket(path)
         result["candidate_commit"] = packet.data.get("candidate_commit")
+        here = Path(__file__).resolve().parent
+        for name in ("packet_audit.py", "acceptance.py", "report.py"):
+            result["audit_sources"][name] = acceptance.sha(confined_read(here / name))
         packet.bind_references()
         # Run both stages on the same immutable in-memory read snapshot.
         complete = packet.check()
         packet.stage = "initial"
         all_runs, all_pairs = packet.data.get("runs"), packet.data.get("pairs")
-        if isinstance(all_runs, list) and isinstance(all_pairs, list):
+        projected = (isinstance(all_runs, list) and len(all_runs) == 6
+                     and isinstance(all_pairs, list) and len(all_pairs) == 3)
+        if projected:
             packet.data = {**packet.data, "runs": all_runs[:2], "pairs": all_pairs[:1]}
         # The final receipt covers the full packet; A4 is checked against that
         # full body above, not against the temporary initial-stage projection.
         initial = packet.check()
-        initial["checks"][-1] = complete["checks"][-1]
+        if projected:
+            initial["checks"][-1] = complete["checks"][-1]
         result["stages"] = {"initial": initial, "complete": complete}
         okay = lambda rows: all(r["status"] == "evidence-complete" for r in rows["checks"])
         result["initial_pair_complete"] = okay(initial)
