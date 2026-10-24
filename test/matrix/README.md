@@ -1,5 +1,9 @@
 # Kernel matrix
 
+For the existing disposable acceptance owner's staged, immutable six-cell
+evidence contract, see [the kernels evidence adapter](acceptance.md). Its checks
+are device-free; live KVM execution requires the owner's authorized runner.
+
 Boots go-ublk's real-device tests under many Linux kernels and distro kernels,
 in QEMU, without root on the host, and writes machine-readable results. The
 same scripts run on the WSL rig (QEMU under rootless docker, TCG) and in
