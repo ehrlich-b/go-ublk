@@ -56,7 +56,8 @@ def inside(root, name):
 
 
 def reference(root, ref):
-    if not isinstance(ref, dict) or not re.fullmatch('[0-9a-f]{64}', ref.get('sha256', '')):
+    if (not isinstance(ref, dict) or not isinstance(ref.get('sha256'), str)
+            or not re.fullmatch('[0-9a-f]{64}', ref['sha256'])):
         raise ValueError('missing evidence digest')
     path = inside(root, ref.get('path'))
     if digest(path) != ref['sha256']:
@@ -119,16 +120,26 @@ def inspect_packet(packet, expected_head):
         if not names or any(not n.startswith(prefix) or '..' in Path(n).parts for n in names):
             raise ValueError('source archive final SHA mismatch')
     dependencies = load(packet / 'dependency-inputs.json')
-    if len(dependencies) != 3:
+    expected_dependencies = {'v0.28.0.mod', 'v0.28.0.info', 'v0.28.0.zip'}
+    if not isinstance(dependencies, list) or len(dependencies) != 3:
         raise ValueError('missing dependency provenance')
+    seen = set()
     for row in dependencies:
+        if not isinstance(row, dict) or not isinstance(row.get('input'), str):
+            raise ValueError('invalid dependency provenance row')
         name = Path(row['input']).name
-        if name not in ['v0.28.0.mod', 'v0.28.0.info', 'v0.28.0.zip']:
-            raise ValueError('unexpected dependency')
-        if digest(packet / 'proxy/golang.org/x/sys/@v' / name) != row['sha256']:
+        if name not in expected_dependencies or name in seen:
+            raise ValueError('unexpected or duplicate dependency basename')
+        seen.add(name)
+        relative = 'proxy/golang.org/x/sys/@v/' + name
+        if digest(inside(packet, relative)) != row.get('sha256'):
             raise ValueError('dependency mismatch')
-        if 'proxy/golang.org/x/sys/@v/' + name not in sums:
+        if relative not in sums:
             raise ValueError('missing dependency checksum row')
+        if sums[relative] != row['sha256']:
+            raise ValueError('conflicting dependency checksum')
+    if seen != expected_dependencies:
+        raise ValueError('missing dependency provenance')
     if not safe_environment(load(packet / 'consumer-environment.json')):
         raise ValueError('public/VCS fallback or inherited bypass')
     return metadata, dict(final_sha=expected_head, source_sha256=sums['source.tar.gz'],
@@ -165,6 +176,173 @@ def check_record(packet, record, identities):
     return payload
 
 
+# Each completed exercise binds typed measurements to a separately hashed result.
+FILE_SCHEMA = 'pm-go-ublk-file-durability/v1'
+
+
+def object_fields(value, fields, label):
+    if not isinstance(value, dict) or set(value) != set(fields):
+        raise ValueError('file durability ' + label + ': missing/unknown fields')
+
+
+def text(value, label):
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError('file durability ' + label + ': nonempty text required')
+
+
+def integer(value, label, minimum=0):
+    if type(value) is not int or value < minimum:
+        raise ValueError('file durability ' + label + ': integer out of range')
+
+
+def result_reference(packet, ref, identities, exercise, measurements):
+    result = load(reference(packet, ref))
+    object_fields(result, ['schema', 'identities', 'exercise', 'measurements'], exercise + ' result')
+    if (result['schema'] != FILE_SCHEMA or result['identities'] != identities
+            or result['exercise'] != exercise
+            or json.dumps(result['measurements'], sort_keys=True) != json.dumps(measurements, sort_keys=True)):
+        raise ValueError('file durability result binding mismatch: ' + exercise)
+
+
+def file_exercise(packet, value, identities, name, fields, unsupported=False):
+    if not isinstance(value, dict):
+        raise ValueError('file durability missing exercise: ' + name)
+    status = value.get('status')
+    if status in ['missing', 'unrun']:
+        raise ValueError('file durability required exercise ' + status + ': ' + name)
+    if status == 'unsupported' and unsupported:
+        object_fields(value, ['status', 'reason', 'evidence'], name)
+        text(value['reason'], name + ' unsupported reason')
+        result_reference(packet, value['evidence'], identities, name,
+                         {'unsupported_reason': value['reason']})
+        return None
+    object_fields(value, ['status', 'measurements', 'evidence'], name)
+    if status != 'completed':
+        raise ValueError('file durability required completed exercise: ' + name)
+    measurements = value['measurements']
+    object_fields(measurements, fields, name + ' measurements')
+    result_reference(packet, value['evidence'], identities, name, measurements)
+    return measurements
+
+
+def file_evidence(packet, payload, identities):
+    """Validate file-backend format only; unrun required work remains a gap."""
+    object_fields(payload, ['schema', 'kernel_sha256', 'image_sha256', 'corpus_sha256',
+                           'mounted_io', 'modes', 'flush_fua', 'external_witness', 'events',
+                           'physical_cache_loss', 'teardown', 'serial_log', 'soak',
+                           'original_failure_history', 'independent_oracle',
+                           'supported_persistence'], 'payload')
+    if payload['schema'] != FILE_SCHEMA:
+        raise ValueError('file durability unsupported schema')
+    m = file_exercise(packet, payload['mounted_io'], identities, 'mounted_io',
+                      ['filesystem', 'mounted', 'verified_operations', 'concurrency',
+                       'duration_seconds', 'io_errors', 'mismatches'])
+    text(m['filesystem'], 'filesystem')
+    if m['mounted'] is not True:
+        raise ValueError('file durability mounted filesystem required')
+    for key, minimum in [('verified_operations', 1), ('concurrency', 2), ('duration_seconds', 1),
+                         ('io_errors', 0), ('mismatches', 0)]:
+        integer(m[key], key, minimum)
+    if m['io_errors'] or m['mismatches']:
+        raise ValueError('file durability mounted I/O failed')
+    mode_names = ['sparse', 'discard', 'write_zeroes', 'read_only', 'copy', 'zero_copy']
+    object_fields(payload['modes'], mode_names, 'modes')
+    for name in mode_names:
+        fields = ['verified_operations', 'mismatches']
+        if name == 'read_only':
+            fields += ['writes_rejected']
+        m = file_exercise(packet, payload['modes'][name], identities, name, fields, unsupported=True)
+        if m is not None:
+            for key in fields:
+                integer(m[key], key, 0 if key == 'mismatches' else 1)
+            if m['mismatches']:
+                raise ValueError('file durability mode mismatch: ' + name)
+    # Copy is the reference path and cannot be waived as unsupported.
+    if payload['modes']['copy']['status'] != 'completed':
+        raise ValueError('file durability copy reference path required')
+    fields = ['flush_acknowledged', 'flush_verified', 'fua_acknowledged', 'fua_verified',
+              'lost_acknowledged', 'flush_semantics', 'fua_semantics']
+    m = file_exercise(packet, payload['flush_fua'], identities, 'flush_fua', fields)
+    for key in fields[:5]:
+        integer(m[key], key, 0 if key == 'lost_acknowledged' else 1)
+    if (m['flush_acknowledged'] != m['flush_verified'] or m['fua_acknowledged'] != m['fua_verified']
+            or m['lost_acknowledged'] != 0
+            or any(m[k] != 'acknowledged-data-survives-tested-events'
+                   for k in ['flush_semantics', 'fua_semantics'])):
+        raise ValueError('file durability FLUSH/FUA semantics or counts failed')
+    witness = load(reference(packet, payload['external_witness']))
+    object_fields(witness, ['schema', 'identities', 'location', 'flush_acknowledged',
+                            'fua_acknowledged', 'wrong_offset_exit', 'lost_flush_exit',
+                            'event_evidence_sha256'], 'witness')
+    if (witness['schema'] != FILE_SCHEMA or witness['identities'] != identities
+            or witness['location'] != 'outside-guest-and-daemon'):
+        raise ValueError('file durability external witness binding/location mismatch')
+    for key in ['flush_acknowledged', 'fua_acknowledged', 'wrong_offset_exit', 'lost_flush_exit']:
+        integer(witness[key], key, 1)
+    if any(witness[k] != m[k] for k in ['flush_acknowledged', 'fua_acknowledged']):
+        raise ValueError('file durability witness count mismatch')
+    event_names = ['daemon_crash', 'recovery', 'upgrade', 'guest_reset']
+    object_fields(payload['events'], event_names, 'events')
+    object_fields(witness['event_evidence_sha256'], event_names, 'witness events')
+    event_fields = ['cycles', 'verified_operations', 'lost_acknowledged', 'io_errors',
+                    'flush_acknowledged', 'flush_verified', 'fua_acknowledged', 'fua_verified']
+    for name in event_names + ['physical_cache_loss']:
+        event = payload['physical_cache_loss'] if name == 'physical_cache_loss' else payload['events'][name]
+        if name == 'physical_cache_loss' and isinstance(event, dict) and event.get('status') == 'untested':
+            object_fields(event, ['status', 'reason'], name)
+            text(event['reason'], name + ' reason')
+            continue
+        m = file_exercise(packet, event, identities, name, event_fields)
+        if name in event_names and witness['event_evidence_sha256'][name] != event['evidence']['sha256']:
+            raise ValueError('file durability witness event binding mismatch: ' + name)
+        for key in event_fields:
+            integer(m[key], key, 0 if key in ['lost_acknowledged', 'io_errors'] else 1)
+        if (m['lost_acknowledged'] or m['io_errors']
+                or m['flush_acknowledged'] != m['flush_verified']
+                or m['fua_acknowledged'] != m['fua_verified']):
+            raise ValueError('file durability failed event: ' + name)
+    fields = ['systemd_ordering', 'pending_io', 'stop_elapsed_ms', 'stop_deadline_ms',
+              'teardown_elapsed_ms', 'teardown_deadline_ms', 'fsck_exit', 'fd_before',
+              'fd_after', 'processes_before', 'processes_after', 'devices_before', 'devices_after']
+    m = file_exercise(packet, payload['teardown'], identities, 'teardown', fields)
+    text(m['systemd_ordering'], 'systemd ordering')
+    for key in fields[1:]:
+        integer(m[key], key, 1 if key in ['pending_io', 'stop_deadline_ms', 'teardown_deadline_ms',
+                                         'fd_before', 'processes_before', 'devices_before'] else 0)
+    if (m['stop_elapsed_ms'] > m['stop_deadline_ms']
+            or m['teardown_elapsed_ms'] > m['teardown_deadline_ms']
+            or m['fsck_exit'] or m['fd_after'] > m['fd_before']
+            or m['processes_after'] or m['devices_after']):
+        raise ValueError('file durability teardown deadline/fsck/accounting failed')
+    serial = reference(packet, payload['serial_log'])
+    if not serial.read_text().strip():
+        raise ValueError('file durability empty serial log')
+    fields = ['duration_seconds', 'verified_operations', 'crash_cycles', 'upgrade_cycles',
+              'io_errors', 'mismatches']
+    m = file_exercise(packet, payload['soak'], identities, 'soak', fields)
+    for key in fields:
+        integer(m[key], key, 14400 if key == 'duration_seconds' else
+                (0 if key in ['io_errors', 'mismatches'] else 1))
+    if m['io_errors'] or m['mismatches']:
+        raise ValueError('file durability soak failed')
+    history = reference(packet, payload['original_failure_history'])
+    if digest(history) != digest(ROOT / 'site/content/guide/kernel-bugs.md'):
+        raise ValueError('file durability original failure history changed')
+    oracle = load(reference(packet, payload['independent_oracle']))
+    object_fields(oracle, ['schema', 'identities', 'verified_operations', 'mismatches'], 'oracle')
+    if oracle['schema'] != FILE_SCHEMA or oracle['identities'] != identities:
+        raise ValueError('file durability independent oracle binding mismatch')
+    integer(oracle['verified_operations'], 'oracle verified_operations', 1)
+    integer(oracle['mismatches'], 'oracle mismatches')
+    if oracle['mismatches']:
+        raise ValueError('file durability oracle mismatch')
+    statement = payload['supported_persistence']
+    object_fields(statement, ['text', 'scope', 'power_loss_guarantee'], 'supported persistence')
+    text(statement['text'], 'exact persistence statement')
+    if (statement['scope'] != event_names or statement['power_loss_guarantee'] is not False):
+        raise ValueError('file durability persistence scope/power-loss guarantee unsupported')
+
+
 def evaluate(packet, expected_head):
     packet = Path(packet).resolve()
     rows = {key: {'id': key, 'requirement': value, 'status': 'HOLD', 'gaps': []}
@@ -195,6 +373,8 @@ def evaluate(packet, expected_head):
                 raise ValueError('packet integrity unavailable')
             record = records.get(key)
             payload = check_record(packet, record, identities)
+            if key == 'pm-go-ublk-file-durability':
+                file_evidence(packet, payload, identities)
             if key in ['A1', 'pm-go-ublk-kernel-acceptance']:
                 runs = record.get('matrix', [])
                 if (not isinstance(runs, list) or not all(isinstance(r, dict) for r in runs)

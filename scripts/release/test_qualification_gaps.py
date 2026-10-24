@@ -12,6 +12,7 @@ import tempfile
 import unittest
 
 import qualification_gaps as gaps
+from qualification_file_fixture import file_payload
 
 spec = importlib.util.spec_from_file_location('adapter', Path(__file__).with_name('dl-ublk.py'))
 adapter = importlib.util.module_from_spec(spec)
@@ -72,6 +73,10 @@ def fixture(packet):
                        measured=True, raw_samples=[1, 2, 3], route='owned', public_fallback=False,
                        tls=True, authentication=True, routing=True, retention=True, separate_host=True,
                        trust=True, reset_before_delivery=True, all_tests_pass=True, id=kernel_id)
+        if name == 'pm-go-ublk-file-durability':
+            payload = {kind + '_sha256': payload[kind + '_sha256']
+                       for kind in ['kernel', 'image', 'corpus']}
+            payload.update(file_payload(packet, identities))
         evidence = packet / 'records' / (name + '.json')
         write(evidence, payload)
         acceptance = packet / 'records' / (name + '-acceptance.json')

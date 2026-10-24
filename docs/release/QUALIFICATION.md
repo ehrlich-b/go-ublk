@@ -56,3 +56,70 @@ nice -n 10 env TMPDIR=/absolute/path/to/scratch PYTHONDONTWRITEBYTECODE=1 \
 ```
 
 The synthetic controls remain in the printed scratch directory for inspection.
+
+Dependency provenance requires exactly one row for each of `v0.28.0.mod`,
+`v0.28.0.info`, and `v0.28.0.zip`. The historical `input` path identifies a
+basename; it is never opened. Each basename binds only to
+`proxy/golang.org/x/sys/@v/<basename>` in the packet. That file's digest,
+row `sha256`, and its unique `SHA256SUMS` entry must agree. Duplicate basenames,
+omissions, unexpected names, conflicting hashes and missing checksum rows fail.
+
+The `pm-go-ublk-file-durability` evidence payload uses schema
+`pm-go-ublk-file-durability/v1`. Its top-level fields are exactly `schema`,
+`kernel_sha256`, `image_sha256`, `corpus_sha256`, and the fields below. The
+three digests retain the enclosing record's kernel/image/corpus linkage.
+Every completed exercise has exactly `status: completed`, `measurements`,
+and `evidence`. The latter references a separate JSON result with exactly
+`schema` (the same version), `identities` (all five enclosing identities),
+`exercise` (the exercise name below), and `measurements` (identical typed
+values). A reference always has a packet-relative `path` and SHA-256. Thus
+bare digests, labels, nulls, missing measurements and stale source/binary
+bindings cannot stand in for exercise results. Counts, durations, deadlines
+and exits are integers, never booleans. All fields in each row are required.
+
+| Payload field / exercise | Measurements and requirements |
+| --- | --- |
+| `mounted_io` | Nonempty `filesystem`, `mounted: true`, `verified_operations >= 1`, bounded `concurrency >= 2`, `duration_seconds >= 1`, `io_errors: 0`, `mismatches: 0`. |
+| `modes` | Exactly `sparse`, `discard`, `write_zeroes`, `read_only`, `copy`, `zero_copy`. Each completed mode has `verified_operations >= 1`, `mismatches: 0`; `read_only` also has `writes_rejected >= 1`. The reference `copy` path must complete. |
+| `flush_fua` | `flush_acknowledged`, `flush_verified`, `fua_acknowledged`, `fua_verified` are positive; acknowledged and verified counts agree for each operation; `lost_acknowledged: 0`. Both `flush_semantics` and `fua_semantics` equal `acknowledged-data-survives-tested-events`. |
+| `events` | Separate `daemon_crash`, `recovery`, `upgrade`, `guest_reset` exercises, each with `cycles >= 1`, `verified_operations >= 1`, `lost_acknowledged: 0`, `io_errors: 0`, and positive integer `flush_acknowledged`, `flush_verified`, `fua_acknowledged`, `fua_verified` with matching acknowledged/verified counts. These scopes cannot substitute for each other. |
+| `physical_cache_loss` | Either an exercise with the same event measurements, or exactly `status: untested` and a nonempty `reason`. Untested physical cache loss is allowed; it cannot grant a power-loss guarantee. |
+| `teardown` | Nonempty `systemd_ordering`; `pending_io >= 1`; nonnegative `stop_elapsed_ms` and `teardown_elapsed_ms` within positive `stop_deadline_ms` and `teardown_deadline_ms`; `fsck_exit: 0`; positive `fd_before`, `processes_before`, `devices_before`; nonnegative `fd_after <= fd_before`, `processes_after: 0`, `devices_after: 0`. |
+| `soak` | `duration_seconds >= 14400`, `verified_operations >= 1`, `crash_cycles >= 1`, `upgrade_cycles >= 1`, `io_errors: 0`, `mismatches: 0`. |
+
+A mode may instead contain exactly `status: unsupported`, nonempty `reason`,
+and `evidence`. Its bound result measurements must be exactly
+`{"unsupported_reason": "<same reason>"}` and carry its mode name and all
+identities. Unsupported requires evidence; it does not mean unrun. Required
+exercises explicitly marked `missing` or `unrun` remain gaps with
+`evidence_format_valid: false`, even when accompanied by a reason. Unsupported
+is invalid for required non-mode exercises and for the reference copy path.
+Unknown states, versions and extra fields fail.
+
+The other required payload fields are:
+
+- `external_witness`: reference to JSON with exactly `schema`, `identities`,
+  `location: outside-guest-and-daemon`, `flush_acknowledged`,
+  `fua_acknowledged` (positive integers matching `flush_fua`), and positive
+  integer `wrong_offset_exit` and `lost_flush_exit` proving the negative
+  controls detected their faults. Required `event_evidence_sha256` maps exactly
+  the four event names to their bound result digests, linking the witness to
+  each crash/recovery/upgrade/reset result. Location and identity claims are structural,
+  not authenticated proof of where a witness ran.
+- `serial_log`: hash-bound nonempty serial log for teardown.
+- `original_failure_history`: hash-bound copy of the full shipped
+  `site/content/guide/kernel-bugs.md`; the packet integrity checks separately
+  retain the complete shipped matrix, runs detail, skips and exceptions.
+- `independent_oracle`: reference to JSON with exactly `schema`, `identities`,
+  positive integer `verified_operations`, and integer `mismatches: 0`.
+- `supported_persistence`: exactly nonempty `text` stating the supported
+  persistence guarantee, `scope: ["daemon_crash", "recovery", "upgrade",
+  "guest_reset"]`, and `power_loss_guarantee: false`. This version does not
+  accept power-loss guarantees, even if a physical-cache-loss exercise exists.
+
+Together these fields cover the mounted-file/mode exercise, external durability
+witness and fault controls, systemd/teardown/history/four-hour soak, and oracle
+and persistence statement. The original file adapter remains unchanged. The
+fixture helper and `test_qualification_file_evidence.py` supply synthetic format
+controls only. A complete fixture remains HOLD with `release_qualified: false`;
+format validation cannot establish authentic provenance or live qualification.
