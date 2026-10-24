@@ -1,0 +1,245 @@
+{
+  "type": "object",
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "synthetic": {
+      "const": true
+    },
+    "qualification": {
+      "const": "unqualified"
+    },
+    "claims": {
+      "type": "object",
+      "properties": {
+        "daemon_crash": {
+          "const": false
+        },
+        "guest_reset": {
+          "const": false
+        },
+        "physical_host_cache_loss": {
+          "const": false
+        }
+      },
+      "required": [
+        "daemon_crash",
+        "guest_reset",
+        "physical_host_cache_loss"
+      ],
+      "additionalProperties": false
+    },
+    "source_sha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "candidate_sha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "binary_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "size": {
+      "type": "integer",
+      "minimum": 512,
+      "maximum": 1048576,
+      "multipleOf": 512
+    },
+    "events": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 4096,
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "seq": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "epoch": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "kind": {
+                "const": "submit"
+              },
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              "op": {
+                "enum": [
+                  "WRITE",
+                  "FLUSH",
+                  "FUA"
+                ]
+              },
+              "offset": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "length": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "data_hex": {
+                "type": "string",
+                "pattern": "^([0-9a-fA-F]{2})*$"
+              },
+              "data_sha256": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              }
+            },
+            "required": [
+              "seq",
+              "epoch",
+              "kind",
+              "id",
+              "op",
+              "offset",
+              "length",
+              "data_hex",
+              "data_sha256"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "seq": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "epoch": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "kind": {
+                "const": "ack"
+              },
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              }
+            },
+            "required": [
+              "seq",
+              "epoch",
+              "kind",
+              "id"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "seq": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "epoch": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "kind": {
+                "const": "crash"
+              },
+              "model": {
+                "const": "synthetic"
+              }
+            },
+            "required": [
+              "seq",
+              "epoch",
+              "kind",
+              "model"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "seq": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "epoch": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "kind": {
+                "const": "recover"
+              },
+              "image": {
+                "type": "string",
+                "minLength": 1
+              },
+              "observations": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 2048,
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "offset": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "length": {
+                      "const": 512
+                    },
+                    "data_sha256": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{64}$"
+                    }
+                  },
+                  "required": [
+                    "offset",
+                    "length",
+                    "data_sha256"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "seq",
+              "epoch",
+              "kind",
+              "image",
+              "observations"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "complete": {
+      "const": true
+    }
+  },
+  "required": [
+    "version",
+    "synthetic",
+    "qualification",
+    "claims",
+    "source_sha",
+    "candidate_sha",
+    "binary_sha256",
+    "size",
+    "events",
+    "complete"
+  ],
+  "additionalProperties": false,
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:go-ublk:synthetic-witness:1",
+  "title": "Synthetic ordinary-file witness replay, version 1"
+}
