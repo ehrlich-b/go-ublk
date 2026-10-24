@@ -64,8 +64,11 @@ class FakeRunner:
             dest.write_text(content)
 
 
-class AcceptanceTests(unittest.TestCase):
+class AcceptanceFixture(unittest.TestCase):
     def setUp(self):
+        uid = patch.object(acceptance.os, "geteuid", return_value=1000)
+        uid.start()
+        self.addCleanup(uid.stop)
         self.temporary = tempfile.TemporaryDirectory()
         self.addCleanup(self.temporary.cleanup)
         self.base = Path(self.temporary.name)
@@ -83,9 +86,12 @@ class AcceptanceTests(unittest.TestCase):
         with self.assertRaises((ValueError, OSError, KeyError)):
             acceptance.verify(self.output)
 
+
+class AcceptanceTests(AcceptanceFixture):
     def test_success_is_only_offline_and_binds_every_command(self):
         code, receipt, fake = self.run_fake()
         self.assertEqual(code, 0)
+        self.assertEqual(receipt["uid"], 1000)
         self.assertEqual(acceptance.verify(self.output), receipt)
         self.assertEqual(receipt["source_sha"], "a" * 40)
         self.assertEqual(receipt["go_version"], "go version fake linux/amd64")
@@ -195,6 +201,16 @@ class AcceptanceTests(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(session.run(), 1)
         self.assertIn("commit all source changes", session.receipt["error"])
+        self.assert_rejected()
+
+    def test_process_cleanup_failure_cannot_be_marked_clean(self):
+        def failed_group(argv, cwd, env, log):
+            raise acceptance.CleanupError("controlled surviving group")
+        session = acceptance.Acceptance(self.repo, self.output, runner=failed_group)
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(session.run(), 1)
+        self.assertEqual(session.receipt["cleanup"], "FAILED")
+        self.assertEqual(session.receipt["offline_status"], "FAILED")
         self.assert_rejected()
 
     def test_original_live_contract_remains_outstanding(self):
