@@ -90,7 +90,22 @@ nice -n 10 python3 -B scripts/offline_acceptance.py --verify ../offline-evidence
 
 The verifier requires the complete command list, zero exits, passed checks and
 cleanup, and SHA-256 hashes of every required artifact and command log. Missing,
-changed or symlink artifacts fail verification. Keep the evidence directory at
+changed or symlink artifacts fail verification. All evidence reads (including
+hash recording during a run) walk directories with no-follow directory file
+descriptors. The evidence root, its ancestors, handoff file, artifact directories
+and file leaves must be real directories or regular files as appropriate; links
+(including dangling links), FIFOs and other special files are rejected without
+waiting for a FIFO writer. Choose an existing real parent for a new output.
+Verification pins directories and opens regular files without following links,
+then hashes and parses the same retained bytes. A rename after opening can leave
+verification using the pinned original; it cannot redirect that read to a sibling.
+The verifier does not modify evidence. This is a read boundary, not a lock or an
+atomic snapshot of the whole packet: concurrent in-place writes, hard links,
+mount changes and an actor able to rewrite matching evidence and hashes are not
+excluded. Retain evidence on trusted storage and quiesce writers before copying
+or verifying it. This establishes only device-free packet integrity.
+
+Keep the evidence directory at
 its original absolute path; execution paths are part of its provenance. These
 hashes detect missing or changed evidence; they are not signatures or protection
 against someone rewriting the receipt and all evidence.

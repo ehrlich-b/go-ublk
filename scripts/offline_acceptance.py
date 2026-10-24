@@ -2,7 +2,9 @@
 """Device-free source acceptance, never a release approval. Python 3.12+."""
 
 import argparse
+from contextlib import ExitStack
 import hashlib
+import io
 import json
 import os
 from pathlib import Path
@@ -10,6 +12,7 @@ import platform
 import re
 import shutil
 import signal
+import stat
 import subprocess
 import sys
 import tarfile
@@ -49,11 +52,75 @@ def now():
     return datetime.now(timezone.utc).isoformat()
 
 
+class Evidence:
+    """Read retained files relative to pinned, non-symlink directory descriptors."""
+
+    directory_flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
+
+    def __init__(self, output):
+        self.output = Path(output)
+        self.stack = ExitStack()
+        self.directories = {}
+
+    def _directory(self, name, parent=None):
+        fd = os.open(name, self.directory_flags, dir_fd=parent)
+        self.stack.callback(os.close, fd)
+        return fd
+
+    def __enter__(self):
+        try:
+            # Do not resolve(): even an ancestor link must fail. Walk from /
+            # with openat so renames cannot redirect an already pinned parent.
+            absolute = self.output.absolute()
+            fd = self._directory(absolute.anchor)
+            for part in absolute.parts[1:]:
+                fd = self._directory(part, fd)
+            self.directories[()] = fd
+            return self
+        except BaseException:
+            self.stack.close()
+            raise
+
+    def __exit__(self, *error):
+        return self.stack.__exit__(*error)
+
+    def _parent(self, relative):
+        path = Path(relative)
+        if path.is_absolute() or not path.parts or ".." in path.parts:
+            raise ValueError(f"invalid artifact path: {relative}")
+        parts = path.parts
+        for index in range(1, len(parts)):
+            key = parts[:index]
+            if key not in self.directories:
+                self.directories[key] = self._directory(parts[index - 1],
+                                                        self.directories[key[:-1]])
+        return self.directories[parts[:-1]], parts[-1]
+
+    def exists(self, relative):
+        parent, name = self._parent(relative)
+        try:
+            os.stat(name, dir_fd=parent, follow_symlinks=False)
+            return True  # Even a dangling work/ link invalidates cleanup.
+        except FileNotFoundError:
+            return False
+
+    def read(self, relative):
+        parent, name = self._parent(relative)
+        try:
+            # NONBLOCK prevents a FIFO open from hanging before fstat rejects it.
+            fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC,
+                         dir_fd=parent)
+            with os.fdopen(fd, "rb") as stream:
+                if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+                    raise ValueError(f"missing regular artifact: {relative}")
+                return stream.read()
+        except OSError as error:
+            raise ValueError(f"missing regular artifact: {relative}: {error}") from error
+
+
 def digest(path):
-    if path.is_symlink() or not path.is_file():
-        raise ValueError(f"missing regular artifact: {path}")
-    with path.open("rb") as stream:
-        return hashlib.file_digest(stream, "sha256").hexdigest()
+    with Evidence(path.parent) as evidence:
+        return hashlib.sha256(evidence.read(path.name)).hexdigest()
 
 
 def live_gates():
@@ -236,6 +303,9 @@ class Acceptance:
         if type(uid) is not int or uid <= 0:
             raise ValueError("offline acceptance requires a non-root UID")
         self.repo, self.output, self.runner = repo, output, runner
+        self._recorded_bytes = {}
+        with Evidence(output.parent):
+            pass
         output.mkdir(parents=True, exist_ok=False)
         (output / "logs").mkdir()
         (output / "work" / "tmp").mkdir(parents=True)
@@ -267,7 +337,7 @@ class Acceptance:
         temporary.replace(target)
 
     def after_step(self, step):
-        log = (self.output / step["log"]).read_text()
+        log = self._recorded_bytes[step["log"]].decode("utf-8")
         if step["id"] == "source-sha":
             sha = log.strip()
             if not re.fullmatch(r"[0-9a-f]{40}", sha):
@@ -279,7 +349,7 @@ class Acceptance:
         elif step["id"] == "source-archive":
             source = self.output / "work" / "source"
             source.mkdir()
-            with tarfile.open(self.output / "source.tar") as archive:
+            with tarfile.open(fileobj=io.BytesIO(self._recorded_bytes["source.tar"])) as archive:
                 archive.extractall(source, filter="data")
             consumer = self.output / "work" / "consumer"
             consumer.mkdir()
@@ -300,13 +370,13 @@ class Acceptance:
         elif step["id"] == "go-environment":
             self.receipt["go_environment"] = json.loads(log)
         elif step["id"] == "snapshot-demo":
-            snapshot = json.loads((self.output / "snapshots/receipt.json").read_text())
+            snapshot = json.loads(self._recorded_bytes["snapshots/receipt.json"])
             expected = [[7, 8, 128, 2048], [1024, 1025, 2048], [7, 8, 128, 1024, 1025, 2048]]
             actual = [[b["index"] for b in c["blocks"]] for c in snapshot["comparisons"]]
             if actual != expected or snapshot["after_all_views_closed"]["live_views"] != 0:
                 raise ValueError("snapshot demo diff or reclamation mismatch")
         elif step["id"] == "compression-demo":
-            report = json.loads((self.output / "compression/report.json").read_text())
+            report = json.loads(self._recorded_bytes["compression/report.json"])
             if len(report["backends"]) != 2 or any(
                 len(b["phases"]) != 6 or any(p["mismatches"] or p["verified_bytes"] <= 0
                                              for p in b["phases"]) for b in report["backends"]
@@ -314,7 +384,11 @@ class Acceptance:
                 raise ValueError("compression demo verification mismatch")
 
     def record(self, relative):
-        self.receipt["artifacts"][relative] = digest(self.output / relative)
+        with Evidence(self.output) as evidence:
+            data = evidence.read(relative)
+        self.receipt["artifacts"][relative] = hashlib.sha256(data).hexdigest()
+        self._recorded_bytes[relative] = data
+        return data
 
     def run(self):
         # Outside process(), latch signals rather than throwing through scratch
@@ -350,6 +424,7 @@ class Acceptance:
             for step in self.receipt["steps"]:
                 checkpoint()
                 active = step
+                self._recorded_bytes.clear()
                 step.update(status="RUNNING", started_at=now(), log="logs/" + step["id"] + ".log")
                 self.save()
                 checkpoint()
@@ -361,8 +436,7 @@ class Acceptance:
                 if step["exit_code"] != 0:
                     raise ValueError(f"{step['id']} exited {step['exit_code']}")
                 for artifact in step["required_artifacts"]:
-                    self.record(artifact)
-                    if (self.output / artifact).stat().st_size == 0:
+                    if not self.record(artifact):
                         raise ValueError(f"empty artifact: {artifact}")
                 self.after_step(step)
                 checkpoint()
@@ -429,13 +503,14 @@ class Acceptance:
 
 def verify(output):
     try:
-        return verify_receipt(output)
+        with Evidence(output) as evidence:
+            return verify_receipt(output, evidence)
     except (KeyError, TypeError, AttributeError) as error:
         raise ValueError("malformed offline evidence") from error
 
 
-def verify_receipt(output):
-    r = json.loads((output / "handoff.json").read_text())
+def verify_receipt(output, evidence):
+    r = json.loads(evidence.read("handoff.json"))
     if (type(r) is not dict or type(r.get("version")) is not int or
             type(r.get("uid")) is not int or r["uid"] <= 0 or
             type(r.get("claims")) is not dict or
@@ -455,7 +530,7 @@ def verify_receipt(output):
             r["release_status"] != "OUTSTANDING" or r["release_complete"] is not False or
             r["live_gates"] != live_gates() or any(r["claims"].values()) or
             not re.fullmatch(r"[0-9a-f]{40}", r["source_sha"] or "") or
-            not r["go_version"] or not r["go_environment"] or (output / "work").exists()):
+            not r["go_version"] or not r["go_environment"] or evidence.exists("work")):
         raise ValueError("incomplete offline evidence or invalid release claims")
     expected = plan(Path(r["repo"]), output)
     expected[2]["command"][-1] = r["source_sha"]
@@ -474,12 +549,17 @@ def verify_receipt(output):
         required.update([actual["log"], *want["required_artifacts"]])
     if set(r["artifacts"]) != required:
         raise ValueError("missing artifact record")
+    provenance = {}
+    provenance_names = {"logs/source-sha.log", "logs/toolchain.log", "logs/go-environment.log"}
     for relative, sha in r["artifacts"].items():
-        if digest(output / relative) != sha:
+        data = evidence.read(relative)
+        if relative in provenance_names:
+            provenance[relative] = data
+        if hashlib.sha256(data).hexdigest() != sha:
             raise ValueError(f"artifact changed: {relative}")
-    if ((output / "logs/source-sha.log").read_text().strip() != r["source_sha"] or
-            (output / "logs/toolchain.log").read_text().strip() != r["go_version"] or
-            json.loads((output / "logs/go-environment.log").read_text()) != r["go_environment"]):
+    if (provenance["logs/source-sha.log"].decode("utf-8").strip() != r["source_sha"] or
+            provenance["logs/toolchain.log"].decode("utf-8").strip() != r["go_version"] or
+            json.loads(provenance["logs/go-environment.log"]) != r["go_environment"]):
         raise ValueError("provenance does not match command output")
     return r
 
@@ -492,11 +572,19 @@ def main():
     args = parser.parse_args()
     try:
         if args.verify:
-            verify(args.verify.resolve())
+            # Pin the spelling supplied by the caller before collapsing '..'.
+            # Existing version-1 CLI receipts record canonical absolute paths.
+            with Evidence(args.verify.absolute()) as evidence:
+                verify_receipt(Path(os.path.abspath(args.verify)), evidence)
             print("Offline evidence verified; release gates remain outstanding.")
             return 0
         repo = Path(__file__).resolve().parents[1]
-        output = args.output.resolve()
+        output = args.output.absolute()
+        # Validate existing ancestors before creating output; never erase links
+        # by resolving them. The new output itself must not already exist.
+        with Evidence(output.parent):
+            pass
+        output = Path(os.path.abspath(output))
         if output == repo or repo in output.parents:
             raise ValueError("output must be outside the checkout")
         if sys.version_info < (3, 12):
