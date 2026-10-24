@@ -29,6 +29,16 @@ explicit synthetic fixture; WITNESS_BINARY can bind packets to a built binary.
 Each invocation uses a fresh test root and retains packets, images, seeds and
 result JSON. Tests never alter a binary supplied through WITNESS_BINARY.
 
+For offline binary provenance checks, explicitly set `GOMODCACHE` to an isolated
+module cache as well as `GOPATH`, `GOCACHE`, `GOTMPDIR` and `TMPDIR`; an inherited
+`GOMODCACHE` overrides the default derived from `GOPATH`. Set `GOENV=off`,
+`GOPROXY=off`, `GOSUMDB=off`, `GOTOOLCHAIN=local` and `GOFLAGS=-p=2`.
+Seed that cache with the pinned module archive and metadata from a trusted local
+cache, retain their hashes, and build with `nice -n 10 go build -p 2` before
+setting `WITNESS_BINARY`. Go checks the archive against `go.sum` during extraction;
+`nice -n 10 go mod verify` then checks the extracted module contents. These checks
+establish binary provenance inputs and leave live durability unqualified.
+
 The witness must be outside the guest/process root, with recovery image paths
 relative to that root. Symlinks and special image files are rejected. Each
 packet starts with a zero-filled image of `size` bytes (512-byte aligned, at most
