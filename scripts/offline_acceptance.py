@@ -99,11 +99,18 @@ def plan(repo, output):
 
 
 class Interrupted(Exception):
-    pass
+    def __init__(self, message, exit_code=None):
+        super().__init__(message)
+        self.exit_code = exit_code
 
 
 class CleanupError(RuntimeError):
     """The owned process group could not be confirmed stopped."""
+
+    def __init__(self, message, exit_code=None, interruption=None):
+        super().__init__(message)
+        self.exit_code = exit_code
+        self.interruption = interruption
 
 
 def group_alive(pgid):
@@ -128,10 +135,20 @@ def stop_group(child, grace=5, escalation=5):
         except ProcessLookupError:
             pass  # The child/group may have exited since the last observation.
 
+    inspection_error = None
+
     def stopped_before(deadline):
+        nonlocal inspection_error
         while True:
             child.poll()  # Reap the directly launched child, even if it exited first.
-            if child.returncode is not None and not group_alive(child.pid):
+            try:
+                empty = not group_alive(child.pid)
+            except Exception as error:
+                # Inability to inspect is never proof of emptiness. Still give
+                # TERM/KILL their bounded attempts and reap the direct child.
+                inspection_error = error
+                empty = False
+            if child.returncode is not None and empty:
                 return True
             if time.monotonic() >= deadline:
                 return False
@@ -143,48 +160,68 @@ def stop_group(child, grace=5, escalation=5):
         return
     send(signal.SIGKILL)
     if not stopped_before(time.monotonic() + escalation):
-        raise CleanupError("owned process group survived cancellation")
+        detail = f": {inspection_error}" if inspection_error else ""
+        raise CleanupError("owned process group cleanup unconfirmed" + detail)
     child.wait()
 
 
 def process(argv, cwd, env, log):
-    # Latch the first signal before raising. Later TERM/INT cannot interrupt
-    # the grace wait, escalation, or reaping, and the first result is preserved.
-    cancelling = False
-    launching = True
+    # Keep ownership from launch through reaping and group verification. Signals
+    # during cleanup are latched so neither TERM nor KILL waits can be escaped.
+    launching, cleaning = True, False
     pending_signal = None
+    exit_code = None
 
     def interrupt(signum, frame):
-        nonlocal cancelling, pending_signal
-        if not cancelling:
-            cancelling = True
+        nonlocal pending_signal
+        if pending_signal is None:
             pending_signal = signum
-            if not launching:
+            if not launching and not cleaning:
                 raise Interrupted(f"signal {signum}")
 
     previous = {sig: signal.getsignal(sig) for sig in (signal.SIGTERM, signal.SIGINT)}
     child = None
+    cleanup_attempted = False
+    completed = False
     try:
         for sig in previous:
             signal.signal(sig, interrupt)
-        # Defer a launch-window interruption until the Popen handle is owned.
         child = subprocess.Popen(argv, cwd=cwd, env=env, stdout=log,
                                  stderr=subprocess.STDOUT, start_new_session=True)
         launching = False
         if pending_signal is not None:
             raise Interrupted(f"signal {pending_signal}")
-        return child.wait()
-    except BaseException:
-        cancelling = True
-        if child is not None:
+        exit_code = child.wait()
+        cleaning = True
+        # A successful leader says nothing about descendants in its session.
+        if group_alive(child.pid):
+            cleanup_attempted = True
+            stop_group(child)
+        if pending_signal is not None:
+            raise Interrupted(f"signal {pending_signal}", exit_code=exit_code)
+        completed = True
+        return exit_code
+    except BaseException as original:
+        cleaning = True
+        if child is not None and not cleanup_attempted:
+            cleanup_attempted = True
             try:
                 stop_group(child)
             except Exception as error:
-                raise CleanupError(f"process group cleanup failed: {error}") from error
+                interruption = (f"signal {pending_signal}" if pending_signal is not None else
+                                str(original) if isinstance(original, (Interrupted, KeyboardInterrupt)) else None)
+                raise CleanupError(f"process group cleanup failed: {error}",
+                                   exit_code=exit_code, interruption=interruption) from error
+        if not isinstance(original, (Interrupted, KeyboardInterrupt)):
+            # Includes inspection errors and failures during normal-exit cleanup.
+            raise CleanupError(f"process group cleanup failed: {original}", exit_code=exit_code,
+                               interruption=f"signal {pending_signal}" if pending_signal else None) from original
         raise
     finally:
         for sig, handler in previous.items():
             signal.signal(sig, handler)
+        if completed and pending_signal is not None:
+            raise Interrupted(f"signal {pending_signal}", exit_code=exit_code)
 
 
 class Acceptance:
@@ -274,16 +311,46 @@ class Acceptance:
         self.receipt["artifacts"][relative] = digest(self.output / relative)
 
     def run(self):
+        # Outside process(), latch signals rather than throwing through scratch
+        # removal or atomic publication. Checkpoints stop work between commands.
+        pending = [None]
+
+        def interrupt(signum, frame):
+            if pending[0] is None:
+                pending[0] = f"signal {signum}"
+
+        previous = {sig: signal.getsignal(sig) for sig in (signal.SIGTERM, signal.SIGINT)}
+        try:
+            for sig in previous:
+                signal.signal(sig, interrupt)
+            return self._run(pending)
+        finally:
+            for sig, handler in previous.items():
+                signal.signal(sig, handler)
+
+    def _run(self, pending):
+        def checkpoint():
+            if pending[0] is not None:
+                raise Interrupted(pending[0])
+
+        def note_interruption(message):
+            self.receipt.setdefault("interruption", message)
+            if self.receipt["offline_status"] != "FAILED":
+                self.receipt.update(offline_status="INTERRUPTED", error=self.receipt["interruption"])
+
         active = None
         group_cleanup_failed = False
         try:
             for step in self.receipt["steps"]:
+                checkpoint()
                 active = step
                 step.update(status="RUNNING", started_at=now(), log="logs/" + step["id"] + ".log")
                 self.save()
+                checkpoint()
                 print(step["id"], flush=True)
                 with (self.output / step["log"]).open("wb") as log:
                     step["exit_code"] = self.runner(step["command"], Path(step["cwd"]), self.env, log)
+                checkpoint()
                 self.record(step["log"])
                 if step["exit_code"] != 0:
                     raise ValueError(f"{step['id']} exited {step['exit_code']}")
@@ -292,34 +359,66 @@ class Acceptance:
                     if (self.output / artifact).stat().st_size == 0:
                         raise ValueError(f"empty artifact: {artifact}")
                 self.after_step(step)
+                checkpoint()
                 step.update(status="PASSED", finished_at=now())
                 self.save()
             self.receipt["offline_status"] = "PASSED"
         except (Interrupted, KeyboardInterrupt) as error:
-            self.receipt.update(offline_status="INTERRUPTED", error=str(error) or "interrupted")
+            note_interruption(str(error) or "interrupted")
             if active:
                 active["status"] = "INTERRUPTED"
+                if getattr(error, "exit_code", None) is not None:
+                    active["exit_code"] = error.exit_code
         except Exception as error:
             group_cleanup_failed = isinstance(error, CleanupError)
             self.receipt.update(offline_status="FAILED", error=str(error))
+            if group_cleanup_failed:
+                self.receipt["cleanup_error"] = str(error)
+                if error.interruption:
+                    note_interruption(error.interruption)
+                if active:
+                    active["exit_code"] = error.exit_code
             if active:
                 active["status"] = "FAILED"
         finally:
-            # Only our newly created scratch workspace is removed. Evidence stays.
+            # Signals remain latched throughout cleanup, verification and save.
             try:
                 shutil.rmtree(self.output / "work")
                 self.receipt["cleanup"] = "FAILED" if group_cleanup_failed else "PASSED"
             except OSError as error:
-                self.receipt.update(cleanup="FAILED", offline_status="FAILED", error=str(error))
+                self.receipt.update(cleanup="FAILED", offline_status="FAILED",
+                                    error=str(error), cleanup_error=str(error))
             self.receipt["finished_at"] = now()
-            self.save()
-        if self.receipt["offline_status"] == "PASSED":
-            try:
-                verify(self.output)
-            except Exception as error:
-                self.receipt.update(offline_status="FAILED", error=str(error))
-                self.save()
-        return 0 if self.receipt["offline_status"] == "PASSED" else 1
+            # A signal can arrive inside save(), after its JSON snapshot. Publish
+            # again if the first interruption was latched during that save.
+            saved = False
+            failures = 0
+            while failures < 3:
+                if pending[0] is not None:
+                    note_interruption(pending[0])
+                published_interruption = self.receipt.get("interruption")
+                try:
+                    self.save()
+                except OSError as error:
+                    self.receipt.update(offline_status="FAILED", error=str(error),
+                                        publication_error=str(error))
+                    failures += 1
+                    continue
+                if self.receipt["offline_status"] == "PASSED":
+                    try:
+                        verify(self.output)
+                    except Exception as error:
+                        self.receipt.update(offline_status="FAILED", error=str(error))
+                        continue
+                if pending[0] is not None and published_interruption is None:
+                    continue
+                saved = True
+                break
+            if not saved:
+                # Persistent storage failure cannot promise a terminal record.
+                print("terminal receipt publication failed; inspect the last persisted record",
+                      file=sys.stderr)
+        return 0 if saved and self.receipt["offline_status"] == "PASSED" else 1
 
 
 def verify(output):

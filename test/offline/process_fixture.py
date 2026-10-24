@@ -3,6 +3,7 @@ import json
 import os
 from pathlib import Path
 import signal
+import shlex
 import sys
 import time
 from unittest.mock import patch
@@ -40,6 +41,13 @@ def harness(base, mode, module):
     import offline_acceptance as acceptance
     from test_acceptance import FakeRunner
     original_killpg = os.killpg
+    original_group_alive = acceptance.group_alive
+
+    def group_alive(pgid):
+        if mode == "normal-race" and not (base / "normal-inspection").exists():
+            (base / "normal-inspection").touch()
+            wait_for(base / "release-inspection", 5)
+        return original_group_alive(pgid)
 
     def killpg(pgid, signum):
         original_killpg(pgid, signum)
@@ -57,9 +65,15 @@ def harness(base, mode, module):
     def runner(argv, cwd, env, log):
         if Path(log.name).stem != "unit":
             return fake(argv, cwd, env, log)
+        command = [sys.executable, "-B", __file__, "child", str(base), mode]
+        if mode.startswith("normal-"):
+            sleeper = shlex.join([sys.executable, "-B", __file__, "sleeper", str(base), mode])
+            ready = shlex.join([sys.executable, "-B", __file__, "ready", str(base), mode])
+            code = 23 if mode == "normal-nonzero" else 0
+            command = ["sh", "-c", f'echo $$ > {shlex.quote(str(base / "leader-pid"))}; '
+                       f'{sleeper} & {ready}; exit {code}']
         try:
-            return acceptance.process([sys.executable, "-B", __file__, "child", str(base), mode],
-                                      cwd=base, env=env, log=log)
+            return acceptance.process(command, cwd=base, env=env, log=log)
         finally:
             pid = int((base / "leader-pid").read_text())
             try:
@@ -69,15 +83,47 @@ def harness(base, mode, module):
                 (base / "reaping.json").write_text(json.dumps({"already_reaped": True}))
 
     with patch.object(acceptance.os, "geteuid", return_value=1000), \
-            patch.object(acceptance.os, "killpg", side_effect=killpg):
+            patch.object(acceptance.os, "killpg", side_effect=killpg), \
+            patch.object(acceptance, "group_alive", side_effect=group_alive):
         session = acceptance.Acceptance(base, base / "receipt", runner=runner)
-        code = session.run()
+        previous = {sig: signal.getsignal(sig) for sig in (signal.SIGTERM, signal.SIGINT)}
+        remove = acceptance.shutil.rmtree
+        save = session.save
+        injected = False
+
+        def signals():
+            for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGTERM, signal.SIGINT):
+                os.kill(os.getpid(), sig)
+
+        def final_cleanup(path):
+            if mode == "normal-final-cleanup":
+                signals()
+            remove(path)
+
+        def final_save():
+            nonlocal injected
+            save()
+            if mode == "normal-final-save" and "finished_at" in session.receipt and not injected:
+                injected = True
+                signals()
+
+        with patch.object(acceptance.shutil, "rmtree", side_effect=final_cleanup), \
+                patch.object(session, "save", side_effect=final_save):
+            code = session.run()
+        (base / "handlers.json").write_text(json.dumps({"restored": all(
+            signal.getsignal(sig) == handler for sig, handler in previous.items())}))
     raise SystemExit(code)
 
 
 if __name__ == "__main__":
     kind, directory, mode, *rest = sys.argv[1:]
-    if kind == "child":
+    if kind == "sleeper":
+        (Path(directory) / "descendant-pid").write_text(str(os.getpid()))
+        while True:
+            signal.pause()
+    elif kind == "ready":
+        wait_for(Path(directory) / "descendant-pid", 5)
+    elif kind == "child":
         child(Path(directory), mode)
     else:
         harness(Path(directory), mode, rest[0])

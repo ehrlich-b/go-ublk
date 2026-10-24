@@ -3,6 +3,8 @@
 import contextlib
 import io
 import json
+import os
+import signal
 from pathlib import Path
 import sys
 import tarfile
@@ -226,6 +228,152 @@ class AcceptanceTests(AcceptanceFixture):
             self.assertEqual(gate["status"], "NOT_RUN")
             self.assertEqual(gate["evidence"], [])
             self.assertTrue((root / gate["source"]).is_file(), gate["source"])
+
+
+class FinalizationTests(AcceptanceFixture):
+    def setUp(self):
+        super().setUp()
+        evidence = os.environ.get("OFFLINE_TEST_EVIDENCE")
+        if evidence:
+            Path(evidence).mkdir(parents=True, exist_ok=True)
+            self.base = Path(tempfile.mkdtemp(prefix=self._testMethodName + "-", dir=evidence))
+            self.repo, self.output = self.base / "repo", self.base / "receipt"
+            self.repo.mkdir()
+        self.previous = {sig: signal.getsignal(sig) for sig in (signal.SIGTERM, signal.SIGINT)}
+
+    def signals(self):
+        # Self-signals are delivered synchronously by Python at each os.kill.
+        for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGTERM, signal.SIGINT):
+            os.kill(os.getpid(), sig)
+
+    def assert_terminal(self, session, status="INTERRUPTED", cleanup="PASSED"):
+        receipt = json.loads((self.output / "handoff.json").read_text())
+        self.assertEqual(receipt, session.receipt)
+        self.assertEqual(receipt["offline_status"], status)
+        self.assertEqual(receipt["cleanup"], cleanup)
+        self.assertEqual(receipt["interruption"], f"signal {signal.SIGTERM}")
+        self.assertFalse(receipt["release_complete"])
+        self.assertTrue(all(g["status"] == "NOT_RUN" for g in receipt["live_gates"]))
+        self.assertEqual(self.previous, {sig: signal.getsignal(sig) for sig in self.previous})
+        self.assert_rejected()
+
+    def test_signals_after_last_process_completion(self):
+        session = acceptance.Acceptance(self.repo, self.output, runner=FakeRunner())
+        after_step = session.after_step
+        def inject(step):
+            after_step(step)
+            if step["id"] == "compression-demo":
+                self.signals()
+        with patch.object(session, "after_step", side_effect=inject):
+            self.assertEqual(session.run(), 1)
+        self.assertEqual(session.receipt["steps"][-1]["exit_code"], 0)
+        self.assert_terminal(session)
+
+    def test_repeated_signals_during_scratch_cleanup(self):
+        session = acceptance.Acceptance(self.repo, self.output, runner=FakeRunner())
+        remove = acceptance.shutil.rmtree
+        def inject(path):
+            self.signals()
+            remove(path)
+        with patch.object(acceptance.shutil, "rmtree", side_effect=inject):
+            self.assertEqual(session.run(), 1)
+        self.assert_terminal(session)
+
+    def test_signals_after_serialization_before_receipt_replace(self):
+        session = acceptance.Acceptance(self.repo, self.output, runner=FakeRunner())
+        replace = Path.replace
+        injected = False
+        def inject(path, target):
+            nonlocal injected
+            if "finished_at" in session.receipt and not injected:
+                injected = True
+                self.signals()
+            return replace(path, target)
+        with patch.object(Path, "replace", new=inject):
+            self.assertEqual(session.run(), 1)
+        self.assertTrue(injected)
+        self.assert_terminal(session)
+
+    def test_signals_after_receipt_replace(self):
+        session = acceptance.Acceptance(self.repo, self.output, runner=FakeRunner())
+        save = session.save
+        injected = False
+        def inject():
+            nonlocal injected
+            save()
+            if "finished_at" in session.receipt and not injected:
+                injected = True
+                self.signals()
+        with patch.object(session, "save", side_effect=inject):
+            self.assertEqual(session.run(), 1)
+        self.assert_terminal(session)
+
+    def test_signals_during_real_verification(self):
+        session = acceptance.Acceptance(self.repo, self.output, runner=FakeRunner())
+        verify = acceptance.verify
+        def inject(output):
+            result = verify(output)
+            self.signals()
+            return result
+        with patch.object(acceptance, "verify", side_effect=inject):
+            self.assertEqual(session.run(), 1)
+        self.assert_terminal(session)
+
+    def test_failed_final_save_retries_with_failure_and_interruption(self):
+        session = acceptance.Acceptance(self.repo, self.output, runner=FakeRunner())
+        replace = Path.replace
+        injected = False
+        def inject(path, target):
+            nonlocal injected
+            if "finished_at" in session.receipt and not injected:
+                injected = True
+                self.signals()
+                raise OSError("controlled final save failure")
+            return replace(path, target)
+        with patch.object(Path, "replace", new=inject):
+            self.assertEqual(session.run(), 1)
+        self.assert_terminal(session, status="FAILED")
+        self.assertEqual(session.receipt["publication_error"], "controlled final save failure")
+
+    def test_permanent_save_failure_keeps_last_record_unverifiable(self):
+        session = acceptance.Acceptance(self.repo, self.output, runner=FakeRunner())
+        save = session.save
+        failures = []
+        def inject():
+            if "finished_at" in session.receipt:
+                failures.append(1)
+                self.signals()
+                raise OSError("storage unavailable")
+            save()
+        with patch.object(session, "save", side_effect=inject), contextlib.redirect_stderr(io.StringIO()) as log:
+            self.assertEqual(session.run(), 1)
+        self.assertEqual(len(failures), 3)
+        self.assertIn("inspect the last persisted record", log.getvalue())
+        self.assertEqual(session.receipt["offline_status"], "FAILED")
+        self.assertEqual(session.receipt["publication_error"], "storage unavailable")
+        self.assertEqual(json.loads((self.output / "handoff.json").read_text())["offline_status"], "RUNNING")
+        self.assert_rejected()
+        self.assertEqual(self.previous, {sig: signal.getsignal(sig) for sig in self.previous})
+
+    def test_original_interruption_survives_scratch_cleanup_failure(self):
+        session = acceptance.Acceptance(self.repo, self.output, runner=FakeRunner(interrupt="unit"))
+        with patch.object(acceptance.shutil, "rmtree", side_effect=OSError("scratch still present")):
+            self.assertEqual(session.run(), 1)
+        r = json.loads((self.output / "handoff.json").read_text())
+        self.assertEqual(r["offline_status"], "FAILED")
+        self.assertEqual(r["cleanup"], "FAILED")
+        self.assertEqual(r["interruption"], "controlled SIGTERM")
+        self.assertEqual(r["cleanup_error"], "scratch still present")
+        self.assert_rejected()
+
+    def test_original_interruption_survives_group_cleanup_failure(self):
+        def failed_group(argv, cwd, env, log):
+            raise acceptance.CleanupError("group unconfirmed", exit_code=23, interruption="signal 15")
+        session = acceptance.Acceptance(self.repo, self.output, runner=failed_group)
+        self.assertEqual(session.run(), 1)
+        self.assert_terminal(session, status="FAILED", cleanup="FAILED")
+        self.assertEqual(session.receipt["steps"][0]["exit_code"], 23)
+        self.assertEqual(session.receipt["cleanup_error"], "group unconfirmed")
 
 
 if __name__ == "__main__":
