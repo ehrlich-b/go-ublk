@@ -64,7 +64,7 @@
       "rationale": "An overflowing write must fail atomically, rather than truncate and report a successful prefix.",
       "benign": {
         "before": "length <= diskSize-offset",
-        "after": "length+offset <= diskSize"
+        "after": "offset <= diskSize-length"
       },
       "source_sha256": "f06b1d052670a96a13c7e3d7f91b8d9e61bd33c9d35d7427fdf62261a36c1ad3",
       "oracle_sha256": "1f5e2706cfb453f2838175d3a93e5a400e47dbfbf14c5138a70eb131ec9f52d9"
@@ -84,7 +84,7 @@
       "rationale": "A backend short write with nil error must produce EIO, using the requested buffer size rather than the returned count.",
       "benign": {
         "before": "writeResultError(n, len(r.Data), werr)",
-        "after": "writeResultError(n, int(r.Length), werr)"
+        "after": "writeResultError(n, len(r.Data[:]), werr)"
       },
       "source_sha256": "3f75b7798df160e694950462d0f3fce742ac33bd897188a0f5ce04d6e6991539",
       "oracle_sha256": "1222e1b5e049d69e6a0880caa214af58b8cdff407a13ce6e6396be78cd55b3b0"

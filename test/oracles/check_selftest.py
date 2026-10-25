@@ -143,6 +143,12 @@ def selftest(out):
         reject(name, reason, lambda: validate_manifest(invalid, contracts, blobs))
     valid = make_packet(run / 'valid', blobs, contracts, manifest, env)
     accept('executed original, benign and intended kill packet', lambda: validate_packet(*valid))
+    f = manifest['families'][0]
+    original_log = valid[1] / f['id'] / 'original.jsonl'
+    raw = b'go: downloading example.com/control v1.0.0\n' + original_log.read_bytes()
+    ok, reason = classify(raw, 0, False, f, 'original', f['assertion'])
+    require(ok and reason == 'pass', 'download metadata rejected')
+    results.append({'control': 'download notice with valid execution', 'accepted': True})
     for name, mutate, reason in [
         ('missing-packet-family', lambda p: p.update(families=[]), 'missing packet family'),
         ('stale-packet-source', lambda p: p['families'][0].update(source_sha256='0' * 64), 'stale source hash'),

@@ -85,6 +85,10 @@ def classify(raw, status, timed_out, family, variant, assertion):
         return False, 'timeout'
     events = []
     for line in raw.decode(errors='replace').splitlines():
+        # Go emits module-download notices outside its JSON test stream. Keep
+        # them in the log; they carry no test outcome and cannot establish a kill.
+        if re.fullmatch(r'go: downloading \S+ v\S+', line):
+            continue
         try:
             event = json.loads(line)
         except json.JSONDecodeError:
