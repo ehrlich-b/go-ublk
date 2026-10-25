@@ -83,3 +83,92 @@ func TestReportZonesRejectsWrongOp(t *testing.T) {
 		t.Fatalf("result = %d, want %d", c[0].result, want)
 	}
 }
+
+// TestRequestReportZonesEncodesBlkZone checks the on-wire encoding of a zone
+// report: each 64-byte struct blk_zone carries sector counts (not bytes) in
+// little-endian order, the type/condition/flags bytes, and capacity defaulting
+// to Len. Data starts as 0xff so every reserved byte must be cleared.
+func TestRequestReportZonesEncodesBlkZone(t *testing.T) {
+	zones := []BlkZone{
+		{Start: 0, Len: 8 << 20, WritePointer: 2 << 20, Type: ZoneTypeSeqWriteReq, Cond: ZoneCondExpOpen, NonSeq: true, Reset: true},
+		{Start: 8 << 20, Len: 16 << 20, Capacity: 4 << 20, Type: ZoneTypeConventional, Cond: ZoneCondNotWP},
+	}
+	data := bytes.Repeat([]byte{0xff}, len(zones)*BlkZoneSize)
+	r := &Request{Op: OpReportZones, Length: int64(len(data)), Data: data, e: &engine{}}
+	r.state.Store(reqDispatching)
+
+	r.ReportZones(zones)
+
+	if want := int32(len(data)); r.result != want {
+		t.Fatalf("result = %d, want %d (the full report length)", r.result, want)
+	}
+	var zero [24]byte
+	for i, z := range zones {
+		b := data[i*BlkZoneSize : (i+1)*BlkZoneSize]
+		capacity := z.Capacity
+		if capacity == 0 {
+			capacity = z.Len
+		}
+		if got := binary.LittleEndian.Uint64(b[0:]); got != uint64(z.Start>>9) {
+			t.Errorf("zone %d start = %d sectors, want %d", i, got, z.Start>>9)
+		}
+		if got := binary.LittleEndian.Uint64(b[8:]); got != uint64(z.Len>>9) {
+			t.Errorf("zone %d len = %d sectors, want %d", i, got, z.Len>>9)
+		}
+		if got := binary.LittleEndian.Uint64(b[16:]); got != uint64(z.WritePointer>>9) {
+			t.Errorf("zone %d write pointer = %d sectors, want %d", i, got, z.WritePointer>>9)
+		}
+		if b[24] != z.Type || b[25] != z.Cond {
+			t.Errorf("zone %d type/cond = %#x/%#x, want %#x/%#x", i, b[24], b[25], z.Type, z.Cond)
+		}
+		if got := b[26] != 0; got != z.NonSeq {
+			t.Errorf("zone %d non-seq = %v, want %v", i, got, z.NonSeq)
+		}
+		if got := b[27] != 0; got != z.Reset {
+			t.Errorf("zone %d reset = %v, want %v", i, got, z.Reset)
+		}
+		if !bytes.Equal(b[28:32], []byte{0, 0, 0, 0}) {
+			t.Errorf("zone %d reserved bytes = %x, want zero", i, b[28:32])
+		}
+		if got := binary.LittleEndian.Uint64(b[32:]); got != uint64(capacity>>9) {
+			t.Errorf("zone %d capacity = %d sectors, want %d", i, got, capacity>>9)
+		}
+		if !bytes.Equal(b[40:], zero[:]) {
+			t.Errorf("zone %d trailing reserved bytes = %x, want zero", i, b[40:])
+		}
+	}
+}
+
+// TestRequestReportZonesTruncatesToBuffer ensures a handler that returns more
+// zones than the request buffer holds writes only what fits instead of
+// overrunning the buffer.
+func TestRequestReportZonesTruncatesToBuffer(t *testing.T) {
+	data := make([]byte, BlkZoneSize)
+	r := &Request{Op: OpReportZones, Length: int64(len(data)), Data: data, e: &engine{}}
+	r.state.Store(reqDispatching)
+
+	r.ReportZones([]BlkZone{
+		{Start: 0, Len: 1 << 20, Type: ZoneTypeSeqWriteReq, Cond: ZoneCondEmpty},
+		{Start: 1 << 20, Len: 1 << 20, Type: ZoneTypeSeqWriteReq, Cond: ZoneCondEmpty},
+	})
+
+	if want := int32(len(data)); r.result != want {
+		t.Fatalf("result = %d, want %d", r.result, want)
+	}
+	if got := binary.LittleEndian.Uint64(data[8:]); got != uint64((1<<20)>>9) {
+		t.Errorf("first zone len = %d sectors, want %d", got, (1<<20)>>9)
+	}
+}
+
+// TestRequestReportZonesRejectsOtherOps checks that calling ReportZones on a
+// non-report request fails it with EINVAL instead of writing a zone report.
+func TestRequestReportZonesRejectsOtherOps(t *testing.T) {
+	r := &Request{Op: OpRead, Length: BlkZoneSize, Data: make([]byte, BlkZoneSize), e: &engine{}}
+	r.state.Store(reqDispatching)
+
+	r.ReportZones(nil)
+
+	if want := -int32(syscall.EINVAL); r.result != want {
+		t.Fatalf("result = %d, want %d (EINVAL)", r.result, want)
+	}
+}
