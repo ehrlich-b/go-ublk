@@ -358,7 +358,9 @@ func TestLinkedOps(t *testing.T) {
 	sqe = mustGetSQE(t, r)
 	PrepRead(sqe, fd, in, 0)
 	sqe.UserData = 3
-	if _, err := r.SubmitAndWait(3, 2*time.Second); err != nil {
+	// Fsync latency depends on the backing filesystem; this test checks linked
+	// completion ordering and data, so allow a bounded wait on busy storage.
+	if _, err := r.SubmitAndWait(3, 30*time.Second); err != nil {
 		t.Fatalf("SubmitAndWait: %v", err)
 	}
 	for want := uint64(1); want <= 3; want++ { // a chain completes in order
