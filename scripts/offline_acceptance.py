@@ -53,11 +53,14 @@ def now():
 
 
 class Evidence:
-    """Read retained files relative to pinned, non-symlink directory descriptors."""
+    """Read and create evidence relative to pinned, no-follow directories."""
 
     directory_flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
 
-    def __init__(self, output):
+    def __init__(self, output, create=False):
+        self.create = create
+        self.ancestry = []
+        self.owned_receipt = None
         self.output = Path(output)
         self.stack = ExitStack()
         self.directories = {}
@@ -72,9 +75,15 @@ class Evidence:
             # Do not resolve(): even an ancestor link must fail. Walk from /
             # with openat so renames cannot redirect an already pinned parent.
             absolute = self.output.absolute()
+            if self.create and len(absolute.parts) == 1:
+                raise FileExistsError(str(absolute))
             fd = self._directory(absolute.anchor)
-            for part in absolute.parts[1:]:
-                fd = self._directory(part, fd)
+            for index, part in enumerate(absolute.parts[1:], 1):
+                parent = fd
+                if self.create and index == len(absolute.parts) - 1:
+                    os.mkdir(part, mode=0o700, dir_fd=parent)
+                fd = self._directory(part, parent)
+                self.ancestry.append((parent, part, fd))
             self.directories[()] = fd
             return self
         except BaseException:
@@ -82,7 +91,8 @@ class Evidence:
             raise
 
     def __exit__(self, *error):
-        return self.stack.__exit__(*error)
+        self.close()
+        return False
 
     def _parent(self, relative):
         path = Path(relative)
@@ -95,6 +105,97 @@ class Evidence:
                 self.directories[key] = self._directory(parts[index - 1],
                                                         self.directories[key[:-1]])
         return self.directories[parts[:-1]], parts[-1]
+
+    def close(self):
+        if self.owned_receipt is not None:
+            os.close(self.owned_receipt)
+            self.owned_receipt = None
+        self.stack.close()
+
+    def __del__(self):
+        self.close()
+
+    @staticmethod
+    def _same(left, right):
+        return (left.st_dev, left.st_ino) == (right.st_dev, right.st_ino)
+
+    def check_directories(self):
+        # Detect replacement before handing a descriptor to a runner. The
+        # descriptors themselves remain safe even if a rename races this check.
+        edges = self.ancestry + [(self.directories[key[:-1]], key[-1], fd)
+                                 for key, fd in self.directories.items() if key]
+        for parent, name, fd in edges:
+            current = os.stat(name, dir_fd=parent, follow_symlinks=False)
+            if not stat.S_ISDIR(current.st_mode) or not self._same(current, os.fstat(fd)):
+                raise OSError(f"evidence directory replaced: {name}")
+
+    def mkdir(self, relative):
+        self.check_directories()
+        parent, name = self._parent(relative)
+        os.mkdir(name, mode=0o700, dir_fd=parent)
+        fd = self._directory(name, parent)
+        self.directories[Path(relative).parts] = fd
+        self.check_directories()
+
+    def _check_file(self, relative, fd):
+        parent, name = self._parent(relative)
+        current = os.stat(name, dir_fd=parent, follow_symlinks=False)
+        pinned = os.fstat(fd)
+        if (not stat.S_ISREG(current.st_mode) or not stat.S_ISREG(pinned.st_mode) or
+                current.st_nlink != 1 or pinned.st_nlink != 1 or
+                not self._same(current, pinned)):
+            raise OSError(f"evidence file replaced or aliased: {relative}")
+        self.check_directories()
+
+    def create_file(self, relative):
+        self.check_directories()
+        parent, name = self._parent(relative)
+        fd = os.open(name, os.O_RDWR | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW |
+                     os.O_NONBLOCK | os.O_CLOEXEC, 0o600, dir_fd=parent)
+        try:
+            self._check_file(relative, fd)
+            # Preserve the descriptive log.name used by command fixtures;
+            # opener returns our checked fd and never opens that path.
+            return open(self.output / relative, "wb", opener=lambda path, flags: fd)
+        except BaseException:
+            os.close(fd)
+            raise
+
+    def _check_receipt(self):
+        if self.owned_receipt is None:
+            if self.exists("handoff.json"):
+                raise OSError("unexpected handoff.json")
+        else:
+            self._check_file("handoff.json", self.owned_receipt)
+
+    def publish(self, data):
+        self.check_directories()
+        self._check_receipt()
+        parent = self.directories[()]
+        with self.create_file("handoff.json.tmp") as stream:
+            fd = stream.fileno()
+            try:
+                stream.write(data)
+                stream.flush()
+                self._check_file("handoff.json.tmp", fd)
+                self._check_receipt()
+                # Replacement changes the directory entry, never the bytes of
+                # an existing target or an alias outside the packet.
+                os.replace("handoff.json.tmp", "handoff.json",
+                           src_dir_fd=parent, dst_dir_fd=parent)
+                self._check_file("handoff.json", fd)
+                retained = os.dup(fd)
+                if self.owned_receipt is not None:
+                    os.close(self.owned_receipt)
+                self.owned_receipt = retained
+            finally:
+                # Only remove our own failed temporary, never an attack leaf.
+                try:
+                    current = os.stat("handoff.json.tmp", dir_fd=parent, follow_symlinks=False)
+                    if self._same(current, os.fstat(fd)) and current.st_nlink == 1:
+                        os.unlink("handoff.json.tmp", dir_fd=parent)
+                except FileNotFoundError:
+                    pass
 
     def exists(self, relative):
         parent, name = self._parent(relative)
@@ -304,11 +405,15 @@ class Acceptance:
             raise ValueError("offline acceptance requires a non-root UID")
         self.repo, self.output, self.runner = repo, output, runner
         self._recorded_bytes = {}
-        with Evidence(output.parent):
-            pass
-        output.mkdir(parents=True, exist_ok=False)
-        (output / "logs").mkdir()
-        (output / "work" / "tmp").mkdir(parents=True)
+        self.evidence = Evidence(output, create=True)
+        try:
+            self.evidence.__enter__()
+            self.evidence.mkdir("logs")
+            self.evidence.mkdir("work")
+            self.evidence.mkdir("work/tmp")
+        except BaseException:
+            self.evidence.close()
+            raise
         # Network is disabled for Go. Cache locations are inherited so cached
         # dependencies suffice; temporary files and test fixtures stay local.
         self.env = {**os.environ, "TMPDIR": str(output / "work" / "tmp"),
@@ -327,14 +432,15 @@ class Acceptance:
                         "claims": {"physical_power_loss": False, "throughput": False,
                                    "done_done": False}, "cleanup": "PENDING", "artifacts": {},
                         "steps": plan(repo, output)}
-        self.save()
+        try:
+            self.save()
+        except BaseException:
+            self.evidence.close()
+            raise
 
     def save(self):
         # Atomic replacement leaves RUNNING on abrupt death, never a partial PASS.
-        target = self.output / "handoff.json"
-        temporary = self.output / "handoff.json.tmp"
-        temporary.write_text(json.dumps(self.receipt, indent=2) + "\n")
-        temporary.replace(target)
+        self.evidence.publish((json.dumps(self.receipt, indent=2) + "\n").encode("utf-8"))
 
     def after_step(self, step):
         log = self._recorded_bytes[step["log"]].decode("utf-8")
@@ -405,6 +511,7 @@ class Acceptance:
                 signal.signal(sig, interrupt)
             return self._run(pending)
         finally:
+            self.evidence.close()
             for sig, handler in previous.items():
                 signal.signal(sig, handler)
 
@@ -429,7 +536,7 @@ class Acceptance:
                 self.save()
                 checkpoint()
                 print(step["id"], flush=True)
-                with (self.output / step["log"]).open("wb") as log:
+                with self.evidence.create_file(step["log"]) as log:
                     step["exit_code"] = self.runner(step["command"], Path(step["cwd"]), self.env, log)
                 checkpoint()
                 self.record(step["log"])
@@ -463,11 +570,15 @@ class Acceptance:
         finally:
             # Signals remain latched throughout cleanup, verification and save.
             try:
-                shutil.rmtree(self.output / "work")
+                shutil.rmtree("work", dir_fd=self.evidence.directories[()])
                 self.receipt["cleanup"] = "FAILED" if group_cleanup_failed else "PASSED"
             except OSError as error:
                 self.receipt.update(cleanup="FAILED", offline_status="FAILED",
                                     error=str(error), cleanup_error=str(error))
+            # Scratch is a separate child-work boundary and may now be gone.
+            for key in list(self.evidence.directories):
+                if key and key[0] == "work":
+                    del self.evidence.directories[key]
             self.receipt["finished_at"] = now()
             # A signal can arrive inside save(), after its JSON snapshot. Publish
             # again if the first interruption was latched during that save.

@@ -272,24 +272,24 @@ class FinalizationTests(AcceptanceFixture):
     def test_repeated_signals_during_scratch_cleanup(self):
         session = acceptance.Acceptance(self.repo, self.output, runner=FakeRunner())
         remove = acceptance.shutil.rmtree
-        def inject(path):
+        def inject(path, **kwargs):
             self.signals()
-            remove(path)
+            remove(path, **kwargs)
         with patch.object(acceptance.shutil, "rmtree", side_effect=inject):
             self.assertEqual(session.run(), 1)
         self.assert_terminal(session)
 
     def test_signals_after_serialization_before_receipt_replace(self):
         session = acceptance.Acceptance(self.repo, self.output, runner=FakeRunner())
-        replace = Path.replace
+        replace = acceptance.os.replace
         injected = False
-        def inject(path, target):
+        def inject(path, target, **kwargs):
             nonlocal injected
             if "finished_at" in session.receipt and not injected:
                 injected = True
                 self.signals()
-            return replace(path, target)
-        with patch.object(Path, "replace", new=inject):
+            return replace(path, target, **kwargs)
+        with patch.object(acceptance.os, "replace", new=inject):
             self.assertEqual(session.run(), 1)
         self.assertTrue(injected)
         self.assert_terminal(session)
@@ -321,16 +321,16 @@ class FinalizationTests(AcceptanceFixture):
 
     def test_failed_final_save_retries_with_failure_and_interruption(self):
         session = acceptance.Acceptance(self.repo, self.output, runner=FakeRunner())
-        replace = Path.replace
+        replace = acceptance.os.replace
         injected = False
-        def inject(path, target):
+        def inject(path, target, **kwargs):
             nonlocal injected
             if "finished_at" in session.receipt and not injected:
                 injected = True
                 self.signals()
                 raise OSError("controlled final save failure")
-            return replace(path, target)
-        with patch.object(Path, "replace", new=inject):
+            return replace(path, target, **kwargs)
+        with patch.object(acceptance.os, "replace", new=inject):
             self.assertEqual(session.run(), 1)
         self.assert_terminal(session, status="FAILED")
         self.assertEqual(session.receipt["publication_error"], "controlled final save failure")

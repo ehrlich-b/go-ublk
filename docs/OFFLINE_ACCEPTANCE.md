@@ -105,6 +105,37 @@ mount changes and an actor able to rewrite matching evidence and hashes are not
 excluded. Retain evidence on trusted storage and quiesce writers before copying
 or verifying it. This establishes only device-free packet integrity.
 
+Python-owned packet directory creation, log opens and receipt publication also use pinned directory descriptors. The output
+root must be new, beneath existing real ancestors; logs and scratch directories
+are created relative to those descriptors. Log and temporary receipt leaves are
+created exclusively, without following links, and checked as regular files with
+one link before use. Existing leaves (including ordinary files, dangling links,
+FIFOs and hard-link aliases) are refused. A receipt can replace only the regular,
+single-link file published by this invocation; unexpected target replacements
+fail. Complete JSON is written to an exclusively created temporary and published
+with descriptor-relative atomic replacement. No receipt is partially published;
+this does not add an fsync or crash-durability guarantee.
+
+Directory and file identities are checked before writes and runner handoff.
+Renaming or replacing a path component cannot redirect a log descriptor or a
+receipt write into the replacement directory. Detected swaps fail acceptance;
+if publication cannot safely proceed, the last receipt may remain RUNNING and
+must be rejected. Pinned descriptors are closed after finalization. These checks
+are not a filesystem lock: an actor with permission to mutate the same inode,
+add aliases after the last check, move pinned directories, change mounts or
+rewrite all matching evidence is outside this guarantee. A pinned directory can
+survive a rename; the descriptors continue to refer to that original directory.
+
+This is not whole-process sandboxing. Tar extraction, generated child workspace
+files (including the consumer module and retained consumer inputs), source
+archive creation by Git, child demo
+work/output paths, inherited caches and arbitrary child writes are separate write
+boundaries. Those operations still use paths. The scratch removal uses the pinned
+packet directory and the platform's symlink-resistant rmtree. Keep the workspace
+and child outputs on trusted storage; the Python log/receipt boundary does not
+confine a child process or certify hostile archive extraction. Verification
+establishes artifact integrity, not independent review or release qualification.
+
 Keep the evidence directory at
 its original absolute path; execution paths are part of its provenance. These
 hashes detect missing or changed evidence; they are not signatures or protection

@@ -128,10 +128,10 @@ def harness(base, mode, module):
             for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGTERM, signal.SIGINT):
                 os.kill(os.getpid(), sig)
 
-        def final_cleanup(path):
+        def final_cleanup(path, **kwargs):
             if mode == "normal-final-cleanup":
                 signals()
-            remove(path)
+            remove(path, **kwargs)
 
         def final_save():
             nonlocal publication_injected
