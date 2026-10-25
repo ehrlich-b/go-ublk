@@ -1,0 +1,173 @@
+{
+  "version": 2,
+  "base": "b04d520a3f0fb6e4ddd825d52d78776f594a43a1",
+  "source_commit": "9aa7c389c0357716148886c1631030e256a8021d",
+  "provenance": {
+    "role": "independent checker supplier",
+    "author": "Bryan Ehrlich <ehrlich.bryan@gmail.com> (Codex execution)",
+    "derivation": "Frozen byte-array and state contracts plus production source semantics; no new trace generation. Semantic changes use different fault sites or predicates from the original mutations.",
+    "scope": "Independent supply only; no approval asserted."
+  },
+  "families": [
+    {
+      "id": "snapshot-isolation",
+      "owner": "TestOracleSnapshotIsolation",
+      "package": "./examples/ublk-snapshot",
+      "test": "TestOracleSnapshotIsolation",
+      "fixture": "examples/ublk-snapshot/oracle_traces_test.go",
+      "source": "examples/ublk-snapshot/backend.go",
+      "bound": "two 8192-byte histories, three views, three writes",
+      "mutant": "snapshot-inheritance-loss",
+      "before": "child := &snapshotBackend{store: v.store, pages: v.pages, frozen: frozen}",
+      "after": "child := &snapshotBackend{store: v.store, frozen: frozen}",
+      "assertion": "oracle: bytes at ",
+      "rationale": "A snapshot must inherit the complete parent byte history; dropping the inherited page map loses data before any child write.",
+      "benign": {
+        "before": "child := &snapshotBackend{store: v.store, pages: v.pages, frozen: frozen}",
+        "after": "inherited := v.pages\n\tchild := &snapshotBackend{store: v.store, pages: inherited, frozen: frozen}"
+      },
+      "source_sha256": "f06b1d052670a96a13c7e3d7f91b8d9e61bd33c9d35d7427fdf62261a36c1ad3",
+      "oracle_sha256": "1f5e2706cfb453f2838175d3a93e5a400e47dbfbf14c5138a70eb131ec9f52d9"
+    },
+    {
+      "id": "snapshot-offset",
+      "owner": "TestOracleSnapshotOffset",
+      "package": "./examples/ublk-snapshot",
+      "test": "TestOracleSnapshotOffset",
+      "fixture": "examples/ublk-snapshot/oracle_traces_test.go",
+      "source": "examples/ublk-snapshot/backend.go",
+      "bound": "12288 bytes, two writes, one zero range",
+      "mutant": "zero-range-starts-at-page-origin",
+      "before": "clear(next[within : within+n])",
+      "after": "clear(next[:n])",
+      "assertion": "oracle: bytes at ",
+      "rationale": "Partial zeroing starts at the in-page offset, including both sides of a page boundary; zeroing from the page origin corrupts the retained prefix.",
+      "benign": {
+        "before": "clear(next[within : within+n])",
+        "after": "clear(next[within:][:n])"
+      },
+      "source_sha256": "f06b1d052670a96a13c7e3d7f91b8d9e61bd33c9d35d7427fdf62261a36c1ad3",
+      "oracle_sha256": "1f5e2706cfb453f2838175d3a93e5a400e47dbfbf14c5138a70eb131ec9f52d9"
+    },
+    {
+      "id": "snapshot-bounds",
+      "owner": "TestOracleSnapshotBounds",
+      "package": "./examples/ublk-snapshot",
+      "test": "TestOracleSnapshotBounds",
+      "fixture": "examples/ublk-snapshot/oracle_traces_test.go",
+      "source": "examples/ublk-snapshot/backend.go",
+      "bound": "last three bytes, five-byte EOF read, two rejected operations",
+      "mutant": "truncate-overflow-write",
+      "before": "func (v *snapshotBackend) WriteAt(src []byte, offset int64) (int, error) {",
+      "after": "func (v *snapshotBackend) WriteAt(src []byte, offset int64) (int, error) {\n\tif offset >= 0 && offset < diskSize && int64(len(src)) > diskSize-offset {\n\t\tsrc = src[:diskSize-int(offset)]\n\t}",
+      "assertion": "oracle: overflow write ",
+      "rationale": "An overflowing write must fail atomically, rather than truncate and report a successful prefix.",
+      "benign": {
+        "before": "length <= diskSize-offset",
+        "after": "length+offset <= diskSize"
+      },
+      "source_sha256": "f06b1d052670a96a13c7e3d7f91b8d9e61bd33c9d35d7427fdf62261a36c1ad3",
+      "oracle_sha256": "1f5e2706cfb453f2838175d3a93e5a400e47dbfbf14c5138a70eb131ec9f52d9"
+    },
+    {
+      "id": "backend-short",
+      "owner": "TestOracleBackendShort",
+      "package": "./internal/queue",
+      "test": "TestOracleBackendShort",
+      "fixture": "internal/queue/oracle_traces_test.go",
+      "source": "internal/queue/adapter.go",
+      "bound": "two short 512-byte operations and one full EOF",
+      "mutant": "trust-short-write-as-buffer-size",
+      "before": "writeResultError(n, len(r.Data), werr)",
+      "after": "writeResultError(n, n, werr)",
+      "assertion": "oracle: backend short ",
+      "rationale": "A backend short write with nil error must produce EIO, using the requested buffer size rather than the returned count.",
+      "benign": {
+        "before": "writeResultError(n, len(r.Data), werr)",
+        "after": "writeResultError(n, int(r.Length), werr)"
+      },
+      "source_sha256": "3f75b7798df160e694950462d0f3fce742ac33bd897188a0f5ce04d6e6991539",
+      "oracle_sha256": "1222e1b5e049d69e6a0880caa214af58b8cdff407a13ce6e6396be78cd55b3b0"
+    },
+    {
+      "id": "completion-counts",
+      "owner": "TestOracleCompletionCounts",
+      "package": "./internal/queue",
+      "test": "TestOracleCompletionCounts",
+      "fixture": "internal/queue/oracle_traces_test.go",
+      "source": "internal/queue/request.go",
+      "bound": "36 completions: three modes, two ops, six counts",
+      "mutant": "accept-empty-default-read",
+      "before": "r.Op == OpRead && n > 0 && r.e.partialReadsOK()",
+      "after": "r.Op == OpRead && n >= 0 && r.e.partialReadsOK()",
+      "assertion": "oracle: mode=",
+      "rationale": "Only positive partial default-copy reads succeed; a zero-byte read cannot claim successful progress.",
+      "benign": {
+        "before": "n < 0 || int64(n) > r.Length",
+        "after": "n < 0 || r.Length < int64(n)"
+      },
+      "source_sha256": "af762f89b1af4c64e254a6b82a6e3c19a5b03c7efa25f7a490506a97bfb52141",
+      "oracle_sha256": "1222e1b5e049d69e6a0880caa214af58b8cdff407a13ce6e6396be78cd55b3b0"
+    },
+    {
+      "id": "cancellation",
+      "owner": "TestOracleCancellation",
+      "package": "./internal/queue",
+      "test": "TestOracleCancellation",
+      "fixture": "internal/queue/oracle_traces_test.go",
+      "source": "internal/queue/engine.go",
+      "bound": "one cancellation and one delayed duplicate, three tags",
+      "mutant": "omit-live-cancellation-accounting",
+      "before": "e.tags[i] = tagAborted\n\t\te.live--",
+      "after": "e.tags[i] = tagAborted\n\t\te.live -= 0",
+      "assertion": "oracle: cancel ",
+      "rationale": "A canceled fetch consumes exactly one live tag; retaining its count prevents correct drain accounting.",
+      "benign": {
+        "before": "e.tags[i] = tagAborted\n\t\te.live--",
+        "after": "e.tags[i] = tagAborted\n\t\te.live -= 1"
+      },
+      "source_sha256": "1d97a87378fc59ffe0a0ae45313f43e04aa00afc4642fb1297b659c4588f34a0",
+      "oracle_sha256": "1222e1b5e049d69e6a0880caa214af58b8cdff407a13ce6e6396be78cd55b3b0"
+    },
+    {
+      "id": "request-ownership",
+      "owner": "TestOracleRequestOwnership",
+      "package": "./internal/queue",
+      "test": "TestOracleRequestOwnership",
+      "fixture": "internal/queue/oracle_traces_test.go",
+      "source": "internal/queue/engine.go",
+      "bound": "three dispatches, tags 3/1/3, 2048-byte buffer array",
+      "mutant": "use-first-tags-descriptor",
+      "before": "d := e.descriptor(tag)",
+      "after": "d := e.descriptor(e.cfg.tagLo)",
+      "assertion": "oracle: descriptor ",
+      "rationale": "An out-of-order dispatch must read the descriptor belonging to that tag, rather than the first active tag.",
+      "benign": {
+        "before": "d := e.descriptor(tag)",
+        "after": "descriptorTag := tag\n\td := e.descriptor(descriptorTag)"
+      },
+      "source_sha256": "1d97a87378fc59ffe0a0ae45313f43e04aa00afc4642fb1297b659c4588f34a0",
+      "oracle_sha256": "1222e1b5e049d69e6a0880caa214af58b8cdff407a13ce6e6396be78cd55b3b0"
+    },
+    {
+      "id": "stale-completion",
+      "owner": "TestOracleStaleCompletion",
+      "package": "./internal/queue",
+      "test": "TestOracleStaleCompletion",
+      "fixture": "internal/queue/oracle_traces_test.go",
+      "source": "internal/queue/engine.go",
+      "bound": "one held request, abandon, one stale CQE, one delayed completion",
+      "mutant": "silently-ignore-owned-tag-cqe",
+      "before": "e.fail(fmt.Errorf(\"queue %d tag %d: unexpected completion (res %d) in state %d\", e.cfg.queueID, tag, res, st))",
+      "after": "return",
+      "assertion": "oracle: stale CQE ",
+      "rationale": "A stale completion while the handler owns a tag must record an error; silently ignoring it hides a protocol violation.",
+      "benign": {
+        "before": "case st != tagFetching && st != tagGetData:",
+        "after": "case !(st == tagFetching || st == tagGetData):"
+      },
+      "source_sha256": "1d97a87378fc59ffe0a0ae45313f43e04aa00afc4642fb1297b659c4588f34a0",
+      "oracle_sha256": "1222e1b5e049d69e6a0880caa214af58b8cdff407a13ce6e6396be78cd55b3b0"
+    }
+  ]
+}
