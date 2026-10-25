@@ -54,7 +54,7 @@ def fixture(packet):
     for suffix in ['mod', 'info', 'zip']:
         path = packet / 'proxy/golang.org/x/sys/@v' / ('v0.28.0.' + suffix)
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(b'synthetic dependency')
+        path.write_bytes(('SYNTHETIC DEPENDENCY ' + suffix.upper() + '\n').encode('ascii'))
         deps.append({'input': '/unavailable/' + path.name, 'sha256': gaps.digest(path)})
     write(packet / 'dependency-inputs.json', deps)
     write(packet / 'consumer-environment.json', {
