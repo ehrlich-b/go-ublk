@@ -133,7 +133,10 @@ class Evidence:
         self.check_directories()
         parent, name = self._parent(relative)
         os.mkdir(name, mode=0o700, dir_fd=parent)
+        created = os.stat(name, dir_fd=parent, follow_symlinks=False)
         fd = self._directory(name, parent)
+        if not stat.S_ISDIR(created.st_mode) or not self._same(created, os.fstat(fd)):
+            raise OSError(f"evidence directory replaced during open: {relative}")
         self.directories[Path(relative).parts] = fd
         self.check_directories()
 
@@ -160,6 +163,23 @@ class Evidence:
         except BaseException:
             os.close(fd)
             raise
+
+    def write(self, relative, data):
+        """Create once and retain/hash bytes through the same checked inode."""
+        with self.create_file(relative) as stream:
+            fd = stream.fileno()
+            self._check_file(relative, fd)
+            stream.write(data)
+            stream.flush()
+            self._check_file(relative, fd)
+            # Do not reopen a path to record a possibly substituted file.
+            os.lseek(fd, 0, os.SEEK_SET)
+            with os.fdopen(os.dup(fd), "rb") as retained:
+                actual = retained.read()
+            self._check_file(relative, fd)
+            if actual != data:
+                raise OSError(f"retained evidence bytes changed: {relative}")
+            return actual
 
     def _check_receipt(self):
         if self.owned_receipt is None:
@@ -466,11 +486,12 @@ class Acceptance:
                 "require github.com/ehrlich-b/go-ublk v0.0.0\n\n"
                 f"replace github.com/ehrlich-b/go-ublk => {json.dumps(str(source))}\n")
             # Keep the exact fresh-consumer inputs after workspace cleanup.
+            self.evidence.mkdir("consumer-inputs")
             for name in ("main.go", "go.mod", "go.sum"):
-                dest = self.output / "consumer-inputs" / name
-                dest.parent.mkdir(exist_ok=True)
-                shutil.copyfile(consumer / name, dest)
-                self.record(str(dest.relative_to(self.output)))
+                relative = "consumer-inputs/" + name
+                data = self.evidence.write(relative, (consumer / name).read_bytes())
+                self.receipt["artifacts"][relative] = hashlib.sha256(data).hexdigest()
+                self._recorded_bytes[relative] = data
         elif step["id"] == "toolchain":
             self.receipt["go_version"] = log.strip()
         elif step["id"] == "go-environment":

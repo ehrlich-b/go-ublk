@@ -105,7 +105,8 @@ mount changes and an actor able to rewrite matching evidence and hashes are not
 excluded. Retain evidence on trusted storage and quiesce writers before copying
 or verifying it. This establishes only device-free packet integrity.
 
-Python-owned packet directory creation, log opens and receipt publication also use pinned directory descriptors. The output
+Python-owned packet directory creation, retained consumer input writes, log opens
+and receipt publication also use pinned directory descriptors. The output
 root must be new, beneath existing real ancestors; logs and scratch directories
 are created relative to those descriptors. Log and temporary receipt leaves are
 created exclusively, without following links, and checked as regular files with
@@ -115,6 +116,17 @@ single-link file published by this invocation; unexpected target replacements
 fail. Complete JSON is written to an exclusively created temporary and published
 with descriptor-relative atomic replacement. No receipt is partially published;
 this does not add an fsync or crash-durability guarantee.
+
+The retained `consumer-inputs/` directory must also be new. Its descriptor is
+pinned, and `main.go`, `go.mod` and `go.sum` are created exclusively as no-follow,
+single-link regular files relative to it. Existing directories or leaves,
+including ordinary files, symlinks, dangling links, hard links and FIFOs, fail
+before subsequent consumer or build commands. Checks compare directory and file
+identities before and after writing. Each artifact hash uses the bytes read back
+through the writing descriptor, with another identity check, rather than a
+reopened path. Ordinary packets retain the exact generated consumer input bytes,
+artifact names, source hashes and version-1 receipt format. A detected path swap
+cannot redirect the destination write or substitute different bytes for hashing.
 
 Directory and file identities are checked before writes and runner handoff.
 Renaming or replacing a path component cannot redirect a log descriptor or a
@@ -127,12 +139,12 @@ rewrite all matching evidence is outside this guarantee. A pinned directory can
 survive a rename; the descriptors continue to refer to that original directory.
 
 This is not whole-process sandboxing. Tar extraction, generated child workspace
-files (including the consumer module and retained consumer inputs), source
+files (including generation of the consumer module before its inputs are retained), source
 archive creation by Git, child demo
 work/output paths, inherited caches and arbitrary child writes are separate write
 boundaries. Those operations still use paths. The scratch removal uses the pinned
 packet directory and the platform's symlink-resistant rmtree. Keep the workspace
-and child outputs on trusted storage; the Python log/receipt boundary does not
+and child outputs on trusted storage; the Python retained-input/log/receipt boundary does not
 confine a child process or certify hostile archive extraction. Verification
 establishes artifact integrity, not independent review or release qualification.
 
