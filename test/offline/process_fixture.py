@@ -18,6 +18,13 @@ def wait_for(path, seconds=10):
         time.sleep(0.01)
 
 
+def publish_pid(base, role):
+    # Existence is the readiness signal, so readers must see a complete PID.
+    temporary = base / (role + "-pid.tmp")
+    temporary.write_text(str(os.getpid()))
+    temporary.replace(base / (role + "-pid"))
+
+
 def child(base, mode):
     role = "leader"
 
@@ -32,7 +39,7 @@ def child(base, mode):
     descendant = os.fork()
     if descendant == 0:
         role = "descendant"
-    (base / (role + "-pid")).write_text(str(os.getpid()))
+    publish_pid(base, role)
     while True:
         time.sleep(0.05)
 
@@ -101,7 +108,8 @@ def harness(base, mode, module):
             ready = shlex.join([sys.executable, "-B", __file__, "ready", str(base), mode])
             code = (23 if mode == "normal-nonzero" else
                     7 if mode in ("normal-wait-nonzero", "normal-inspection-nonzero") else 0)
-            command = ["sh", "-c", f'echo $$ > {shlex.quote(str(base / "leader-pid"))}; '
+            command = ["sh", "-c", f'echo $$ > {shlex.quote(str(base / "leader-pid.tmp"))}; '
+                       f'mv {shlex.quote(str(base / "leader-pid.tmp"))} {shlex.quote(str(base / "leader-pid"))}; '
                        f'{sleeper} & {ready}; exit {code}']
         try:
             return acceptance.process(command, cwd=base, env=env, log=log)
@@ -151,7 +159,7 @@ def harness(base, mode, module):
 if __name__ == "__main__":
     kind, directory, mode, *rest = sys.argv[1:]
     if kind == "sleeper":
-        (Path(directory) / "descendant-pid").write_text(str(os.getpid()))
+        publish_pid(Path(directory), "descendant")
         while True:
             signal.pause()
     elif kind == "ready":
