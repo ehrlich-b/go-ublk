@@ -232,10 +232,12 @@ func (m *Metrics) Snapshot() MetricsSnapshot {
 	// Calculate uptime
 	startTime := m.StartTime.Load()
 	stopTime := m.StopTime.Load()
-	if stopTime > 0 {
-		snap.UptimeNs = uint64(stopTime - startTime)
-	} else {
-		snap.UptimeNs = uint64(time.Now().UnixNano() - startTime)
+	endTime := stopTime
+	if endTime <= 0 {
+		endTime = time.Now().UnixNano()
+	}
+	if startTime > 0 && endTime > startTime {
+		snap.UptimeNs = uint64(endTime) - uint64(startTime)
 	}
 
 	// Calculate rates (operations and bandwidth per second)
