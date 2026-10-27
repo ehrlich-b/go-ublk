@@ -94,7 +94,7 @@ func TestRequestReportZonesEncodesBlkZone(t *testing.T) {
 		{Start: 8 << 20, Len: 16 << 20, Capacity: 4 << 20, Type: ZoneTypeConventional, Cond: ZoneCondNotWP},
 	}
 	data := bytes.Repeat([]byte{0xff}, len(zones)*BlkZoneSize)
-	r := &Request{Op: OpReportZones, Length: int64(len(data)), Data: data, e: &engine{}}
+	r := &Request{Op: OpReportZones, Length: int64(len(data)), NrZones: 2, Data: data, e: &engine{}}
 	r.state.Store(reqDispatching)
 
 	r.ReportZones(zones)
@@ -144,7 +144,7 @@ func TestRequestReportZonesEncodesBlkZone(t *testing.T) {
 // overrunning the buffer.
 func TestRequestReportZonesTruncatesToBuffer(t *testing.T) {
 	data := make([]byte, BlkZoneSize)
-	r := &Request{Op: OpReportZones, Length: int64(len(data)), Data: data, e: &engine{}}
+	r := &Request{Op: OpReportZones, Length: int64(len(data)), NrZones: 2, Data: data, e: &engine{}}
 	r.state.Store(reqDispatching)
 
 	r.ReportZones([]BlkZone{
