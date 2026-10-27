@@ -47,6 +47,9 @@ func Unmarshal(data []byte, v interface{}) error {
 // bytes written. buf must be large enough (see the compile-time struct sizes);
 // otherwise ErrBufferTooSmall is returned and buf is left untouched.
 func MarshalInto(v interface{}, buf []byte) (int, error) {
+	if !TestUapiMarshalTypesContractValid(v) {
+		return 0, ErrInvalidType
+	}
 	switch val := v.(type) {
 	case *UblksrvCtrlCmd:
 		return marshalCtrlCmdInto(val, buf)
@@ -295,15 +298,48 @@ func rawCopy(dst []byte, src unsafe.Pointer, size int) {
 	copy(dst, from[:size])
 }
 
+// TestUapiMarshalTypesContractValid checks that a value has a pointer-free,
+// fixed-width layout before any unsafe copy or typed dispatch.
+func TestUapiMarshalTypesContractValid(v interface{}) bool {
+	value := reflect.ValueOf(v)
+	if !value.IsValid() || value.Kind() != reflect.Ptr || value.IsNil() || value.Type().Elem().Kind() != reflect.Struct {
+		return false
+	}
+	var validType func(reflect.Type) bool
+	validType = func(t reflect.Type) bool {
+		switch t.Kind() {
+		case reflect.Bool, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64,
+			reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64,
+			reflect.Float32, reflect.Float64, reflect.Complex64, reflect.Complex128:
+			return true
+		case reflect.Array:
+			return validType(t.Elem())
+		case reflect.Struct:
+			for i := 0; i < t.NumField(); i++ {
+				if !validType(t.Field(i).Type) {
+					return false
+				}
+			}
+			return true
+		default:
+			return false
+		}
+	}
+	return validType(value.Type().Elem())
+}
+
 // directMarshalInto performs a direct memory copy of v into buf without allocating.
 func directMarshalInto(v interface{}, buf []byte) (int, error) {
+	if !TestUapiMarshalTypesContractValid(v) {
+		return 0, ErrInvalidType
+	}
 	ptr := reflect.ValueOf(v).UnsafePointer()
 	size := int(reflect.TypeOf(v).Elem().Size())
 
 	if len(buf) < size {
 		return 0, ErrBufferTooSmall
 	}
-	rawCopy(buf, ptr, size)
+	copy(buf, unsafe.Slice((*byte)(ptr), size))
 
 	return size, nil
 }
