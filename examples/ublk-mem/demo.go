@@ -6,8 +6,10 @@ import (
 	_ "embed"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"html/template"
+	"io"
 	"math/rand"
 	"os"
 	"path/filepath"
@@ -293,7 +295,11 @@ func applyDemoBatch(backend ublk.Backend, operations []demoOperation, phase *dem
 	for index, operation := range operations {
 		start := time.Now()
 		if operation.length != 0 {
-			if err := backend.(ublk.DiscardBackend).Discard(operation.offset, operation.length); err != nil {
+			discard, ok := backend.(ublk.DiscardBackend)
+			if !ok {
+				return fmt.Errorf("discard %d: %w", index, errors.ErrUnsupported)
+			}
+			if err := discard.Discard(operation.offset, operation.length); err != nil {
 				return fmt.Errorf("discard %d: %w", index, err)
 			}
 			discards = append(discards, time.Since(start).Nanoseconds())
@@ -304,7 +310,7 @@ func applyDemoBatch(backend ublk.Backend, operations []demoOperation, phase *dem
 				return fmt.Errorf("write %d: %w", index, err)
 			}
 			if n != len(operation.data) {
-				return fmt.Errorf("write %d: short write %d/%d", index, n, len(operation.data))
+				return fmt.Errorf("write %d: %d/%d: %w", index, n, len(operation.data), io.ErrShortWrite)
 			}
 			writes = append(writes, elapsed)
 		}
