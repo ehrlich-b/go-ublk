@@ -194,6 +194,18 @@ type MetricsSnapshot struct {
 	ErrorRate      float64 // Percentage of failed operations
 }
 
+// saturatingTotal sums independently loaded counters without wrapping.
+func saturatingTotal(values ...uint64) uint64 {
+	var total uint64
+	for _, value := range values {
+		if value > ^uint64(0)-total {
+			return ^uint64(0)
+		}
+		total += value
+	}
+	return total
+}
+
 // Snapshot creates a point-in-time snapshot of metrics
 func (m *Metrics) Snapshot() MetricsSnapshot {
 	snap := MetricsSnapshot{
@@ -212,8 +224,8 @@ func (m *Metrics) Snapshot() MetricsSnapshot {
 	}
 
 	// Calculate derived statistics
-	snap.TotalOps = snap.ReadOps + snap.WriteOps + snap.DiscardOps + snap.FlushOps
-	snap.TotalBytes = snap.ReadBytes + snap.WriteBytes + snap.DiscardBytes
+	snap.TotalOps = saturatingTotal(snap.ReadOps, snap.WriteOps, snap.DiscardOps, snap.FlushOps)
+	snap.TotalBytes = saturatingTotal(snap.ReadBytes, snap.WriteBytes, snap.DiscardBytes)
 
 	// Calculate average queue depth
 	queueDepthTotal := m.QueueDepthTotal.Load()
