@@ -41,6 +41,10 @@ func (m *MockBackend) ReadAt(p []byte, off int64) (int, error) {
 		return 0, ErrDeviceNotFound
 	}
 
+	if off < 0 {
+		return 0, ErrInvalidParameters
+	}
+
 	if off >= m.size {
 		return 0, nil
 	}
@@ -64,6 +68,10 @@ func (m *MockBackend) WriteAt(p []byte, off int64) (int, error) {
 
 	if m.closed {
 		return 0, ErrDeviceNotFound
+	}
+
+	if off < 0 {
+		return 0, ErrInvalidParameters
 	}
 
 	if off >= m.size {
@@ -105,6 +113,9 @@ func (m *MockBackend) Flush() error {
 	defer m.mu.Unlock()
 
 	m.flushCalls++
+	if m.closed {
+		return ErrDeviceNotFound
+	}
 	m.flushed = true
 	return nil
 }
@@ -148,6 +159,9 @@ func (m *MockBackend) Sync() error {
 	defer m.mu.Unlock()
 
 	m.syncCalls++
+	if m.closed {
+		return ErrDeviceNotFound
+	}
 	m.synced = true
 	return nil
 }
@@ -158,6 +172,12 @@ func (m *MockBackend) SyncRange(offset, length int64) error {
 	defer m.mu.Unlock()
 
 	m.syncCalls++
+	if m.closed {
+		return ErrDeviceNotFound
+	}
+	if offset < 0 || length < 0 {
+		return ErrInvalidParameters
+	}
 	m.synced = true
 	return nil
 }
@@ -185,6 +205,9 @@ func (m *MockBackend) Resize(newSize int64) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
+	if m.closed {
+		return ErrDeviceNotFound
+	}
 	if newSize < 0 {
 		return ErrInvalidParameters
 	}
