@@ -194,20 +194,42 @@ func mapErrnoToCode(errno syscall.Errno) UblkErrorCode {
 	}
 }
 
-// IsCode checks if an error matches a specific error code
+// IsCode checks the first structured error in each joined branch for the code.
 func IsCode(err error, code UblkErrorCode) bool {
-	var ublkErr *Error
-	if errors.As(err, &ublkErr) && ublkErr != nil {
-		return ublkErr.Code == code
-	}
-	return false
+	return anyStructuredError(err, func(e *Error) bool { return e.Code == code })
 }
 
-// IsErrno checks if an error matches a specific errno
+// IsErrno checks the first structured error in each joined branch for the errno.
 func IsErrno(err error, errno syscall.Errno) bool {
-	var ublkErr *Error
-	if errors.As(err, &ublkErr) && ublkErr != nil {
-		return ublkErr.Errno == errno
+	return anyStructuredError(err, func(e *Error) bool { return e.Errno == errno })
+}
+
+// anyStructuredError follows errors.As within each chain, searching sibling
+// branches when the first structured error in a branch does not match.
+func anyStructuredError(err error, match func(*Error) bool) bool {
+	for err != nil {
+		var candidate *Error
+		if e, ok := err.(*Error); ok {
+			if e == nil {
+				return false // Unwrap on a nil *Error would panic.
+			}
+			return match(e)
+		} else if as, ok := err.(interface{ As(any) bool }); ok && as.As(&candidate) {
+			return candidate != nil && match(candidate)
+		}
+		switch e := err.(type) {
+		case interface{ Unwrap() error }:
+			err = e.Unwrap()
+		case interface{ Unwrap() []error }:
+			for _, child := range e.Unwrap() {
+				if anyStructuredError(child, match) {
+					return true
+				}
+			}
+			return false
+		default:
+			return false
+		}
 	}
 	return false
 }
