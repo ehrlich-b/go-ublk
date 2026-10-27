@@ -278,7 +278,19 @@ func (m *Metrics) calculatePercentile(percentile float64) uint64 {
 		return 0
 	}
 
-	targetCount := uint64(float64(totalOps) * percentile)
+	// Keep the truncated rank within the observations, including for small
+	// samples where truncation would otherwise select an empty bucket.
+	var targetCount uint64
+	if percentile >= 1 {
+		targetCount = totalOps
+	} else if percentile > 0 {
+		targetCount = uint64(float64(totalOps) * percentile)
+	}
+	if targetCount == 0 {
+		targetCount = 1
+	} else if targetCount > totalOps {
+		targetCount = totalOps
+	}
 
 	// Find the bucket containing the target percentile
 	prevBucket := uint64(0)
