@@ -36,15 +36,12 @@ func TestPercentile_NonInterpolatedExact(t *testing.T) {
 	m.LatencyBuckets[3].Store(400)
 	m.LatencyBuckets[7].Store(1_000) // all 1000 ops <= 10s
 
-	// percentile = 0.0005
-	//   targetCount = uint64(float64(1000)*0.0005) = uint64(0.5) = 0
-	// Loop, i=0: bucketCount = bucket[0] = 0
-	//   0 >= targetCount(0) -> true; prevCount = 0 (i==0)
-	//   bucketCount(0) == prevCount(0) -> return bucket = LatencyBuckets[0]
-	//   => 1_000 ns
+	// percentile = 0.0005: truncated rank 0 is clamped to 1.
+	// The first occupied bucket has 200 observations in (10_000, 100_000]:
+	// 10_000 + (1/200)*90_000 = 10_450 ns.
 	got := m.calculatePercentile(0.0005)
-	if got != 1_000 {
-		t.Errorf("calculatePercentile(0.0005): bucketCount==prevCount branch expected 1_000 (1us boundary), got %d", got)
+	if got != 10_450 {
+		t.Errorf("calculatePercentile(0.0005): expected 10_450 ns, got %d", got)
 	}
 }
 

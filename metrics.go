@@ -286,7 +286,7 @@ func (m *Metrics) calculatePercentile(percentile float64) uint64 {
 	} else if percentile > 0 {
 		targetCount = uint64(float64(totalOps) * percentile)
 	}
-	if targetCount == 0 {
+	if percentile > 0 && targetCount == 0 {
 		targetCount = 1
 	} else if targetCount > totalOps {
 		targetCount = totalOps

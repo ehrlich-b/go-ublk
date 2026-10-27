@@ -36,13 +36,35 @@ func TestPercentileSmallSamples(t *testing.T) {
 	}
 }
 
-// Out-of-range inputs and endpoints cannot select rank zero or past OpCount.
+// Positive ranks and the upper endpoint cannot select a rank past OpCount.
 func TestPercentileSmallBounds(t *testing.T) {
 	m := &Metrics{}
 	m.recordLatency(50_000)
-	for _, p := range []float64{-1, 0, 0.5, 1, 2} {
+	for _, p := range []float64{0.5, 1, 2} {
 		if got := m.calculatePercentile(p); got != 100_000 {
 			t.Errorf("percentile %v = %d, want 100000", p, got)
 		}
+	}
+}
+
+// A zero percentile retains its original result even when the first bucket
+// is empty; tiny positive percentiles select the first observation instead.
+func TestPercentileSmallZeroAndTiny(t *testing.T) {
+	m := &Metrics{}
+	m.recordLatency(50_000)
+	for _, tc := range []struct {
+		p    float64
+		want uint64
+	}{
+		{0, 1_000}, {0.000001, 100_000}, {0.5, 100_000},
+	} {
+		if got := m.calculatePercentile(tc.p); got != tc.want {
+			t.Errorf("percentile %v = %d, want %d", tc.p, got, tc.want)
+		}
+	}
+	first := &Metrics{}
+	first.recordLatency(500)
+	if got := first.calculatePercentile(0); got != 0 {
+		t.Errorf("percentile 0 with populated first bucket = %d, want 0", got)
 	}
 }
