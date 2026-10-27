@@ -62,13 +62,13 @@ func (e *Error) Unwrap() error {
 
 // Is provides errors.Is support by comparing error codes
 func (e *Error) Is(target error) bool {
-	if target == nil {
+	if e == nil || target == nil {
 		return false
 	}
 
 	// Support Error comparison by code
 	if te, ok := target.(*Error); ok {
-		return e.Code == te.Code
+		return te != nil && e.Code == te.Code
 	}
 
 	return false
@@ -185,7 +185,7 @@ func mapErrnoToCode(errno syscall.Errno) UblkErrorCode {
 // IsCode checks if an error matches a specific error code
 func IsCode(err error, code UblkErrorCode) bool {
 	var ublkErr *Error
-	if errors.As(err, &ublkErr) {
+	if errors.As(err, &ublkErr) && ublkErr != nil {
 		return ublkErr.Code == code
 	}
 	return false
@@ -194,7 +194,7 @@ func IsCode(err error, code UblkErrorCode) bool {
 // IsErrno checks if an error matches a specific errno
 func IsErrno(err error, errno syscall.Errno) bool {
 	var ublkErr *Error
-	if errors.As(err, &ublkErr) {
+	if errors.As(err, &ublkErr) && ublkErr != nil {
 		return ublkErr.Errno == errno
 	}
 	return false
