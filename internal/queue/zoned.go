@@ -47,13 +47,16 @@ func (r *Request) ReportZones(zones []BlkZone) {
 		r.Complete(fmt.Errorf("ReportZones on a %s request: %w", r.Op, syscall.EINVAL))
 		return
 	}
+	clear(r.Data)
 	max := len(r.Data) / BlkZoneSize
+	if uint64(r.NrZones) < uint64(max) {
+		max = int(r.NrZones)
+	}
 	if len(zones) > max {
 		zones = zones[:max]
 	}
 	for i, z := range zones {
 		b := r.Data[i*BlkZoneSize : (i+1)*BlkZoneSize]
-		clear(b)
 		capacity := z.Capacity
 		if capacity == 0 {
 			capacity = z.Len
