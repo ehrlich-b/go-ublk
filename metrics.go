@@ -262,9 +262,10 @@ func (m *Metrics) Snapshot() MetricsSnapshot {
 
 	// Calculate percentiles from histogram
 	if opCount > 0 {
-		snap.LatencyP50Ns = m.calculatePercentile(0.50)
-		snap.LatencyP99Ns = m.calculatePercentile(0.99)
-		snap.LatencyP999Ns = m.calculatePercentile(0.999)
+		histogram := boundedLatencyHistogram(snap.LatencyHistogram, opCount)
+		snap.LatencyP50Ns = percentileFromHistogram(histogram, opCount, 0.50)
+		snap.LatencyP99Ns = percentileFromHistogram(histogram, opCount, 0.99)
+		snap.LatencyP999Ns = percentileFromHistogram(histogram, opCount, 0.999)
 	}
 
 	return snap
@@ -274,6 +275,31 @@ func (m *Metrics) Snapshot() MetricsSnapshot {
 // using linear interpolation between histogram buckets.
 func (m *Metrics) calculatePercentile(percentile float64) uint64 {
 	totalOps := m.OpCount.Load()
+	var histogram [numLatencyBuckets]uint64
+	for i := range histogram {
+		histogram[i] = m.LatencyBuckets[i].Load()
+	}
+	return percentileFromHistogram(boundedLatencyHistogram(histogram, totalOps), totalOps, percentile)
+}
+
+// Loads can span writes or Reset. Clamp the local cumulative counts to the
+// observed operation count and make them monotone before interpolating.
+func boundedLatencyHistogram(histogram [numLatencyBuckets]uint64, totalOps uint64) [numLatencyBuckets]uint64 {
+	var previous uint64
+	for i, count := range histogram {
+		if count > totalOps {
+			count = totalOps
+		}
+		if count < previous {
+			count = previous
+		}
+		histogram[i] = count
+		previous = count
+	}
+	return histogram
+}
+
+func percentileFromHistogram(histogram [numLatencyBuckets]uint64, totalOps uint64, percentile float64) uint64 {
 	if totalOps == 0 {
 		return 0
 	}
@@ -295,12 +321,12 @@ func (m *Metrics) calculatePercentile(percentile float64) uint64 {
 	// Find the bucket containing the target percentile
 	prevBucket := uint64(0)
 	for i, bucket := range LatencyBuckets {
-		bucketCount := m.LatencyBuckets[i].Load()
+		bucketCount := histogram[i]
 		if bucketCount >= targetCount {
 			// Linear interpolation within bucket
 			prevCount := uint64(0)
 			if i > 0 {
-				prevCount = m.LatencyBuckets[i-1].Load()
+				prevCount = histogram[i-1]
 			}
 			if bucketCount == prevCount {
 				return bucket
