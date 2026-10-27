@@ -219,7 +219,8 @@ func (m *Metrics) Snapshot() MetricsSnapshot {
 	queueDepthTotal := m.QueueDepthTotal.Load()
 	queueDepthCount := m.QueueDepthCount.Load()
 	if queueDepthCount > 0 {
-		snap.AvgQueueDepth = float64(queueDepthTotal) / float64(queueDepthCount)
+		// Independent loads can span records or Reset; bound only the derived value.
+		snap.AvgQueueDepth = min(float64(queueDepthTotal)/float64(queueDepthCount), float64(snap.MaxQueueDepth))
 	}
 
 	// Calculate average latency
