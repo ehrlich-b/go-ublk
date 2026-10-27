@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"sync"
+	"syscall"
 
 	"github.com/ehrlich-b/go-ublk"
 )
@@ -38,6 +39,9 @@ func (m *memoryBackend) shardRange(off, length int64) (start, end int) {
 }
 
 func (m *memoryBackend) ReadAt(p []byte, off int64) (int, error) {
+	if off < 0 {
+		return 0, syscall.EINVAL
+	}
 	if off >= m.size {
 		return 0, nil
 	}
@@ -62,6 +66,9 @@ func (m *memoryBackend) ReadAt(p []byte, off int64) (int, error) {
 }
 
 func (m *memoryBackend) WriteAt(p []byte, off int64) (int, error) {
+	if off < 0 {
+		return 0, syscall.EINVAL
+	}
 	if off >= m.size {
 		return 0, fmt.Errorf("write beyond end of device")
 	}
