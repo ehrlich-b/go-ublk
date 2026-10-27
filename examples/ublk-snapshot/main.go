@@ -86,18 +86,36 @@ func mutateForks(b, c *snapshotBackend) error {
 	return err
 }
 
-func writeArtifact(path string, render func(io.Writer) error) (err error) {
-	file, err := os.Create(path)
+func writeArtifact(path string, render func(io.Writer) error) error {
+	mode := os.FileMode(0o644)
+	info, err := os.Lstat(path)
+	if err == nil {
+		if !info.Mode().IsRegular() {
+			return fmt.Errorf("artifact destination is not a regular file: %s", path)
+		}
+		mode = info.Mode().Perm()
+	} else if !os.IsNotExist(err) {
+		return err
+	}
+
+	file, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+"-*")
 	if err != nil {
 		return err
 	}
-	defer func() {
-		closeErr := file.Close()
-		if err == nil {
-			err = closeErr
-		}
-	}()
-	return render(file)
+	defer os.Remove(file.Name())
+	if err := file.Chmod(mode); err != nil {
+		_ = file.Close()
+		return err
+	}
+	renderErr := render(file)
+	closeErr := file.Close()
+	if renderErr != nil {
+		return renderErr
+	}
+	if closeErr != nil {
+		return closeErr
+	}
+	return os.Rename(file.Name(), path)
 }
 
 func run(output string) error {
