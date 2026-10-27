@@ -27,6 +27,9 @@ func Marshal(v interface{}) []byte {
 
 // Unmarshal converts bytes back to a struct
 func Unmarshal(data []byte, v interface{}) error {
+	if !TestUapiUnmarshalTypesContractValid(v) {
+		return ErrInvalidType
+	}
 	switch val := v.(type) {
 	case *UblksrvCtrlCmd:
 		return unmarshalCtrlCmd(data, val)
@@ -344,8 +347,40 @@ func directMarshalInto(v interface{}, buf []byte) (int, error) {
 	return size, nil
 }
 
+// TestUapiUnmarshalTypesContractValid checks the destination layout before copying.
+func TestUapiUnmarshalTypesContractValid(v interface{}) bool {
+	value := reflect.ValueOf(v)
+	if !value.IsValid() || value.Kind() != reflect.Ptr || value.IsNil() || value.Type().Elem().Kind() != reflect.Struct {
+		return false
+	}
+	var validType func(reflect.Type) bool
+	validType = func(t reflect.Type) bool {
+		switch t.Kind() {
+		case reflect.Bool, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64,
+			reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64,
+			reflect.Float32, reflect.Float64, reflect.Complex64, reflect.Complex128:
+			return true
+		case reflect.Array:
+			return validType(t.Elem())
+		case reflect.Struct:
+			for i := 0; i < t.NumField(); i++ {
+				if !validType(t.Field(i).Type) {
+					return false
+				}
+			}
+			return true
+		default:
+			return false
+		}
+	}
+	return validType(value.Type().Elem())
+}
+
 // directUnmarshal performs direct memory copy for unmarshaling
 func directUnmarshal(data []byte, v interface{}) error {
+	if !TestUapiUnmarshalTypesContractValid(v) {
+		return ErrInvalidType
+	}
 	// Get the actual pointer and size from the interface (must be a pointer type)
 	ptr := reflect.ValueOf(v).UnsafePointer()
 	size := int(reflect.TypeOf(v).Elem().Size())
