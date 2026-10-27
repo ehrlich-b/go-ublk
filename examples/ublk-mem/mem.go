@@ -106,15 +106,15 @@ func (m *memoryBackend) Flush() error {
 }
 
 func (m *memoryBackend) Discard(offset, length int64) error {
-	if offset >= m.size {
+	if offset < 0 || length < 0 {
+		return syscall.EINVAL
+	}
+	if length == 0 || offset >= m.size {
 		return nil
 	}
 
-	end := offset + length
-	if end > m.size {
-		end = m.size
-	}
-	actualLen := end - offset
+	actualLen := min(length, m.size-offset)
+	end := offset + actualLen
 
 	startShard, endShard := m.shardRange(offset, actualLen)
 	for i := startShard; i <= endShard; i++ {
