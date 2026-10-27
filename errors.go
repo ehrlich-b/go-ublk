@@ -23,8 +23,11 @@ type Error struct {
 	Inner error         // Wrapped error
 }
 
-// Error implements the error interface
+// Error implements the error interface. A nil receiver formats as "ublk: <nil>".
 func (e *Error) Error() string {
+	if e == nil {
+		return "ublk: <nil>"
+	}
 	var parts []string
 
 	if e.Op != "" {
@@ -57,6 +60,9 @@ func (e *Error) Error() string {
 
 // Unwrap returns the wrapped error for errors.Is/As support
 func (e *Error) Unwrap() error {
+	if e == nil {
+		return nil
+	}
 	return e.Inner
 }
 
