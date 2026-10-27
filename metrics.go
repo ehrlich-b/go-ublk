@@ -144,9 +144,9 @@ func (m *Metrics) recordLatency(latencyNs uint64) {
 	}
 }
 
-// Stop marks the device as stopped
+// Stop marks the device as stopped, retaining the first stop time until Reset.
 func (m *Metrics) Stop() {
-	m.StopTime.Store(time.Now().UnixNano())
+	m.StopTime.CompareAndSwap(0, time.Now().UnixNano())
 }
 
 // Snapshot returns a point-in-time snapshot of metrics
