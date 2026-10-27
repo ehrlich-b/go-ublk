@@ -249,10 +249,19 @@ func (m *Metrics) Snapshot() MetricsSnapshot {
 		snap.WriteBandwidth = float64(snap.WriteBytes) / uptimeSeconds
 	}
 
-	// Calculate error rate
-	totalErrors := snap.ReadErrors + snap.WriteErrors + snap.DiscardErrors + snap.FlushErrors
-	if snap.TotalOps > 0 {
-		snap.ErrorRate = float64(totalErrors) / float64(snap.TotalOps) * 100.0
+	// Loads can span records or Reset. Bound each locally observed error count
+	// by its operation count without changing the exported raw counters. Sum in
+	// floating point so totals across operation types cannot wrap uint64.
+	ops := [4]uint64{snap.ReadOps, snap.WriteOps, snap.DiscardOps, snap.FlushOps}
+	errors := [4]uint64{snap.ReadErrors, snap.WriteErrors, snap.DiscardErrors, snap.FlushErrors}
+	var totalOps, totalErrors float64
+	for i, count := range ops {
+		totalOps += float64(count)
+		errors[i] = min(errors[i], count)
+		totalErrors += float64(errors[i])
+	}
+	if totalOps > 0 {
+		snap.ErrorRate = totalErrors / totalOps * 100.0
 	}
 
 	// Copy histogram bucket counts
