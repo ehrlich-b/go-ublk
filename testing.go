@@ -82,6 +82,9 @@ func (m *MockBackend) WriteAt(p []byte, off int64) (int, error) {
 
 // Size implements the Backend interface
 func (m *MockBackend) Size() int64 {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+
 	return m.size
 }
 
