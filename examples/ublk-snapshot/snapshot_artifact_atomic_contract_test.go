@@ -5,7 +5,9 @@ import (
 	"errors"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"syscall"
 	"testing"
 )
 
@@ -47,9 +49,14 @@ func TestSnapshotArtifactAtomicContract(t *testing.T) {
 	if e := writeArtifact(fresh, func(w io.Writer) error { _, e := io.WriteString(w, "first"); return e }); e != nil {
 		t.Fatal(e)
 	}
+	reference := filepath.Join(dir, "reference")
+	if e := os.WriteFile(reference, nil, 0644); e != nil {
+		t.Fatal(e)
+	}
 	info, e = os.Stat(fresh)
-	if e != nil || info.Mode().Perm() != 0644 {
-		t.Fatal("new file mode", e)
+	refInfo, refErr := os.Stat(reference)
+	if e != nil || refErr != nil || info.Mode().Perm() != refInfo.Mode().Perm() {
+		t.Fatal("new file mode", e, refErr)
 	}
 }
 func TestSnapshotArtifactAtomicContractRejectTargets(t *testing.T) {
@@ -72,5 +79,27 @@ func TestSnapshotArtifactAtomicContractRejectTargets(t *testing.T) {
 	data, e := os.ReadFile(target)
 	if e != nil || string(data) != "keep" {
 		t.Fatal("followed destination symlink", e)
+	}
+}
+
+func TestSnapshotArtifactAtomicContractUmask(t *testing.T) {
+	if os.Getenv("SNAPSHOT_UMASK_CHILD") == "1" {
+		syscall.Umask(0077)
+		dir := t.TempDir()
+		if err := run(dir); err != nil {
+			t.Fatal(err)
+		}
+		for _, name := range []string{"receipt.json", "diff.html"} {
+			info, err := os.Stat(filepath.Join(dir, name))
+			if err != nil || info.Mode().Perm() != 0600 {
+				t.Fatalf("%s mode: %v, error: %v", name, info, err)
+			}
+		}
+		return
+	}
+	cmd := exec.Command(os.Args[0], "-test.run=^TestSnapshotArtifactAtomicContractUmask$")
+	cmd.Env = append(os.Environ(), "SNAPSHOT_UMASK_CHILD=1")
+	if output, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("umask subprocess: %v\n%s", err, output)
 	}
 }
