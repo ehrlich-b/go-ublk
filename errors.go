@@ -121,10 +121,16 @@ func WrapError(op string, inner error) *Error {
 	if inner == nil {
 		return nil
 	}
+	if ue, ok := inner.(*Error); ok && ue == nil {
+		return nil
+	}
 
 	// If it's already a structured error, just update the operation
 	var ue *Error
 	if errors.As(inner, &ue) {
+		if ue == nil {
+			return &Error{Op: op, Code: ErrCodeIOError, Msg: inner.Error(), Inner: inner, Queue: NoQueue}
+		}
 		return &Error{
 			Op:    op,
 			DevID: ue.DevID,
