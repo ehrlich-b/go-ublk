@@ -111,14 +111,20 @@ func (m *MockBackend) Discard(offset, length int64) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
+	if m.closed {
+		return ErrDeviceNotFound
+	}
+	if offset < 0 || length < 0 {
+		return ErrInvalidParameters
+	}
 	if offset >= m.size {
 		return nil
 	}
 
-	end := offset + length
-	if end > m.size {
-		end = m.size
+	if length > m.size-offset {
+		length = m.size - offset
 	}
+	end := offset + length
 
 	// Zero out the discarded region
 	for i := offset; i < end; i++ {
