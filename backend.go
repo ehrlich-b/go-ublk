@@ -301,6 +301,14 @@ func validateParams(params *DeviceParams) error {
 	case params.Backend != nil && params.Handler != nil:
 		return fmt.Errorf("set Backend or Handler, not both")
 	}
+	// The kernel requires 9 <= logical_bs_shift <= PAGE_SHIFT, i.e. a power of
+	// two from one sector up to one page.
+	page := os.Getpagesize()
+	bs := params.LogicalBlockSize
+	if bs < uapi.SectorSize || bs > page || bs&(bs-1) != 0 {
+		return fmt.Errorf("LogicalBlockSize is %d; must be a power of two from %d to the page size (%d)",
+			bs, uapi.SectorSize, page)
+	}
 	if params.EnableZeroCopy {
 		zc, ok := params.Backend.(ZeroCopyBackend)
 		if !ok {
@@ -310,12 +318,16 @@ func validateParams(params *DeviceParams) error {
 			return fmt.Errorf("EnableZeroCopy cannot be combined with EnableUserCopy, NeedGetData or EnableUnprivileged")
 		}
 		fd, base := zc.ZeroCopyFile()
+		size := params.size()
+		if base < 0 || size < 0 || size > math.MaxInt64-base {
+			return fmt.Errorf("ZeroCopyFile has invalid base %d and size %d", base, size)
+		}
 		var st syscall.Stat_t
 		if err := syscall.Fstat(fd, &st); err != nil {
 			return fmt.Errorf("ZeroCopyFile: %w", err)
 		}
-		if st.Mode&syscall.S_IFMT == syscall.S_IFREG && st.Size < base+params.size() {
-			return fmt.Errorf("ZeroCopyFile is %d bytes; it must cover base %d + size %d", st.Size, base, params.size())
+		if st.Mode&syscall.S_IFMT == syscall.S_IFREG && (base > st.Size || size > st.Size-base) {
+			return fmt.Errorf("ZeroCopyFile is %d bytes; it must cover base %d + size %d", st.Size, base, size)
 		}
 	}
 	if params.EnableZoned {
@@ -367,14 +379,6 @@ func validateParams(params *DeviceParams) error {
 		return fmt.Errorf("ThreadsPerQueue is %d; must not be negative", params.ThreadsPerQueue)
 	}
 
-	// The kernel requires 9 <= logical_bs_shift <= PAGE_SHIFT, i.e. a power of
-	// two from one sector up to one page.
-	page := os.Getpagesize()
-	bs := params.LogicalBlockSize
-	if bs < uapi.SectorSize || bs > page || bs&(bs-1) != 0 {
-		return fmt.Errorf("LogicalBlockSize is %d; must be a power of two from %d to the page size (%d)",
-			bs, uapi.SectorSize, page)
-	}
 	for _, g := range []struct {
 		name string
 		v    int
