@@ -442,15 +442,19 @@ func applyNegotiatedDeviceInfo(
 		return fmt.Errorf("ADD_DEV returned MaxIOBufBytes %d above signed completion limit %d",
 			info.MaxIOBufBytes, math.MaxInt32)
 	}
-	params.NumQueues = int(info.NrHwQueues)
-	params.QueueDepth = int(info.QueueDepth)
-	params.MaxIOSize = int(info.MaxIOBufBytes)
-	if err := validateParams(params); err != nil {
+	candidate := *params
+	candidate.NumQueues = int(info.NrHwQueues)
+	candidate.QueueDepth = int(info.QueueDepth)
+	candidate.MaxIOSize = int(info.MaxIOBufBytes)
+	if err := validateParams(&candidate); err != nil {
 		return fmt.Errorf("ADD_DEV returned unusable parameters: %w", err)
 	}
-	ctrlParams.NumQueues = params.NumQueues
-	ctrlParams.QueueDepth = params.QueueDepth
-	ctrlParams.MaxIOSize = params.MaxIOSize
+	params.NumQueues = candidate.NumQueues
+	params.QueueDepth = candidate.QueueDepth
+	params.MaxIOSize = candidate.MaxIOSize
+	ctrlParams.NumQueues = candidate.NumQueues
+	ctrlParams.QueueDepth = candidate.QueueDepth
+	ctrlParams.MaxIOSize = candidate.MaxIOSize
 	return nil
 }
 
