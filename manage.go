@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"os"
 	"slices"
+	"strconv"
+	"strings"
 	"syscall"
 
 	"github.com/ehrlich-b/go-ublk/internal/uapi"
@@ -50,15 +52,36 @@ func sysfsDevices() ([]uint32, bool) {
 	if err != nil {
 		return nil, false
 	}
+	return sysfsDeviceIDs(ents), true
+}
+
+// parseSysfsDeviceName accepts only complete decimal ublk character device names.
+func parseSysfsDeviceName(name string) (uint32, bool) {
+	digits, ok := strings.CutPrefix(name, "ublkc")
+	if !ok || digits == "" {
+		return 0, false
+	}
+	for i := 0; i < len(digits); i++ {
+		if digits[i] < '0' || digits[i] > '9' {
+			return 0, false
+		}
+	}
+	id, err := strconv.ParseUint(digits, 10, 32)
+	if err != nil {
+		return 0, false
+	}
+	return uint32(id), true
+}
+
+func sysfsDeviceIDs(ents []os.DirEntry) []uint32 {
 	var ids []uint32
 	for _, e := range ents {
-		var id uint32
-		if _, err := fmt.Sscanf(e.Name(), "ublkc%d", &id); err == nil {
+		if id, ok := parseSysfsDeviceName(e.Name()); ok {
 			ids = append(ids, id)
 		}
 	}
 	slices.Sort(ids)
-	return ids, true
+	return ids
 }
 
 func scanDevices(getInfo func(uint32) (*uapi.UblksrvCtrlDevInfo, error)) ([]uint32, error) {
