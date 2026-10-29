@@ -292,6 +292,57 @@ class EffectiveCLITests(unittest.TestCase):
         out = self.verify(records=records)
         self.assertIn('["extra"]', out['errors'][records[0]['run_id']]); self.assertFalse(out['pairs'])
 
+    def test_duplicate_members_at_all_json_boundaries(self):
+        # Escaped spellings still name the same member after JSON decoding.
+        cases = [('compile', 'config.json', self.config, '"seed": 42', '"seed": 42, "s\\u0065ed": 42', 'seed'),
+                 ('verify', 'manifest.json', self.manifest, '"seed": 42', '"seed": 42, "seed": 42', 'seed'),
+                 ('verify', 'records.json', self.records, '"exit_code": 0', '"exit_code": 0, "exit_code": 0', 'exit_code')]
+        for action, name, obj, original, duplicate, key in cases:
+            with self.subTest(boundary=name):
+                data = json.dumps(obj).replace(original, duplicate, 1)
+                self.assertNotEqual(data, json.dumps(obj))
+                (self.root / name).write_text(data)
+                args = (['compile', self.root / name] if action == 'compile' else
+                        ['verify', self.root / 'manifest.json', self.root / 'records.json', self.root])
+                for optimized in (False, True):
+                    result = cli(optimized, *args)
+                    self.assertEqual(result.returncode, 2, result.stderr)
+                    self.assertEqual(result.stdout, '')
+                    self.assertIn('duplicate JSON member at ', result.stderr)
+                    self.assertIn('["' + key + '"]', result.stderr)
+                (self.root / name).write_text(json.dumps(obj))
+
+        for token in ('NaN', '-Infinity', '1e400', '4096'):
+            for shadow_first in (True, False):
+                with self.subTest(token=token, shadow_first=shadow_first):
+                    records = copy.deepcopy(self.records)
+                    normal = '"bs": "4096"'
+                    shadow = '"bs": ' + token
+                    duplicate = shadow + ', ' + normal if shadow_first else normal + ', ' + shadow
+                    raw = json.dumps(self.fios[0]).replace(normal, duplicate, 1).encode()
+                    for index, record in enumerate(records):
+                        data = raw if index == 0 else json.dumps(self.fios[index]).encode()
+                        (self.root / record['raw_identity']).write_bytes(data)
+                        record['raw_sha256'] = sha(data)
+                    (self.root / 'records.json').write_text(json.dumps(records))
+                    for optimized in (False, True):
+                        result = cli(optimized, 'verify', self.root / 'manifest.json', self.root / 'records.json', self.root)
+                        self.assertEqual(result.returncode, 1, result.stderr)
+                        report = json.loads(result.stdout, parse_constant=lambda s: self.fail(s))
+                        self.assertFalse(report['complete']); self.assertEqual(report['pairs'], [])
+                        self.assertIn('["jobs"][0]["job options"]["bs"]', report['errors'][records[0]['run_id']])
+                        self.assertIsNone(report['observations'][0]['observed_jobs'])
+                        self.assertEqual(report['observations'][0]['actual_raw_sha256'], sha(raw))
+                        self.assertEqual((self.root / records[0]['raw_identity']).read_bytes(), raw)
+
+        records = copy.deepcopy(self.records)
+        receipt = self.root / records[0]['correctness']['before']['identity']
+        raw = receipt.read_bytes().replace(b'"passed": true', b'"passed": true, "passed": true')
+        receipt.write_bytes(raw); records[0]['correctness']['before']['sha256'] = sha(raw)
+        out = self.verify(records=records)
+        self.assertIn('duplicate JSON member at $["passed"]', out['errors'][records[0]['run_id']])
+        self.assertFalse(out['pairs'])
+
     def test_numeric_bounds_and_signed_zero(self):
         for value in (1e100, 1e-100, -0.0, 0.0):
             fios = copy.deepcopy(self.fios)

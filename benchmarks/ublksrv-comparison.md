@@ -132,7 +132,8 @@ absolute value at most `1e100`; nonzero values must have absolute value at least
 field otherwise permits it. These limits leave room for unit conversions,
 aggregation and division; they also reject overflowing and underflowing
 exponents before conversion. Numeric fields retain their own type and range
-rules. Refusals identify the JSON field path. A bad raw file makes its run
+rules. Duplicate object members are refused, including in otherwise ignored
+fields. Refusals identify the JSON field path. A bad raw file makes its run
 invalid and prevents its paired ratio; the report retains the original raw
 identity and hash, while the original file remains the evidence. A malformed
 config, manifest or records file is refused without a JSON report.

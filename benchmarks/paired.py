@@ -43,10 +43,15 @@ class NumericToken:
     def __init__(self, text, integer=False):
         self.text, self.integer = text, integer
 
+class ObjectPairs:
+    def __init__(self, pairs):
+        self.pairs = pairs
+
 def parse_json(data, label):
     try:
         value = json.loads(data, parse_int=lambda s: NumericToken(s, True),
-                           parse_float=NumericToken, parse_constant=NumericToken)
+                           parse_float=NumericToken, parse_constant=NumericToken,
+                           object_pairs_hook=ObjectPairs)
         def validate(item, path):
             if isinstance(item, NumericToken):
                 try:
@@ -58,8 +63,13 @@ def parse_json(data, label):
                 return int(item.text) if item.integer else float(n)
             if isinstance(item, list):
                 return [validate(v, path + '[' + str(i) + ']') for i, v in enumerate(item)]
-            if isinstance(item, dict):
-                return {k: validate(v, path + '[' + json.dumps(k, ensure_ascii=True) + ']') for k, v in item.items()}
+            if isinstance(item, ObjectPairs):
+                result = {}
+                for k, v in item.pairs:
+                    field = path + '[' + json.dumps(k, ensure_ascii=True) + ']'
+                    require(k not in result, 'duplicate JSON member at ' + field)
+                    result[k] = validate(v, field)
+                return result
             return item
         return validate(value, '$')
     except Invalid as e:
