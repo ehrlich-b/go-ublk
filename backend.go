@@ -1339,10 +1339,14 @@ func sizeShift(n int) int {
 }
 
 // fuaHonored reports whether the server acts on per-I/O FUA: a Handler is
-// trusted to (it sees FlagFUA), a Backend only if it implements FUABackend.
+// trusted to (it sees FlagFUA); an integrity Backend needs the combined capability.
 func fuaHonored(params DeviceParams) bool {
 	if params.Handler != nil {
 		return true
+	}
+	if params.Integrity != nil {
+		_, ok := params.Backend.(IntegrityFUABackend)
+		return ok
 	}
 	if _, ok := params.Backend.(ZeroCopyBackend); ok && params.EnableZeroCopy {
 		return true // zero-copy writes with FUA use RWF_DSYNC

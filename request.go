@@ -122,9 +122,19 @@ const (
 // metadata returned wrong fails the read. For blocks never written, return
 // all 0xff bytes: the T10 escape value (application tag 0xffff), which tells
 // the kernel not to check them — otherwise even the partition scan at start
-// fails verification.
+// fails verification. Flush must make both previously written data and metadata
+// durable.
 type IntegrityBackend interface {
 	Backend
 	ReadIntegrity(meta []byte, off int64) error
 	WriteIntegrity(meta []byte, off int64) error
+}
+
+// IntegrityFUABackend supports durable integrity-bearing writes. On success,
+// the complete data and corresponding metadata must be durable before return.
+// The method must not retain either slice and must support concurrent calls as
+// required by Backend. This does not promise atomicity for interrupted writes.
+type IntegrityFUABackend interface {
+	IntegrityBackend
+	WriteAtFUAWithIntegrity(data, metadata []byte, off int64) (n int, err error)
 }

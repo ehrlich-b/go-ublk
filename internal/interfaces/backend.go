@@ -40,6 +40,12 @@ type IntegrityBackend interface {
 	WriteIntegrity(meta []byte, off int64) error
 }
 
+// IntegrityFUABackend durably writes data and its corresponding metadata.
+type IntegrityFUABackend interface {
+	IntegrityBackend
+	WriteAtFUAWithIntegrity(data, metadata []byte, off int64) (n int, err error)
+}
+
 // Logger interface for optional logging.
 type Logger interface {
 	Printf(format string, args ...interface{})

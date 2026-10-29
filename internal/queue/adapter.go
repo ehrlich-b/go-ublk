@@ -40,14 +40,23 @@ func (h *backendHandler) HandleRequest(r *Request) {
 	case OpWrite:
 		var n int
 		var werr error
-		if fua, ok := h.b.(interfaces.FUABackend); ok && r.Flags&FlagFUA != 0 {
-			n, werr = fua.WriteAtFUA(r.Data, r.Offset)
+		if r.Flags&FlagFUA != 0 && r.Integrity != nil {
+			if fua, ok := h.b.(interfaces.IntegrityFUABackend); ok {
+				n, werr = fua.WriteAtFUAWithIntegrity(r.Data, r.Integrity, r.Offset)
+				err = writeResultError(n, len(r.Data), werr)
+			} else {
+				err = syscall.EOPNOTSUPP
+			}
 		} else {
-			n, werr = h.b.WriteAt(r.Data, r.Offset)
-		}
-		err = writeResultError(n, len(r.Data), werr)
-		if ib, ok := h.b.(interfaces.IntegrityBackend); ok && err == nil && r.Integrity != nil {
-			err = ib.WriteIntegrity(r.Integrity, r.Offset)
+			if fua, ok := h.b.(interfaces.FUABackend); ok && r.Flags&FlagFUA != 0 {
+				n, werr = fua.WriteAtFUA(r.Data, r.Offset)
+			} else {
+				n, werr = h.b.WriteAt(r.Data, r.Offset)
+			}
+			err = writeResultError(n, len(r.Data), werr)
+			if ib, ok := h.b.(interfaces.IntegrityBackend); ok && err == nil && r.Integrity != nil {
+				err = ib.WriteIntegrity(r.Integrity, r.Offset)
+			}
 		}
 		if h.obs != nil {
 			h.obs.ObserveWrite(uint64(r.Length), uint64(time.Since(start)), err == nil)
