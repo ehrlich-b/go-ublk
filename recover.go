@@ -296,7 +296,7 @@ var abandonRecoveryQueues = (*Device).abandonQueues
 // data-plane options (Inline, ThreadsPerQueue, CPUAffinity). The effective
 // size must equal the device's and fit within the backend,
 // and it must implement what the device needs (ZeroCopyBackend,
-// IntegrityBackend, or a Handler for a zoned device). Shared-memory regions
+// IntegrityBackend, FUA support when advertised, or a Handler for a zoned device). Shared-memory regions
 // stay registered in the kernel until the device is deleted, but the new
 // process has no mapping for them, so a SharedMemoryZeroCopy device's
 // requests in those regions fail after Recover. Like CreateAndServe, cancelling ctx later
@@ -339,6 +339,7 @@ func Recover(ctx context.Context, id uint32, params DeviceParams, options *Optio
 	params.ReadOnly = kp.Basic.Attrs&uapi.UBLK_ATTR_READ_ONLY != 0
 	params.Rotational = kp.Basic.Attrs&uapi.UBLK_ATTR_ROTATIONAL != 0
 	params.VolatileCache = kp.Basic.Attrs&uapi.UBLK_ATTR_VOLATILE_CACHE != 0
+	params.EnableFUA = kp.Basic.Attrs&uapi.UBLK_ATTR_FUA != 0
 	params.EnableUserCopy = info.Flags&uapi.UBLK_F_USER_COPY != 0
 	// So are the modes that decide how requests are served, so validation
 	// below holds the backend to the device it is taking over.
@@ -376,6 +377,9 @@ func Recover(ctx context.Context, id uint32, params DeviceParams, options *Optio
 	}
 	if got := params.size(); got != devSize {
 		return nil, fmt.Errorf("backend size %d does not match device %d's size %d", got, id, devSize)
+	}
+	if params.EnableFUA && !fuaHonored(params) {
+		return nil, fmt.Errorf("device %d advertises FUA but the recovery backend cannot honor it", id)
 	}
 
 	d := newDevice(id, params, options, info.Flags)

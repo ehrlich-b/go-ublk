@@ -172,8 +172,9 @@ type DeviceParams struct {
 	VolatileCache bool // Device has volatile cache
 	// EnableFUA advertises Force Unit Access. It is honored only with a
 	// Handler (which must act on FlagFUA) or a backend implementing
-	// FUABackend; with a plain Backend it is ignored and the block layer
-	// emulates FUA with a flush instead. Requires VolatileCache.
+	// FUABackend, or IntegrityFUABackend for an integrity device; otherwise
+	// it is ignored and the block layer emulates FUA with a flush instead.
+	// Requires VolatileCache. Recover uses the existing device attribute.
 	EnableFUA bool
 
 	// Discard parameters (only used if backend implements DiscardBackend)
