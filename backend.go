@@ -615,11 +615,9 @@ func Create(params DeviceParams, options *Options) (*Device, error) {
 // context.Background. Options.Context, when non-nil, takes precedence over ctx.
 // Validation errors take precedence over cancellation. Cancellation is passed
 // to feature discovery, ADD_DEV and SET_PARAMS; errors.Is can identify it.
-// A submitted command can finish after cancellation. In particular, cleanup of
-// a late successful ADD_DEV is not guaranteed until the controller's late-result
-// ownership is integrated; callers must account for possible orphaned devices.
-// If SET_PARAMS is still in flight on failure, deletion is attempted after its
-// completion, using a separate bounded context. Cleanup is best effort.
+// A submitted command can finish after cancellation. When cleanup is required,
+// errors.As can obtain a *CreationError with a receipt to inspect or retry it.
+// A permanently unresolved command retains its resources and remains pending.
 // Close the returned device when it is no longer needed.
 func CreateContext(ctx context.Context, params DeviceParams, options *Options) (*Device, error) {
 	if ctx == nil {
@@ -690,12 +688,20 @@ func createWithPreflightContext(ctx context.Context, params DeviceParams, option
 	}
 	deviceInfo, err := controller.AddDevice(ctx, &ctrlParams)
 	if err != nil {
-		return nil, fmt.Errorf("failed to add device: %w", err)
+		wrapped := fmt.Errorf("failed to add device: %w", err)
+		var flight *ctrl.InFlightError
+		var cleanupErr *ctrl.AddCleanupError
+		if errors.As(err, &flight) && flight.Cleanup() != nil {
+			return nil, &CreationError{Err: wrapped, Cleanup: &CreationCleanup{flight.Cleanup()}}
+		}
+		if errors.As(err, &cleanupErr) && cleanupErr.Cleanup != nil {
+			return nil, &CreationError{Err: wrapped, Cleanup: &CreationCleanup{cleanupErr.Cleanup}}
+		}
+		return nil, wrapped
 	}
 	deviceID := deviceInfo.DevID
 	if err := applyNegotiatedDeviceInfo(&params, &ctrlParams, deviceInfo); err != nil {
-		cleanupCreationDevice(controller, deviceID)
-		return nil, err
+		return nil, cleanupCreationError(controller, deviceID, err)
 	}
 	err = controller.SetDeviceParams(ctx, deviceID, &ctrlParams)
 	// An unprivileged device's commands are checked against access to its
@@ -711,26 +717,24 @@ func createWithPreflightContext(ctx context.Context, params DeviceParams, option
 		}
 	}
 	if err != nil {
-		// An abandoned SET may still be using the device. Keep the controller
-		// alive until its explicit completion before attempting deletion.
-		var pending interface {
-			Done() <-chan struct{}
-			Result() error
-		}
-		if errors.As(err, &pending) {
-			owned = false
-			go func() {
-				<-pending.Done()
-				cleanupCreationDevice(controller, deviceID)
-				_ = controller.Close()
-			}()
-		} else {
-			cleanupCreationDevice(controller, deviceID)
-		}
 		if params.EnableUnprivileged && errors.Is(err, syscall.EACCES) {
 			err = fmt.Errorf("%w (an unprivileged device needs a udev rule giving its owner /dev/ublkcN)", err)
 		}
-		return nil, fmt.Errorf("failed to set parameters: %w", err)
+		wrapped := fmt.Errorf("failed to set parameters: %w", err)
+		if _, ok := controller.(interface {
+			CleanupDevice(uint32) (*ctrl.AddCleanup, error)
+		}); !ok {
+			var pending interface {
+				Done() <-chan struct{}
+				Result() error
+			}
+			if errors.As(err, &pending) {
+				owned = false
+				go func() { <-pending.Done(); cleanupCreationDevice(controller, deviceID); _ = controller.Close() }()
+				return nil, wrapped
+			}
+		}
+		return nil, cleanupCreationError(controller, deviceID, wrapped)
 	}
 
 	d := newDevice(deviceID, params, options, deviceInfo.Flags)
@@ -739,6 +743,30 @@ func createWithPreflightContext(ctx context.Context, params DeviceParams, option
 		options.Logger.Printf("Device created: %s (ID: %d) - call Start() to begin I/O", d.Path, d.ID)
 	}
 	return d, nil
+}
+
+// cleanupCreationError transfers ownership before Close and returns the receipt.
+func cleanupCreationError(controller creationController, id uint32, cause error) error {
+	if owner, ok := controller.(interface {
+		CleanupDevice(uint32) (*ctrl.AddCleanup, error)
+	}); ok {
+		receipt, err := owner.CleanupDevice(id)
+		if err != nil {
+			return errors.Join(cause, err)
+		}
+		return &CreationError{Err: cause, Cleanup: &CreationCleanup{receipt}}
+	}
+	// Compatibility for injected controllers without the ownership extension.
+	var pending interface {
+		Done() <-chan struct{}
+		Result() error
+	}
+	if errors.As(cause, &pending) {
+		// The test adapter must keep the transport open until completion.
+		<-pending.Done()
+	}
+	cleanupCreationDevice(controller, id)
+	return cause
 }
 
 // Cleanup must not reuse a cancelled creation context.

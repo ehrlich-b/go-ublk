@@ -19,5 +19,7 @@ An unobservable ADD, SET, or DEL outcome may retain resources indefinitely;
 a timeout does not establish that the kernel stopped. If ADD succeeded but
 cleared requested features, `AddCleanupError` also exposes the cleanup receipt
 when rollback fails or remains pending, while preserving the original cause.
-This internal interface does not implement the public `CreateContext` API or
-resolve its broader construction and rollback requirements.
+The public `CreateContext` path exposes these receipts as `CreationError` and
+uses `CleanupDevice` for a known device when SET or negotiation fails. The
+receipt survives the creation controller closing and supports retry after a
+known DEL failure.

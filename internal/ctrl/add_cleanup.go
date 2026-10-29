@@ -255,3 +255,15 @@ func (c *Controller) finishCleanup(id uint32) {
 		delete(c.cleaning, id)
 	}
 }
+
+// CleanupDevice takes ownership of a known device and waits for all submitted
+// SET operations before deleting it. The receipt survives controller Close.
+func (c *Controller) CleanupDevice(id uint32) (*AddCleanup, error) {
+	a, err := c.newAddCleanup()
+	if err != nil {
+		return nil, err
+	}
+	a.id = id
+	go a.start()
+	return a, nil
+}
