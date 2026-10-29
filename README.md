@@ -37,7 +37,7 @@ itself and the go-ublk reference.
   rest. Features are negotiated with the kernel; a missing one is an error, never
   a silently weaker device.
 - **Production lifecycle**: graceful stop that drains in-flight I/O, `Done`/`Err`
-  supervision, context cancellation as a clean stop, systemd units with correct
+  supervision, context-triggered stop attempts, systemd units with correct
   mount ordering.
 
 ## Quick start
@@ -86,13 +86,22 @@ func main() {
 	params := ublk.DefaultParams(&ramDisk{data: make([]byte, 1<<30)})
 	params.VolatileCache = false // RAM: a completed write is as durable as it gets
 
-	// Serves until ctx is cancelled, which stops the device gracefully.
+	// Cancellation requests a graceful stop; shutdown errors need attention.
 	dev, err := ublk.CreateAndServe(ctx, params, nil)
 	if err != nil {
 		log.Fatal(err)
 	}
 	log.Printf("serving %s", dev.Path)
-	<-dev.Done()
+	select {
+	case <-dev.Done():
+		if err := dev.Err(); err != nil {
+			log.Printf("serving: %v", err)
+		}
+	case <-ctx.Done():
+		if err := dev.Stop(); err != nil {
+			log.Printf("stop device %d: %v", dev.ID, err)
+		}
+	}
 	if err := dev.Close(); err != nil {
 		log.Print(err)
 	}
@@ -129,6 +138,138 @@ For an offline playground, [time-travel RAM](examples/ublk-snapshot/) freezes a
 and page-sharing counters. Run `make demo-snapshots`, then open
 `build/snapshots/diff.html`. It needs no ublk device or privileges; all disk
 contents are ephemeral.
+
+## Creation, lifetime and cancellation
+
+This guide describes the experimental, unreleased candidate based on `3b2cb38` and its
+public `CreateContext` API. Historical device and kernel results in this tree
+retain their original source identities; they do not qualify this source or a
+later candidate. Current device, kernel matrix and lifecycle qualification
+remain outstanding and require a suitable test host.
+
+Choose the entry point for the ownership you need:
+
+- `Create(params, options)` creates but does not start a device. It uses a
+  background creation context and ignores `Options.Context` for creation.
+- `CreateContext(ctx, params, options)` creates without starting; it passes the
+  selected context to feature discovery, ADD_DEV and SET_PARAMS. A nil `ctx`
+  means `context.Background()`.
+- `CreateAndServe(ctx, params, options)` creates and then starts the device;
+  the selected context also controls its serving lifetime. A nil `ctx` means
+  `context.Background()`.
+
+For `CreateContext` and `CreateAndServe`, a non-nil `Options.Context` replaces
+`ctx`, even if one is already cancelled. Avoid setting both unless that override
+is intentional. `Create` ignores it during creation; a later `Start` uses the
+context passed directly to `Start`. `CreateContext`'s creation context does not
+supervise a subsequent `Start`: use a separate serving context when desired.
+Validation runs first, including backend validation, so invalid parameters are
+reported even if the selected context is already cancelled. After validation,
+cancellation is checked before opening the controller; cancellation during
+validation is therefore also observed before controller open.
+
+The following example accepts an application backend in `params` (for example,
+`ublk.DefaultParams(myBackend)`). Complete imports and device-free consumer tests
+are in [the external consumer example](examples/create-context/consumer.go).
+The caller retains the returned error: `errors.As` can still recover the receipt
+for later observation or retry. `errors.Is` still identifies cancellation and
+any observed cleanup errors, including a failed attempt followed by a successful
+retry. A separate bounded caller context controls waiting, not the cleanup
+operation itself. The example retries a completed failed deletion once; a pending
+operation is never retried as if it had failed.
+
+<!-- begin creation example -->
+```go
+func Serve(serveCtx context.Context, params ublk.DeviceParams) error {
+	createCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	dev, err := ublk.CreateContext(createCtx, params, nil)
+	cancel() // This deadline was for creation, not the serving lifetime.
+	if err != nil {
+		// Never wait using the cancelled creation context.
+		cleanupCtx, stop := context.WithTimeout(context.Background(), 5*time.Second)
+		defer stop()
+		return CreationFailure(cleanupCtx, err)
+	}
+	// The caller owns dev even if Start fails. Report cleanup errors too.
+	defer func() {
+		if err := dev.Close(); err != nil {
+			log.Printf("close device %d: %v", dev.ID, err)
+		}
+	}()
+	if err := dev.Start(serveCtx); err != nil {
+		return fmt.Errorf("start device %d: %w", dev.ID, err)
+	}
+	select {
+	case <-dev.Done():
+		return dev.Err()
+	case <-serveCtx.Done():
+		// The context watcher discards Stop errors, so attempt and check it here.
+		if err := dev.Stop(); err != nil {
+			return fmt.Errorf("stop device %d: %w", dev.ID, err)
+		}
+		return dev.Err()
+	}
+}
+
+// CreationFailure preserves the creation error and reports receipt outcomes.
+// cleanupCtx belongs to the caller and must be independent of creation.
+func CreationFailure(cleanupCtx context.Context, err error) error {
+	cause := fmt.Errorf("create: %w", err)
+	var creation *ublk.CreationError
+	if !errors.As(err, &creation) || creation.Cleanup == nil {
+		return cause // No receipt: do not infer the stage from cancellation alone.
+	}
+	result, waitErr := creation.Cleanup.Wait(cleanupCtx)
+	// Keep the failed attempt's cause even if the retry succeeds.
+	cleanupErr := result.Err
+	if waitErr == nil && result.State == ublk.CreationCleanupFailed {
+		result, waitErr = creation.Cleanup.Retry(cleanupCtx)
+		cleanupErr = errors.Join(cleanupErr, result.Err)
+	}
+	var disposition string
+	switch result.State {
+	case ublk.CreationCleanupPending:
+		disposition = "cleanup pending; device state remains uncertain"
+	case ublk.CreationCleanupNoDevice:
+		disposition = "cleanup complete; ADD created no device"
+	case ublk.CreationCleanupDeleted:
+		disposition = "cleanup complete; device deleted"
+	case ublk.CreationCleanupFailed:
+		disposition = "cleanup failed; retain receipt for a later retry"
+	default:
+		disposition = "unknown cleanup state; retain receipt"
+	}
+	return errors.Join(cause, errors.New(disposition), cleanupErr, waitErr)
+}
+
+```
+<!-- end creation example -->
+
+For other errors use `errors.Is` for a known sentinel or errno and `errors.As`
+for a public `*ublk.Error`; not every creation error is a structured `*ublk.Error`.
+A context error alone does not identify the stage or prove no command was submitted.
+
+| Outcome | Device and ownership | What the caller should do |
+| --- | --- | --- |
+| Validation fails, or valid parameters meet an already-cancelled selected context before controller open | No ADD was submitted; validation takes precedence. | Correct parameters or context and inspect the error. |
+| Failure before ADD submission | No device was added by this call. | Diagnose the error; do not infer the stage from cancellation alone. |
+| Creation fails with a `*ublk.CreationError` | No `Device` is returned. Its `Cleanup` receipt retains ownership across controller close. | Preserve the original error, inspect `Result`, and use `Wait` with a separate caller context. A wait deadline does not cancel cleanup. |
+| Receipt is `CreationCleanupPending` | ADD, SET or deletion may still be in flight, or its result may be permanently unobservable. `Err` may contain a transport cause. | Retain the receipt and reconcile with deployment-specific procedures. Do not claim deletion, guess an auto-assigned ID, or blindly recreate. A timeout is not a completed failed deletion. |
+| Receipt is `CreationCleanupNoDevice` | The ADD completed without creating a device; `Err` reports its cause. | Preserve and diagnose the cause. |
+| Receipt is `CreationCleanupDeleted` | Cleanup completed and deleted the device. | Preserve the creation error; this receipt confirms cleanup. |
+| Receipt is `CreationCleanupFailed` | A deletion attempt completed with an error; the receipt retains ownership. | Preserve the cleanup error and call `Retry` with a separate caller context when appropriate. Reinspect its result; a retry can become pending. |
+| `Create` or `CreateContext` succeeds | Caller owns the returned, not-yet-serving `Device`. | Call `Start(servingCtx)` when ready; call `Close` even after a Start error and check its error. |
+| `CreateAndServe` succeeds | Caller owns the returned running `Device`. | Supervise `Done`/`Err` and cancellation separately. The cancellation watcher discards Stop errors; explicitly call `Stop` and check its error. Call `Close` and check its error; failures can leave the device running or registered. |
+| `CreateAndServe` creates but `Start` fails | No `Device` is returned; it attempts `Close` and returns the Start error, discarding the Close error. | Reconcile possible remaining state; this error does not prove deletion. Use `CreateContext` and `Start` separately when close errors must be observed. |
+
+A receipt is not guaranteed for every error. Do not assume an error without one
+proves absence when the submission stage is unknown. Detached devices are a
+special case: `Close` releases the local handle and leaves the kernel device for
+recovery. Fake-adapter tests do not qualify real transport or kernel behavior.
+
+Check the snippet and compile and run a separate consumer offline with
+`python3 scripts/docs/check-create-context.py`. The consumer's preflight tests
+use no device; receipt cases use a fake controller in the public API tests.
 
 ## Requirements
 

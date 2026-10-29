@@ -274,7 +274,7 @@ def main():
         (out / 'bin').mkdir()
         (out / 'snippets').mkdir()
         actual = sorted(p.name for p in (ROOT / 'examples').iterdir() if p.is_dir() and any(p.glob('*.go')))
-        require(actual == sorted(EXAMPLES), 'shipped example inventory changed')
+        require(actual == sorted(EXAMPLES + ['create-context']), 'shipped example inventory changed')
         for name in EXAMPLES:
             runner.run(['go', 'build', '-p', '2', '-trimpath', '-o', out / 'bin' / name, './examples/' + name])
         execute_examples(report['examples'], runner)

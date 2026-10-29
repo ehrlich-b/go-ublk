@@ -32,7 +32,7 @@
   },
   "README.md:1": {
     "language": "go",
-    "sha256": "389b8b49479f653c851c9817b78805fcb3ca03e746408489a5f248a70247a58e",
+    "sha256": "6f5bb56f2f9233431332304217a6bf46f4f90554cfaff2b548f8c8886c599496",
     "role": "kernel",
     "reason": "Complete server creates a kernel device; compile only, main is UNRUN.",
     "compile": true
@@ -1025,5 +1025,29 @@
     "sha256": "4b63246467482706efef9fc1b2dd68a8c24059a7d886b28adbffb13ea7cef5fe",
     "role": "maintenance",
     "reason": "Packet audit recipe requires an existing packet and new output path; packet audit controls preserve real pending packets as HOLD."
+  },
+  "README.md:4": {
+    "language": "go",
+    "sha256": "fde431b13533c84bc87050f05c62360f45efe3ac653a30a6a496416217fa08cf",
+    "role": "illustration",
+    "reason": "Creation and cleanup excerpt compiled and tested by scripts/docs/check-create-context.py; serving requires a device and is UNRUN."
+  },
+  "test/oracles/README.md:1": {
+    "language": "",
+    "sha256": "ce8f7c27754d2a71957929d3e81ad0eb1b85334807a32a8b83c8e1bcd2d37aee",
+    "role": "maintenance",
+    "reason": "Device-free oracle maintenance commands; not run by the documentation check."
+  },
+  "test/oracles/README.md:2": {
+    "language": "",
+    "sha256": "1c469d4689761f785bf58471eb7c01949a2fe40e5978dd8337f78b8d77415460",
+    "role": "maintenance",
+    "reason": "Device-free oracle maintenance commands; not run by the documentation check."
+  },
+  "test/oracles/README.md:3": {
+    "language": "",
+    "sha256": "8c214225bd3d38801561bd712c3138164bccc1e3a85b0e3c02c16d30f662c8e7",
+    "role": "maintenance",
+    "reason": "Device-free oracle maintenance commands; not run by the documentation check."
   }
 }
