@@ -569,6 +569,14 @@ func CreateAndServe(ctx context.Context, params DeviceParams, options *Options) 
 	if options != nil && options.Context != nil {
 		ctx = options.Context
 	}
+	if err := ctx.Err(); err != nil {
+		// Keep Create's validation errors ahead of cancellation, without opening
+		// the controller for an already-cancelled valid request.
+		if validationErr := validateParams(&params); validationErr != nil {
+			return nil, validationErr
+		}
+		return nil, err
+	}
 	d, err := Create(params, options)
 	if err != nil {
 		return nil, err
