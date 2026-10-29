@@ -213,3 +213,106 @@ func TestReviewQueueRetryRetainsTerminalCleanup(t *testing.T) {
 	}
 	reviewCounts(t, f, map[string]int{"START": 1, "FREE": 2, "DEL": 1})
 }
+
+// These regressions exercise Device.Start, the real control command machinery,
+// and queue setup using only ordinary files and the fake ring/queue.
+func TestReviewPreStartCancellationCleanupHistory(t *testing.T) {
+	for _, held := range []bool{false, true} {
+		t.Run(fmt.Sprintf("held=%v", held), func(t *testing.T) {
+			f := reviewNew(t)
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			f.queueStart = cancel
+			cleanup := errors.New("pre-start queue unmap")
+			f.closeErr = cleanup
+			if held {
+				f.closeErr = queue.ErrStillInUse
+			}
+			start := f.d.Start(ctx)
+			if !errors.Is(start, context.Canceled) {
+				t.Fatal(start)
+			}
+			if !f.d.startFailed {
+				t.Fatal("failed start was not marked")
+			}
+			if held {
+				if !errors.Is(start, queue.ErrStillInUse) {
+					t.Fatal(start)
+				}
+				f.qs[0].closeErr = cleanup
+			} else if !errors.Is(start, cleanup) {
+				t.Fatal(start)
+			}
+			for i := 0; i < 2; i++ {
+				err := f.d.Close()
+				if !errors.Is(err, context.Canceled) || !errors.Is(err, cleanup) {
+					t.Fatalf("Close %d: %v", i, err)
+				}
+			}
+			if err := f.d.Err(); !errors.Is(err, context.Canceled) || !errors.Is(err, cleanup) {
+				t.Fatalf("Err: %v", err)
+			}
+			free := 1
+			if held {
+				free = 2
+			}
+			reviewCounts(t, f, map[string]int{"START": 0, "STOP": 0, "TRY_STOP": 0, "FREE": free, "DEL": 1})
+		})
+	}
+}
+
+func TestReviewLateStartStopFailureHistory(t *testing.T) {
+	for _, lateStop := range []bool{false, true} {
+		t.Run(fmt.Sprintf("late-stop=%v", lateStop), func(t *testing.T) {
+			f := reviewNew(t)
+			f.d.params.SafeStop = true
+			entered, release := make(chan struct{}), make(chan struct{})
+			stopEntered, stopRelease := make(chan struct{}), make(chan struct{})
+			f.start = func(context.Context) (uring.Result, error) { close(entered); <-release; return reviewResult(0), nil }
+			f.stop = func(context.Context) (uring.Result, error) {
+				if lateStop {
+					close(stopEntered)
+					<-stopRelease
+				}
+				return reviewResult(-int32(syscall.EIO)), nil
+			}
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			out := make(chan error, 1)
+			go func() { out <- f.d.Start(ctx) }()
+			<-entered
+			cancel()
+			if err := reviewReceive(t, out); !errors.Is(err, context.Canceled) {
+				t.Fatal(err)
+			}
+			close(release)
+			if lateStop {
+				<-stopEntered
+				reviewWait(t, func() bool { f.d.mu.Lock(); defer f.d.mu.Unlock(); return f.d.startHold })
+				if err := f.d.Close(); err == nil {
+					t.Fatal("pending STOP lost ownership")
+				}
+				reviewCounts(t, f, map[string]int{"TRY_STOP": 1, "FREE": 0, "DEL": 0})
+				close(stopRelease)
+			}
+			reviewWait(t, func() bool {
+				f.d.mu.Lock()
+				defer f.d.mu.Unlock()
+				return !f.d.startHold && f.d.startNeedsStop && errors.Is(f.d.lateCleanupErr, syscall.EIO)
+			})
+			f.d.mu.Lock()
+			f.stop = nil
+			f.d.mu.Unlock()
+			for i := 0; i < 2; i++ {
+				err := f.d.Close()
+				if !errors.Is(err, context.Canceled) || !errors.Is(err, syscall.EIO) {
+					t.Fatalf("Close %d: %v", i, err)
+				}
+			}
+			if err := f.d.Err(); !errors.Is(err, context.Canceled) || !errors.Is(err, syscall.EIO) {
+				t.Fatalf("Err: %v", err)
+			}
+			reviewCounts(t, f, map[string]int{"START": 1, "TRY_STOP": 2, "STOP": 0, "FREE": 1, "DEL": 1})
+		})
+	}
+}

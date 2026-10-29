@@ -53,7 +53,7 @@ type Device struct {
 	startPending   *startCompletion
 	stopPending    *startCompletion
 	startCause     error // cancellation or timeout that initiated late cleanup
-	lateCleanupErr error // terminal queue release failures, protected by mu
+	lateCleanupErr error // failed-start cleanup history, protected by mu
 	autoClose      bool  // CreateAndServe must delete a failed start even after late completion
 	startHooks     *startTestHooks
 	handler        Handler
@@ -809,6 +809,9 @@ func (d *Device) Start(ctx context.Context) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
+	// Once queue setup begins, a failed attempt cannot be restarted, even if
+	// all queues were already released before Start returns.
+	d.startFailed = true
 	var queueErr error
 	if d.startHooks != nil && d.startHooks.queues != nil {
 		queueErr = d.startHooks.queues(d)
@@ -816,12 +819,17 @@ func (d *Device) Start(ctx context.Context) error {
 		queueErr = d.startQueuesContext(ctx)
 	}
 	if queueErr != nil {
+		d.startCause = queueErr
+		if d.lateCleanupErr != nil {
+			d.lateCleanupErr = errors.Join(d.startCause, d.lateCleanupErr)
+		}
 		if d.runners != nil {
 			d.retainStart()
 		}
 		return queueErr
 	}
 	if err := ctx.Err(); err != nil {
+		d.startCause = err
 		cleanupErr := d.abandonQueues()
 		if cleanupErr != nil {
 			d.retainStart()
@@ -848,8 +856,10 @@ func (d *Device) Start(ctx context.Context) error {
 		} else if errors.Is(err, uring.ErrCtrlTimeout) && (flight == nil || flight.Op == "START_DEV") {
 			d.startFailed = true
 			d.startHold = true
+			d.startCause = err
 			d.retainStart()
 		} else {
+			d.startCause = err
 			cleanupErr := d.abandonQueues()
 			if cleanupErr != nil {
 				d.retainStart()
@@ -866,6 +876,7 @@ func (d *Device) Start(ctx context.Context) error {
 		cleanupErr := d.cleanupStarted()
 		return errors.Join(err, cleanupErr)
 	}
+	d.startFailed = false
 	d.state = DeviceStateRunning
 	d.watch(ctx)
 	if d.options.Logger != nil {
@@ -934,7 +945,15 @@ func (d *Device) resolveStart(p interface {
 // cleanupStarted stops a late successful start before releasing queues. Its
 // independent deadline remains effective after the caller's context ended.
 // Called with d.mu held. An in-flight STOP must also retain the queues.
-func (d *Device) cleanupStarted() error {
+func (d *Device) cleanupStarted() (result error) {
+	defer func() {
+		// An in-flight command has no authoritative outcome yet. Its result
+		// is recorded by resolveCleanupStop if it actually fails. Queue
+		// release records its own errors after a successful stop.
+		if result != nil && d.startNeedsStop && d.stopPending == nil {
+			d.recordStartCleanup(result)
+		}
+	}()
 	c, err := d.lifecycleController()
 	if err != nil {
 		return err
@@ -1000,6 +1019,9 @@ func (d *Device) resolveCleanupStop(p interface {
 				d.releaseStart()
 			}
 		}
+	}
+	if err != nil {
+		d.recordStartCleanup(err)
 	}
 	if err != nil && d.options != nil && d.options.Logger != nil {
 		d.options.Logger.Printf("Device %s late stop completion failed: %v", d.Path, err)
@@ -1192,6 +1214,19 @@ func (d *Device) queuesReleased() bool {
 	return true
 }
 
+// recordStartCleanup keeps the original start failure and each cleanup
+// failure available after retries, even when resources are eventually freed.
+// Called with mu held.
+func (d *Device) recordStartCleanup(err error) {
+	if err == nil || !d.startFailed {
+		return
+	}
+	if d.lateCleanupErr == nil {
+		d.lateCleanupErr = d.startCause
+	}
+	d.lateCleanupErr = errors.Join(d.lateCleanupErr, err)
+}
+
 // releaseQueues waits for every queue to finish and frees what it safely can.
 // It reports an error if a queue did not exit; that queue's memory is leaked
 // rather than freed under a live engine or handler (Critical Bug #19).
@@ -1205,7 +1240,9 @@ func (d *Device) releaseQueues(timeout time.Duration) error {
 		if !q.Wait(time.Until(deadline)) {
 			q.Abandon()
 			if !q.Wait(5 * time.Second) {
-				errs = append(errs, fmt.Errorf("queue %d did not exit", i))
+				err := fmt.Errorf("queue %d did not exit", i)
+				errs = append(errs, err)
+				d.recordStartCleanup(err)
 				continue
 			}
 		}
@@ -1214,11 +1251,8 @@ func (d *Device) releaseQueues(timeout time.Duration) error {
 			errs = append(errs, queueErr)
 			// A failed start can require multiple Close attempts. Once a queue is
 			// cleared, its terminal error must survive every subsequent attempt.
-			if d.startFailed && !errors.Is(err, queue.ErrStillInUse) {
-				if d.lateCleanupErr == nil {
-					d.lateCleanupErr = d.startCause
-				}
-				d.lateCleanupErr = errors.Join(d.lateCleanupErr, queueErr)
+			if d.startFailed {
+				d.recordStartCleanup(queueErr)
 				if d.options != nil && d.options.Logger != nil {
 					d.options.Logger.Printf("Device %s late startup cleanup failed: %v", d.Path, queueErr)
 				}
@@ -1401,7 +1435,9 @@ func (d *Device) Close() (result error) {
 
 	controller, err := d.lifecycleController()
 	if err != nil {
-		return fmt.Errorf("failed to create controller for close: %w", err)
+		err = fmt.Errorf("failed to create controller for close: %w", err)
+		d.recordStartCleanup(err)
+		return err
 	}
 	defer func() { _ = controller.Close() }()
 	// DEL_DEV waits until the last /dev/ublkcN reference is gone, which the
@@ -1409,7 +1445,9 @@ func (d *Device) Close() (result error) {
 	ctx, cancel := context.WithTimeout(context.Background(), d.stopTimeout())
 	defer cancel()
 	if err := controller.DelDev(ctx, d.ID); err != nil {
-		return fmt.Errorf("failed to delete device: %w", err)
+		err = fmt.Errorf("failed to delete device: %w", err)
+		d.recordStartCleanup(err)
+		return err
 	}
 	d.state = DeviceStateClosed
 	d.releaseStart()
@@ -1425,8 +1463,8 @@ func (d *Device) Close() (result error) {
 func (d *Device) Done() <-chan struct{} { return d.done }
 
 // Err reports why the device stopped serving: nil after an orderly Stop,
-// Close or Detach, or the queue failure otherwise. Late startup cleanup
-// failures are reported after Close, along with the original cancellation.
+// Close or Detach, or the queue failure otherwise. Failed startup cleanup
+// is reported after Close, along with the original startup error.
 // It is nil while the device is running.
 func (d *Device) Err() error {
 	select {

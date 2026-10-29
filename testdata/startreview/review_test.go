@@ -366,7 +366,11 @@ func TestReviewSafeStopBusy(t *testing.T) {
 	f.d.mu.Lock()
 	f.stop = nil
 	f.d.mu.Unlock()
-	reviewClose(t, f)
+	for i := 0; i < 2; i++ {
+		if e := f.d.Close(); !errors.Is(e, context.Canceled) || !errors.Is(e, ErrDeviceBusy) {
+			t.Fatal(e)
+		}
+	}
 	reviewCounts(t, f, map[string]int{"START": 1, "STOP": 0, "TRY_STOP": 3, "FREE": 1, "DEL": 1})
 }
 func TestReviewPendingSafeStop(t *testing.T) {
@@ -419,7 +423,11 @@ func TestReviewCleanupFailureRetry(t *testing.T) {
 	f.d.mu.Lock()
 	f.stop = nil
 	f.d.mu.Unlock()
-	reviewClose(t, f)
+	for i := 0; i < 2; i++ {
+		if e := f.d.Close(); !errors.Is(e, context.Canceled) || !errors.Is(e, syscall.EIO) {
+			t.Fatal(e)
+		}
+	}
 	reviewCounts(t, f, map[string]int{"START": 1, "STOP": 3, "FREE": 1, "DEL": 1})
 }
 func TestReviewNormalWatch(t *testing.T) {
@@ -511,7 +519,9 @@ func TestReviewQueueCleanupErrorVisible(t *testing.T) {
 	if !errors.Is(e, cleanup) {
 		t.Error("startup hides queue cleanup failure")
 	}
-	reviewClose(t, f)
+	if e := f.d.Close(); !errors.Is(e, primary) || !errors.Is(e, cleanup) {
+		t.Fatal(e)
+	}
 	reviewCounts(t, f, map[string]int{"START": 0, "FREE": 1, "DEL": 1})
 }
 
@@ -579,7 +589,11 @@ func TestReviewQueueStillInUseRetry(t *testing.T) {
 	f.d.mu.Lock()
 	f.qs[0].closeErr = nil
 	f.d.mu.Unlock()
-	reviewClose(t, f)
+	for i := 0; i < 2; i++ {
+		if e := f.d.Close(); !errors.Is(e, context.Canceled) || !errors.Is(e, queue.ErrStillInUse) {
+			t.Fatal(e)
+		}
+	}
 	reviewCounts(t, f, map[string]int{"START": 0, "FREE": 3, "DEL": 1})
 }
 func TestReviewAffinityAfterQueue(t *testing.T) {

@@ -267,7 +267,7 @@ func TestStartContextCleanupFailure(t *testing.T) {
 	}
 	assertCounts(t, l, map[string]int{"start": 1, "stop": 2, "queue-close": 0, "delete": 0})
 	c.stop = nil
-	if err := d.Close(); err != nil {
+	if err := d.Close(); !errors.Is(err, context.Canceled) || !errors.Is(err, failure) {
 		t.Fatal(err)
 	}
 	assertCounts(t, l, map[string]int{"stop": 3, "queue-close": 1, "delete": 1})
@@ -302,7 +302,7 @@ func TestStartContextQueueCloseFailureNoDoubleClose(t *testing.T) {
 	if err := d.Start(ctx); !errors.Is(err, context.Canceled) {
 		t.Fatal(err)
 	}
-	if err := d.Close(); err != nil {
+	if err := d.Close(); !errors.Is(err, context.Canceled) || !errors.Is(err, q.closeErr) {
 		t.Fatal(err)
 	}
 	assertCounts(t, l, map[string]int{"queue-close": 1, "delete": 1})
@@ -428,7 +428,7 @@ func TestStartContextLateStopFailureRetainedForClose(t *testing.T) {
 	}
 	assertCounts(t, l, map[string]int{"start": 1, "stop": 2, "queue-close": 0, "delete": 0})
 	c.stop = nil
-	if err := d.Close(); err != nil {
+	if err := d.Close(); !errors.Is(err, context.Canceled) || !errors.Is(err, failure) {
 		t.Fatal(err)
 	}
 	assertCounts(t, l, map[string]int{"start": 1, "stop": 3, "queue-close": 1, "delete": 1})
@@ -531,7 +531,7 @@ func TestStartContextSafeStopBusy(t *testing.T) {
 			}
 			assertCounts(t, l, map[string]int{"start": 1, "stop": 0, "try-stop": 2, "queue-close": 0, "delete": 0})
 			c.stop = nil
-			if err := d.Close(); err != nil {
+			if err := d.Close(); !errors.Is(err, context.Canceled) || !errors.Is(err, ErrDeviceBusy) {
 				t.Fatal(err)
 			}
 			assertCounts(t, l, map[string]int{"stop": 0, "try-stop": 3, "queue-close": 1, "delete": 1})
