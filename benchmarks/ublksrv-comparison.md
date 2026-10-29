@@ -127,11 +127,17 @@ file is `<run_id>.json`. All files are read from the specified raw directory.
 
 The checker re-expands the manifest, checks hashes, sources, identities,
 provenance, receipts, exit/job errors, job count/order and settings, timing and
-fio percentiles. Each job must report only the specified job options; extra
-options are rejected because they may alter the workload. Job `error` must be
-zero, and `total_err` and `first_error`, when present, must also be zero. Each
-active direction must report fio `runtime` in milliseconds for at least the
-measurement duration; the sidecar interval must cover ramp and measurement.
+fio percentiles. Global and job options may contain only the specified options;
+extra options are rejected even if overridden. Job options override global
+options, and the effective options must explicitly match every requested
+setting. Numeric settings accept bounded nonnegative integers or canonical
+decimal strings; fio defaults and unsupported types are not inferred. Job
+`error` must be zero, and `total_err` and `first_error`, when present, must also
+be zero. Each active direction must report integer fio `runtime` milliseconds
+within one millisecond of the requested measurement. The one-millisecond
+allowance accounts for fio's millisecond reporting granularity, not workload
+variation. The sidecar interval must cover the ramp and measurement, and the
+reported runtime must fit after the ramp with the same rounding allowance.
 Every supplied run interval, including failed runs, must follow manifest order
 and not overlap. An unknown supplied interval prevents all comparisons. It
 reports missing and invalid runs and refuses their paired ratios. It normalizes bandwidth to bytes/sec and latency to nanoseconds, keeps

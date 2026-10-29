@@ -180,6 +180,41 @@ def latency(direction, prefix):
         result[p] = number(values.get(p), prefix + ' percentile') * {'ns': 1, 'us': 1000, 'ms': 1000000}[unit]
     return result
 
+# fio emits direction runtime in integer milliseconds. Allow one millisecond on
+# either side for reporting/clock rounding, not a percentage of the workload.
+FIO_ROUNDING_MS = 1
+OPTION_LIMITS = {'bs': 2**63 - 1, 'iodepth': 2**31 - 1,
+                 'offset': 2**63 - 1, 'size': 2**63 - 1,
+                 'direct': 1, 'time_based': 1, 'ramp_time': 3600,
+                 'runtime': 86400, 'randseed': 2**31 - 1, 'rwmixread': 100}
+OPTION_TEXT = {'filename', 'rw', 'ioengine'}
+
+def effective_options(global_opts, job_opts, expected):
+    # Unknown options are rejected even when a job would override them: their
+    # interaction with supported options is not part of this evidence schema.
+    allowed = set(expected)
+    scopes = []
+    for opts in (global_opts, job_opts):
+        require(isinstance(opts, dict) and set(opts) <= allowed, 'unsupported fio options')
+        normalized = {}
+        for key, value in opts.items():
+            if key in OPTION_TEXT:
+                require(type(value) is str and 0 < len(value) <= 4096, 'invalid fio option ' + key)
+                normalized[key] = value
+            else:
+                require(key in OPTION_LIMITS and (type(value) is int or type(value) is str), 'invalid fio option ' + key)
+                text = str(value)
+                require(len(text) <= 19 and re.fullmatch(r'0|[1-9][0-9]*', text) is not None,
+                        'invalid fio option ' + key)
+                require(int(text) <= OPTION_LIMITS[key], 'invalid fio option ' + key)
+                normalized[key] = text
+        scopes.append(normalized)
+    # fio job options override global options; all expected effective options
+    # must be explicitly declared, rather than inferred from fio defaults.
+    effective = {**scopes[0], **scopes[1]}
+    require(effective == expected, 'job settings mismatch')
+    return effective
+
 def check_run(run, config, record, raw, raw_dir):
     require(record.get('run_id') == run['id'], 'run id mismatch')
     require(record.get('raw_identity') == run['raw_identity'], 'raw identity changed')
@@ -210,6 +245,8 @@ def check_run(run, config, record, raw, raw_dir):
     except (ValueError, UnicodeDecodeError, RecursionError) as e:
         raise Invalid('invalid fio JSON: ' + str(e)) from e
     require(isinstance(fio, dict) and fio.get('fio version') == config['fio_version'], 'fio version mismatch')
+    global_opts = fio.get('global options', {})
+    require(isinstance(global_opts, dict), 'invalid global options')
     jobs = fio.get('jobs')
     require(isinstance(jobs, list) and len(jobs) == len(run['workers']), 'missing or extra jobs')
     direction_names = ('read', 'write') if run['cell'][2] == 'randrw' else (('read',) if run['cell'][2] in ('read', 'randread') else ('write',))
@@ -227,16 +264,19 @@ def check_run(run, config, record, raw, raw_dir):
                     'randseed': str(config['seed'])}
         if run['cell'][2] == 'randrw':
             expected['rwmixread'] = '70'
-        require(isinstance(opts, dict) and set(opts) == set(expected) and
-                all(str(opts[k]) == v for k, v in expected.items()), 'job settings mismatch')
+        opts = effective_options(global_opts, opts, expected)
         depths = job.get('iodepth_level')
         require(isinstance(depths, dict) and depths and all(type(v) in (int, float) and math.isfinite(v) and v >= 0 for v in depths.values()), 'missing achieved depth')
         cpu = {'usr_cpu_percent': number(job.get('usr_cpu'), 'usr_cpu'), 'sys_cpu_percent': number(job.get('sys_cpu'), 'sys_cpu')}
         dirs = {}
         for name in direction_names:
             d = job.get(name, {})
-            require(number(d.get('runtime'), name + ' runtime') >= config['measurement_seconds'] * 1000,
-                    'fio measurement too short')
+            runtime = d.get('runtime')
+            target_ms = config['measurement_seconds'] * 1000
+            require(type(runtime) is int and target_ms - FIO_ROUNDING_MS <= runtime <= target_ms + FIO_ROUNDING_MS,
+                    'fio measurement duration mismatch')
+            require(runtime <= (end - start - config['warmup_seconds']) * 1000 + FIO_ROUNDING_MS,
+                    'fio measurement outside run interval')
             iops, bw = metric(d, 'iops'), metric(d, 'bw')
             totals['iops'] += iops
             totals['bandwidth_bytes_per_second'] += bw
@@ -284,7 +324,7 @@ def verify(manifest, records, raw_dir):
                    'observed_jobs': None}
             observations.append(obs)
             try:
-                parsed = json.loads(raw)
+                parsed = json.loads(raw, parse_constant=lambda _: (_ for _ in ()).throw(Invalid('nonfinite JSON')))
                 if isinstance(parsed, dict) and isinstance(parsed.get('jobs'), list):
                     obs['observed_jobs'] = [{'jobname': j.get('jobname'), 'error': j.get('error'),
                                              'total_err': j.get('total_err'), 'first_error': j.get('first_error'),
