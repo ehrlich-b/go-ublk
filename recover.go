@@ -335,11 +335,7 @@ func recoveryPending(c recoveryController, d *Device, pending recoveryInFlight) 
 
 func recoveryTransportUnknown(err error) bool {
 	var commandErr *ctrl.Error
-	if !errors.As(err, &commandErr) {
-		return false
-	}
-	var errno syscall.Errno
-	return !errors.As(commandErr.Err, &errno)
+	return errors.As(err, &commandErr) && commandErr.Unreaped
 }
 
 // Recover takes over a device whose server crashed or called Detach, and
@@ -462,6 +458,10 @@ func Recover(ctx context.Context, id uint32, params DeviceParams, options *Optio
 			return nil, err
 		}
 		err = c.StartUserRecovery(ctx, id)
+		var probe *ctrl.ProbeError
+		if errors.As(err, &probe) {
+			return nil, fmt.Errorf("START_USER_RECOVERY on device %d: %w", id, err)
+		}
 		var pending recoveryInFlight
 		if errors.As(err, &pending) {
 			select {
@@ -511,6 +511,11 @@ func Recover(ctx context.Context, id uint32, params DeviceParams, options *Optio
 	sctx, cancel := context.WithTimeout(ctx, startTimeout)
 	defer cancel()
 	err = c.EndUserRecovery(sctx, id, os.Getpid())
+	var probe *ctrl.ProbeError
+	if errors.As(err, &probe) {
+		_ = abandonRecoveryQueues(d)
+		return nil, fmt.Errorf("END_USER_RECOVERY on device %d: %w", id, err)
+	}
 	var pending recoveryInFlight
 	if errors.As(err, &pending) {
 		select {

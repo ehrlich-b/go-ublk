@@ -53,6 +53,9 @@ type Error struct {
 	Op    string // command name, e.g. "STOP_DEV"
 	DevID uint32
 	Err   error
+	// Unreaped indicates that the command was submitted but its completion
+	// was not observed. Err may also contain an unrelated transport errno.
+	Unreaped bool
 }
 
 func (e *Error) Error() string {
@@ -387,7 +390,7 @@ func (c *Controller) finish(s *slot, req request, res uring.Result, terr error, 
 	}
 	c.release(s, terr)
 	if o.err != nil {
-		o.err = &Error{Op: req.name, DevID: req.devID, Err: o.err}
+		o.err = &Error{Op: req.name, DevID: req.devID, Err: o.err, Unreaped: errors.Is(terr, uring.ErrCtrlTimeout)}
 	}
 	if late {
 		c.logger.Info("abandoned control command completed", "op", req.name, "dev_id", req.devID, "res", o.res, "err", o.err)

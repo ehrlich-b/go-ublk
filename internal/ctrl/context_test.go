@@ -311,3 +311,53 @@ func TestUnknownCommandIsUnsupported(t *testing.T) {
 		}
 	}
 }
+
+func TestRecoveryCommandOutcomeStatus(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		result   uring.Result
+		err      error
+		unreaped bool
+	}{
+		{"unreaped errno", nil, errors.Join(syscall.EIO, uring.ErrCtrlTimeout), true},
+		{"before submission", nil, context.Canceled, false},
+		{"reaped errno", controlTestResult(neg(syscall.EIO)), nil, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ring := &controlTestRing{submitCtx: func(_ context.Context, op uint32, _ *uapi.UblksrvCtrlCmd) (uring.Result, error) {
+				if op == uapi.UBLK_U_CMD_GET_DEV_INFO {
+					return controlTestResult(0), nil
+				}
+				return tc.result, tc.err
+			}}
+			c := newTestController(ring)
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			err := c.EndUserRecovery(ctx, 42, 1)
+			var ce *Error
+			if !errors.As(err, &ce) || ce.Unreaped != tc.unreaped {
+				t.Fatalf("error = %#v", err)
+			}
+			_ = c.Close()
+		})
+	}
+}
+
+func TestRecoveryPermissionProbeFailureIsIdentified(t *testing.T) {
+	var submitted bool
+	ring := &controlTestRing{submitCtx: func(_ context.Context, op uint32, _ *uapi.UblksrvCtrlCmd) (uring.Result, error) {
+		if op != uapi.UBLK_U_CMD_GET_DEV_INFO {
+			submitted = true
+		}
+		return nil, errors.Join(syscall.EINVAL, uring.ErrCtrlTimeout)
+	}}
+	c := newTestController(ring)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	err := c.EndUserRecovery(ctx, 42, 1)
+	var probe *ProbeError
+	if !errors.As(err, &probe) || submitted {
+		t.Fatalf("error = %v; submitted = %v", err, submitted)
+	}
+	_ = c.Close()
+}

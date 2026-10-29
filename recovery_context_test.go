@@ -12,6 +12,7 @@ import (
 
 	"github.com/ehrlich-b/go-ublk/internal/ctrl"
 	"github.com/ehrlich-b/go-ublk/internal/uapi"
+	"github.com/ehrlich-b/go-ublk/internal/uring"
 )
 
 type contextBackend struct{}
@@ -331,4 +332,80 @@ func TestRecoverContextBusyRetrySucceeds(t *testing.T) {
 	}
 	close(d.unwatch)
 	expectLedger(t, l, "open", "info", "params", "start", "start", "queues", "end", "close")
+}
+
+func TestRecoverContextCommandOutcomeClassification(t *testing.T) {
+	for _, phase := range []string{"start", "end"} {
+		t.Run(phase+" probe completed", func(t *testing.T) {
+			l := contextFixture(t)
+			p := &fakeRecoveryPending{done: make(chan struct{})}
+			close(p.done)
+			fn := func(context.Context) error { return &ctrl.Error{Err: &ctrl.ProbeError{Err: p}} }
+			if phase == "start" {
+				l.startFn = fn
+			} else {
+				l.endFn = fn
+			}
+			d, err := Recover(context.Background(), 42, DefaultParams(contextBackend{}), nil)
+			if d != nil || !errors.Is(err, context.Canceled) || errors.Is(err, ErrRecoveryOutcomeUnknown) {
+				t.Fatalf("Recover = %v, %v", d, err)
+			}
+			if phase == "start" {
+				expectLedger(t, l, "open", "info", "params", "start", "close")
+			} else {
+				expectLedger(t, l, "open", "info", "params", "start", "queues", "end", "abandon", "close")
+			}
+		})
+	}
+	t.Run("unsubmitted end", func(t *testing.T) {
+		l := contextFixture(t)
+		l.endFn = func(context.Context) error { return &ctrl.Error{Op: "END_USER_RECOVERY", Err: context.Canceled} }
+		d, err := Recover(context.Background(), 42, DefaultParams(contextBackend{}), nil)
+		if d != nil || !errors.Is(err, context.Canceled) || errors.Is(err, ErrRecoveryOutcomeUnknown) {
+			t.Fatalf("Recover = %v, %v", d, err)
+		}
+		expectLedger(t, l, "open", "info", "params", "start", "queues", "end", "abandon", "close")
+	})
+	for _, late := range []bool{false, true} {
+		t.Run(fmt.Sprintf("unreaped end late=%v", late), func(t *testing.T) {
+			l := contextFixture(t)
+			unknown := &ctrl.Error{Op: "END_USER_RECOVERY", Err: fmt.Errorf("wait: %w (%w)", syscall.EIO, uring.ErrCtrlTimeout), Unreaped: true}
+			if late {
+				p := &fakeRecoveryPending{done: make(chan struct{}), result: unknown}
+				l.endFn = func(context.Context) error { return p }
+				_, err := Recover(context.Background(), 42, DefaultParams(contextBackend{}), nil)
+				if !errors.Is(err, ErrRecoveryOutcomeUnknown) {
+					t.Fatal(err)
+				}
+				close(p.done)
+				deadline := time.After(2 * time.Second)
+				for {
+					recoveryUnknown.Lock()
+					found := false
+					for _, owner := range recoveryUnknown.owners {
+						if owner.c == l {
+							found = true
+						}
+					}
+					recoveryUnknown.Unlock()
+					if found {
+						break
+					}
+					select {
+					case <-deadline:
+						t.Fatal("late unknown outcome not retained")
+					default:
+						time.Sleep(time.Millisecond)
+					}
+				}
+			} else {
+				l.endFn = func(context.Context) error { return unknown }
+				_, err := Recover(context.Background(), 42, DefaultParams(contextBackend{}), nil)
+				if !errors.Is(err, ErrRecoveryOutcomeUnknown) || !errors.Is(err, syscall.EIO) {
+					t.Fatal(err)
+				}
+			}
+			expectLedger(t, l, "open", "info", "params", "start", "queues", "end")
+		})
+	}
 }
