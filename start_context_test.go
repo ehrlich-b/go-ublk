@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"reflect"
+	"strings"
 	"sync"
 	"syscall"
 	"testing"
@@ -600,4 +601,146 @@ func TestStartContextAffinityAfterFirstQueue(t *testing.T) {
 		t.Fatal(err)
 	}
 	assertCounts(t, l, map[string]int{"allocate": 1, "queue-start": 1, "abandon": 1, "queue-close": 1, "start": 0, "stop": 0, "delete": 1})
+}
+
+type startCaptureLogger struct {
+	mu    sync.Mutex
+	lines []string
+}
+
+func (l *startCaptureLogger) Printf(format string, args ...interface{}) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.lines = append(l.lines, fmt.Sprintf(format, args...))
+}
+func (l *startCaptureLogger) Debugf(format string, args ...interface{}) { l.Printf(format, args...) }
+func (l *startCaptureLogger) contains(s string) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	for _, line := range l.lines {
+		if strings.Contains(line, s) {
+			return true
+		}
+	}
+	return false
+}
+
+func TestStartContextLateCleanupTerminalResult(t *testing.T) {
+	for _, success := range []bool{false, true} {
+		t.Run(fmt.Sprint(success), func(t *testing.T) {
+			d, c, q, l := fixture()
+			logger := &startCaptureLogger{}
+			d.options.Logger = logger
+			failure := errors.New("unmap failure")
+			q.closeErr = failure
+			p := &fixturePending{done: make(chan struct{}), cause: context.Canceled}
+			c.start = func(context.Context) error { return p }
+			if err := d.Start(context.Background()); !errors.Is(err, context.Canceled) {
+				t.Fatal(err)
+			}
+			var result error
+			if !success {
+				result = syscall.EIO
+			}
+			p.complete(result)
+			await(t, func() bool { return l.count("queue-close") == 1 })
+			var wg sync.WaitGroup
+			for i := 0; i < 12; i++ {
+				wg.Add(1)
+				go func() {
+					defer wg.Done()
+					err := d.Close()
+					if !errors.Is(err, context.Canceled) || !errors.Is(err, failure) {
+						t.Errorf("Close: %v", err)
+					}
+					if !errors.Is(d.Err(), failure) || !errors.Is(d.Err(), context.Canceled) {
+						t.Errorf("Err: %v", d.Err())
+					}
+				}()
+			}
+			wg.Wait()
+			if !logger.contains(failure.Error()) {
+				t.Fatal("logger lost cleanup failure")
+			}
+			assertCounts(t, l, map[string]int{"queue-close": 1, "delete": 1})
+		})
+	}
+}
+
+func TestStartContextLateCleanupMultipleErrors(t *testing.T) {
+	d, c, q, l := fixture()
+	first, second := errors.New("first unmap"), errors.New("second unmap")
+	q.closeErr = first
+	other := &fixtureQueue{l: l, done: make(chan struct{}), closeErr: second}
+	d.startHooks.queues = func(d *Device) error { d.runners = append(d.runners, q, other); return nil }
+	p := &fixturePending{done: make(chan struct{}), cause: context.Canceled}
+	c.start = func(context.Context) error { return p }
+	if err := d.Start(context.Background()); !errors.Is(err, context.Canceled) {
+		t.Fatal(err)
+	}
+	p.complete(syscall.EIO)
+	await(t, func() bool { return l.count("queue-close") == 2 })
+	err := d.Close()
+	if !errors.Is(err, context.Canceled) || !errors.Is(err, first) || !errors.Is(err, second) {
+		t.Fatal(err)
+	}
+	if !errors.Is(d.Err(), first) || !errors.Is(d.Err(), second) {
+		t.Fatal(d.Err())
+	}
+	assertCounts(t, l, map[string]int{"queue-close": 2, "delete": 1})
+}
+
+func TestStartContextDuplicateCompletion(t *testing.T) {
+	d, c, q, l := fixture()
+	start := &fixturePending{done: make(chan struct{}), cause: context.Canceled}
+	stop := &fixturePending{done: make(chan struct{}), cause: context.DeadlineExceeded}
+	c.start = func(context.Context) error { return start }
+	c.stop = func(context.Context) error { return stop }
+	if err := d.Start(context.Background()); !errors.Is(err, context.Canceled) {
+		t.Fatal(err)
+	}
+	d.mu.Lock()
+	startToken := d.startPending
+	d.mu.Unlock()
+	start.complete(nil)
+	await(t, func() bool { d.mu.Lock(); defer d.mu.Unlock(); return d.stopPending != nil })
+	d.mu.Lock()
+	stopToken := d.stopPending
+	d.mu.Unlock()
+	// A duplicate START notification while STOP is pending must not issue another stop.
+	d.resolveStart(start, startToken)
+	assertCounts(t, l, map[string]int{"stop": 1, "queue-close": 0})
+	q.once.Do(func() { close(q.done) })
+	stop.complete(nil)
+	await(t, func() bool { return l.count("queue-close") == 1 })
+	d.resolveCleanupStop(stop, stopToken)
+	if err := d.Close(); err != nil {
+		t.Fatal(err)
+	}
+	assertCounts(t, l, map[string]int{"stop": 1, "queue-close": 1, "delete": 1})
+}
+
+func TestStartContextAutoCloseLateReleaseFailure(t *testing.T) {
+	d, c, q, l := fixture()
+	logger := &startCaptureLogger{}
+	d.options.Logger = logger
+	failure := errors.New("auto close unmap failure")
+	q.closeErr = failure
+	p := &fixturePending{done: make(chan struct{}), cause: context.Canceled}
+	c.start = func(context.Context) error { return p }
+	if err := d.Start(context.Background()); !errors.Is(err, context.Canceled) {
+		t.Fatal(err)
+	}
+	if err := d.closeAfterFailedStart(); err == nil {
+		t.Fatal("expected pending close")
+	}
+	p.complete(syscall.EIO)
+	await(t, func() bool { return l.count("delete") == 1 })
+	if err := d.Close(); !errors.Is(err, failure) || !errors.Is(err, context.Canceled) {
+		t.Fatal(err)
+	}
+	if !errors.Is(d.Err(), failure) || !logger.contains(failure.Error()) {
+		t.Fatal("cleanup failure lost")
+	}
+	assertCounts(t, l, map[string]int{"queue-close": 1, "delete": 1})
 }

@@ -37,24 +37,29 @@ type Device struct {
 	// created with a Handler)
 	Backend Backend
 
-	mu             sync.Mutex
-	state          DeviceState
-	queues         int
-	depth          int
-	blockSize      int
-	maxIO          int
-	descSize       int    // dev_info.io_desc_size (24 unless UBLK_F_IO_DESC_SIZE)
-	flags          uint64 // negotiated UBLK_F_* features
-	charFd         int
-	runners        []deviceQueue
-	startFailed    bool
-	startHold      bool // a command may still own the queues
-	startNeedsStop bool
-	autoClose      bool // CreateAndServe must delete a failed start even after late completion
-	startHooks     *startTestHooks
-	handler        Handler
-	shmem          queue.SharedMemory
-	unwatch        chan struct{} // closed to stop the supervisors
+	mu                sync.Mutex
+	state             DeviceState
+	queues            int
+	depth             int
+	blockSize         int
+	maxIO             int
+	descSize          int    // dev_info.io_desc_size (24 unless UBLK_F_IO_DESC_SIZE)
+	flags             uint64 // negotiated UBLK_F_* features
+	charFd            int
+	runners           []deviceQueue
+	startFailed       bool
+	startHold         bool // a command may still own the queues
+	startNeedsStop    bool
+	startPending      *startCompletion
+	stopPending       *startCompletion
+	startCause        error // cancellation or timeout that initiated late cleanup
+	lateCleanupErr    error // terminal queue release failures, protected by mu
+	recordLateCleanup bool  // releaseQueues is running in a completion resolver
+	autoClose         bool  // CreateAndServe must delete a failed start even after late completion
+	startHooks        *startTestHooks
+	handler           Handler
+	shmem             queue.SharedMemory
+	unwatch           chan struct{} // closed to stop the supervisors
 	// leaving is set before an orderly stop or detach is asked of the
 	// kernel, whose queues may then exit before the request returns; the
 	// supervisors must not mistake that for a failure.
@@ -759,6 +764,8 @@ func (d *Device) releaseStart() {
 	startHolds.Unlock()
 }
 
+type startCompletion struct{ _ byte }
+
 // ErrStopped is returned by Start for a device that has been stopped: the
 // kernel cannot reliably restart a stopped ublk device (some kernels oops), so
 // a stopped device must be closed and a new one created.
@@ -834,8 +841,11 @@ func (d *Device) Start(ctx context.Context) error {
 		if errors.As(err, &pending) && (!errors.As(err, &flight) || flight.Op == "START_DEV") {
 			d.startFailed = true
 			d.startHold = true
+			d.startCause = err
 			d.retainStart()
-			go d.resolveStart(pending)
+			token := &startCompletion{}
+			d.startPending = token
+			go d.resolveStart(pending, token)
 		} else if errors.Is(err, uring.ErrCtrlTimeout) && (flight == nil || flight.Op == "START_DEV") {
 			d.startFailed = true
 			d.startHold = true
@@ -852,6 +862,7 @@ func (d *Device) Start(ctx context.Context) error {
 	if err := ctx.Err(); err != nil {
 		d.startFailed = true
 		d.startNeedsStop = true
+		d.startCause = err
 		d.retainStart()
 		cleanupErr := d.cleanupStarted()
 		return errors.Join(err, cleanupErr)
@@ -879,18 +890,32 @@ func (d *Device) closeAfterFailedStart() error {
 func (d *Device) resolveStart(p interface {
 	Done() <-chan struct{}
 	Result() error
-}) {
+}, token *startCompletion) {
 	<-p.Done()
 	d.mu.Lock()
+	if d.startPending != token {
+		d.mu.Unlock()
+		return
+	}
+	d.startPending = nil
 	err := p.Result()
+	d.recordLateCleanup = true
 	ready := false
 	if !errors.Is(err, uring.ErrCtrlTimeout) {
 		d.startHold = false
 		if err == nil {
 			d.startNeedsStop = true
-			ready = d.cleanupStarted() == nil
+			cleanupErr := d.cleanupStarted()
+			ready = cleanupErr == nil || (!d.startHold && !d.startNeedsStop && d.queuesReleased())
+			if cleanupErr != nil && d.options != nil && d.options.Logger != nil {
+				d.options.Logger.Printf("Device %s late startup cleanup failed: %v", d.Path, cleanupErr)
+			}
 		} else {
-			ready = d.abandonQueues() == nil
+			cleanupErr := d.abandonQueues()
+			if cleanupErr != nil && d.options != nil && d.options.Logger != nil {
+				d.options.Logger.Printf("Device %s late startup cleanup failed: %v", d.Path, cleanupErr)
+			}
+			ready = cleanupErr == nil || d.queuesReleased()
 			if ready {
 				d.releaseStart()
 			}
@@ -900,6 +925,7 @@ func (d *Device) resolveStart(p interface {
 	if !ready && d.autoClose && d.options != nil && d.options.Logger != nil {
 		d.options.Logger.Printf("Device %s startup cleanup remains held after a late completion", d.Path)
 	}
+	d.recordLateCleanup = false
 	d.mu.Unlock()
 	if autoClose {
 		if err := d.Close(); err != nil && d.options != nil && d.options.Logger != nil {
@@ -937,7 +963,9 @@ func (d *Device) cleanupStarted() error {
 		var flight *ctrl.InFlightError
 		if errors.As(err, &p) && (!errors.As(err, &flight) || flight.Op == stopOp) {
 			d.startHold = true
-			go d.resolveCleanupStop(p)
+			token := &startCompletion{}
+			d.stopPending = token
+			go d.resolveCleanupStop(p, token)
 		} else if errors.Is(err, uring.ErrCtrlTimeout) && (flight == nil || flight.Op == stopOp) {
 			d.startHold = true
 		}
@@ -952,25 +980,39 @@ func (d *Device) cleanupStarted() error {
 func (d *Device) resolveCleanupStop(p interface {
 	Done() <-chan struct{}
 	Result() error
-}) {
+}, token *startCompletion) {
 	<-p.Done()
 	d.mu.Lock()
+	if d.stopPending != token {
+		d.mu.Unlock()
+		return
+	}
+	d.stopPending = nil
 	err := p.Result()
+	d.recordLateCleanup = true
 	ready := false
 	if !errors.Is(err, uring.ErrCtrlTimeout) {
 		d.startHold = false
 		if err == nil {
 			d.startNeedsStop = false
-			ready = d.releaseQueues(30*time.Second) == nil
+			cleanupErr := d.releaseQueues(30 * time.Second)
+			if cleanupErr != nil && d.options != nil && d.options.Logger != nil {
+				d.options.Logger.Printf("Device %s late startup cleanup failed: %v", d.Path, cleanupErr)
+			}
+			ready = cleanupErr == nil || d.queuesReleased()
 			if ready {
 				d.releaseStart()
 			}
 		}
 	}
+	if err != nil && d.options != nil && d.options.Logger != nil {
+		d.options.Logger.Printf("Device %s late stop completion failed: %v", d.Path, err)
+	}
 	autoClose := ready && d.autoClose
 	if !ready && d.autoClose && d.options != nil && d.options.Logger != nil {
 		d.options.Logger.Printf("Device %s startup cleanup remains held after a late completion", d.Path)
 	}
+	d.recordLateCleanup = false
 	d.mu.Unlock()
 	if autoClose {
 		if err := d.Close(); err != nil && d.options != nil && d.options.Logger != nil {
@@ -1064,8 +1106,8 @@ func (d *Device) startQueuesContext(ctx context.Context) error {
 			err = q.Start()
 		}
 		if err != nil {
-			_ = d.abandonQueues()
-			return fmt.Errorf("failed to start queue %d: %w", i, err)
+			cleanupErr := d.abandonQueues()
+			return fmt.Errorf("failed to start queue %d: %w", i, errors.Join(err, cleanupErr))
 		}
 	}
 	return nil
@@ -1145,6 +1187,16 @@ func (d *Device) abandonQueues() error {
 	return d.releaseQueues(10 * time.Second)
 }
 
+// queuesReleased is called with mu held after an attempted release.
+func (d *Device) queuesReleased() bool {
+	for _, q := range d.runners {
+		if q != nil {
+			return false
+		}
+	}
+	return true
+}
+
 // releaseQueues waits for every queue to finish and frees what it safely can.
 // It reports an error if a queue did not exit; that queue's memory is leaked
 // rather than freed under a live engine or handler (Critical Bug #19).
@@ -1163,7 +1215,17 @@ func (d *Device) releaseQueues(timeout time.Duration) error {
 			}
 		}
 		if err := q.Close(); err != nil {
-			errs = append(errs, fmt.Errorf("queue %d: %w", i, err))
+			queueErr := fmt.Errorf("queue %d: %w", i, err)
+			errs = append(errs, queueErr)
+			if d.recordLateCleanup && !errors.Is(err, queue.ErrStillInUse) {
+				if d.lateCleanupErr == nil {
+					d.lateCleanupErr = d.startCause
+				}
+				d.lateCleanupErr = errors.Join(d.lateCleanupErr, queueErr)
+				if d.options != nil && d.options.Logger != nil {
+					d.options.Logger.Printf("Device %s late startup cleanup failed: %v", d.Path, queueErr)
+				}
+			}
 			if errors.Is(err, queue.ErrStillInUse) {
 				continue
 			}
@@ -1306,12 +1368,13 @@ func (d *Device) stopLocked() error {
 // Close performs full cleanup: stops the device if it is running, then deletes
 // it. After Close the device cannot be reused. Close on a detached device only
 // releases this process's handle; the kernel device stays for Recover.
-func (d *Device) Close() error {
+func (d *Device) Close() (result error) {
 	if d == nil {
 		return ErrInvalidParameters
 	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
+	defer func() { result = errors.Join(result, d.lateCleanupErr) }()
 	switch d.state {
 	case DeviceStateClosed:
 		return nil
@@ -1353,7 +1416,7 @@ func (d *Device) Close() error {
 	}
 	d.state = DeviceStateClosed
 	d.releaseStart()
-	d.finish(nil)
+	d.finish(d.lateCleanupErr)
 	if d.options != nil && d.options.Logger != nil {
 		d.options.Logger.Printf("Device %s closed", d.Path)
 	}
@@ -1365,8 +1428,9 @@ func (d *Device) Close() error {
 func (d *Device) Done() <-chan struct{} { return d.done }
 
 // Err reports why the device stopped serving: nil after an orderly Stop,
-// Close or Detach, or the queue failure otherwise. It is nil while the device
-// is running.
+// Close or Detach, or the queue failure otherwise. Late startup cleanup
+// failures are reported after Close, along with the original cancellation.
+// It is nil while the device is running.
 func (d *Device) Err() error {
 	select {
 	case <-d.done:

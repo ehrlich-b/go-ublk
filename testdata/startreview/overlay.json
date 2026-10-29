@@ -1,0 +1,1 @@
+{"Replace": {"internal/ctrl/z_review_bridge.go": "testdata/startreview/ctrl_bridge.go", "z_review_test.go": "testdata/startreview/review_test.go", "z_terminal_test.go": "testdata/startreview/terminal_test.go"}}
