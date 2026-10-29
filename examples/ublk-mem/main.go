@@ -366,6 +366,6 @@ func formatSize(bytes int64) string {
 		exp++
 	}
 
-	units := []string{"K", "M", "G", "T"}
+	units := []string{"K", "M", "G", "T", "P", "E"}
 	return fmt.Sprintf("%.1f %sB", float64(bytes)/float64(div), units[exp])
 }

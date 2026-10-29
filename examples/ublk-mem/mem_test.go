@@ -413,3 +413,46 @@ func TestCloseAndFlush(t *testing.T) {
 		t.Errorf("Flush after Close: %v", err)
 	}
 }
+
+// TestParseAndFormatSize covers the -size CLI helpers. formatSize used to
+// index past its unit table at 1 PiB, panicking instead of printing the size.
+func TestParseAndFormatSize(t *testing.T) {
+	for _, tc := range []struct {
+		in   string
+		want int64
+		ok   bool
+	}{
+		{"123", 123, true},
+		{"512K", 512 << 10, true},
+		{"64M", 64 << 20, true},
+		{"1g", 1 << 30, true},
+		{"", 0, false},
+		{"abc", 0, false},
+		{"1.5G", 0, false},
+	} {
+		got, err := parseSize(tc.in)
+		if (err == nil) != tc.ok || (tc.ok && got != tc.want) {
+			t.Errorf("parseSize(%q) = (%d, %v), want (%d, ok=%v)", tc.in, got, err, tc.want, tc.ok)
+		}
+	}
+
+	for _, tc := range []struct {
+		in   int64
+		want string
+	}{
+		{0, "0 B"},
+		{512, "512 B"},
+		{1024, "1.0 KB"},
+		{1536, "1.5 KB"},
+		{1 << 20, "1.0 MB"},
+		{1 << 30, "1.0 GB"},
+		{1 << 40, "1.0 TB"},
+		{1 << 50, "1.0 PB"},
+		{1 << 60, "1.0 EB"},
+		{1<<63 - 1, "8.0 EB"},
+	} {
+		if got := formatSize(tc.in); got != tc.want {
+			t.Errorf("formatSize(%d) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+}
