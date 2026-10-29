@@ -577,7 +577,7 @@ func CreateAndServe(ctx context.Context, params DeviceParams, options *Options) 
 		}
 		return nil, err
 	}
-	d, err := Create(params, options)
+	d, err := createWithPreflightContext(ctx, params, options)
 	if err != nil {
 		return nil, err
 	}
@@ -606,10 +606,17 @@ func CreateAndServe(ctx context.Context, params DeviceParams, options *Options) 
 //	}
 //	// Device is now serving I/O
 func Create(params DeviceParams, options *Options) (*Device, error) {
+	return createWithPreflightContext(context.Background(), params, options)
+}
+
+func createWithPreflightContext(preflight context.Context, params DeviceParams, options *Options) (*Device, error) {
 	if options == nil {
 		options = &Options{}
 	}
 	if err := validateParams(&params); err != nil {
+		return nil, err
+	}
+	if err := preflight.Err(); err != nil {
 		return nil, err
 	}
 	configureLogging(options)

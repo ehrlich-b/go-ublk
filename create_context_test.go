@@ -51,3 +51,31 @@ func TestCreateAndServeCancelled(t *testing.T) {
 		})
 	}
 }
+
+// cancelOnSize reproduces cancellation during validation without timing races.
+type cancelOnSize struct {
+	*MockBackend
+	cancel context.CancelFunc
+}
+
+func (b *cancelOnSize) Size() int64 {
+	b.cancel()
+	return b.MockBackend.Size()
+}
+
+func TestCreateAndServeCancelledDuringValidation(t *testing.T) {
+	original := createController
+	calls := 0
+	createController = func() (*ctrl.Controller, error) {
+		calls++
+		return nil, errors.New("factory reached")
+	}
+	t.Cleanup(func() { createController = original })
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	backend := &cancelOnSize{MockBackend: NewMockBackend(1 << 20), cancel: cancel}
+	_, err := CreateAndServe(ctx, DefaultParams(backend), nil)
+	if !errors.Is(err, context.Canceled) || calls != 0 {
+		t.Fatalf("got error %v and %d controller calls", err, calls)
+	}
+}
