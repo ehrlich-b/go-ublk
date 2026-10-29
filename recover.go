@@ -194,6 +194,11 @@ func (d *Device) Resize(newSize int64) error {
 	if newSize <= 0 || newSize%int64(d.blockSize) != 0 {
 		return fmt.Errorf("new size %d must be positive and a multiple of the block size %d", newSize, d.blockSize)
 	}
+	candidate := d.params
+	candidate.Size = newSize
+	if err := validateParams(&candidate); err != nil {
+		return fmt.Errorf("resize: %w", err)
+	}
 	c, err := createController()
 	if err != nil {
 		return err
