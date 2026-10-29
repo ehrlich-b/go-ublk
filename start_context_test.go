@@ -4,12 +4,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"reflect"
 	"sync"
 	"syscall"
 	"testing"
 	"time"
 
+	"github.com/ehrlich-b/go-ublk/internal/queue"
 	"github.com/ehrlich-b/go-ublk/internal/uring"
 )
 
@@ -88,9 +90,18 @@ func (c *fixtureControl) StopDev(ctx context.Context, _ uint32) error {
 	c.q.once.Do(func() { close(c.q.done) })
 	return nil
 }
-func (c *fixtureControl) TryStopDev(ctx context.Context, id uint32) error { return c.StopDev(ctx, id) }
-func (c *fixtureControl) DelDev(context.Context, uint32) error            { c.l.add("delete"); return nil }
-func (c *fixtureControl) Close() error                                    { c.l.add("controller-close"); return nil }
+func (c *fixtureControl) TryStopDev(ctx context.Context, _ uint32) error {
+	c.l.add("try-stop")
+	if c.stop != nil {
+		if err := c.stop(ctx); err != nil {
+			return err
+		}
+	}
+	c.q.once.Do(func() { close(c.q.done) })
+	return nil
+}
+func (c *fixtureControl) DelDev(context.Context, uint32) error { c.l.add("delete"); return nil }
+func (c *fixtureControl) Close() error                         { c.l.add("controller-close"); return nil }
 func fixture() (*Device, *fixtureControl, *fixtureQueue, *startLedger) {
 	l := &startLedger{}
 	q := &fixtureQueue{l: l, done: make(chan struct{})}
@@ -420,4 +431,173 @@ func TestStartContextLateStopFailureRetainedForClose(t *testing.T) {
 		t.Fatal(err)
 	}
 	assertCounts(t, l, map[string]int{"start": 1, "stop": 3, "queue-close": 1, "delete": 1})
+}
+
+type fixtureAffinity struct {
+	lookup func(context.Context) ([]int, error)
+}
+
+func (a *fixtureAffinity) GetQueueAffinity(ctx context.Context, _ uint32, _ uint16) ([]int, error) {
+	return a.lookup(ctx)
+}
+func (a *fixtureAffinity) Close() error { return nil }
+
+func TestStartContextAffinityCancellation(t *testing.T) {
+	for _, returnSuccess := range []bool{false, true} {
+		t.Run(fmt.Sprint(returnSuccess), func(t *testing.T) {
+			d, _, _, l := fixture()
+			f, err := os.CreateTemp(t.TempDir(), "char")
+			if err != nil {
+				t.Fatal(err)
+			}
+			d.CharPath = f.Name()
+			if err := f.Close(); err != nil {
+				t.Fatal(err)
+			}
+			d.startHooks.queues = nil
+			entered := make(chan struct{})
+			d.startHooks.affinity = func() (affinityController, error) {
+				return &fixtureAffinity{lookup: func(ctx context.Context) ([]int, error) {
+					close(entered)
+					<-ctx.Done()
+					if returnSuccess {
+						return []int{0}, nil
+					}
+					return nil, ctx.Err()
+				}}, nil
+			}
+			d.startHooks.newQueue = func(queue.QueueConfig) (deviceQueue, error) {
+				l.add("allocate")
+				return nil, errors.New("unexpected queue allocation")
+			}
+			ctx, cancel := context.WithCancel(context.Background())
+			result := make(chan error, 1)
+			go func() { result <- d.Start(ctx) }()
+			<-entered
+			cancel()
+			select {
+			case err := <-result:
+				if !errors.Is(err, context.Canceled) {
+					t.Fatal(err)
+				}
+			case <-time.After(3 * time.Second):
+				t.Fatal("affinity lookup ignored cancellation")
+			}
+			if d.charFd != -1 {
+				t.Fatal("character file still held")
+			}
+			if err := d.Close(); err != nil {
+				t.Fatal(err)
+			}
+			assertCounts(t, l, map[string]int{"allocate": 0, "start": 0, "stop": 0, "try-stop": 0, "delete": 1})
+		})
+	}
+}
+
+func TestStartContextSafeStopBusy(t *testing.T) {
+	for _, late := range []bool{false, true} {
+		t.Run(fmt.Sprint(late), func(t *testing.T) {
+			d, c, _, l := fixture()
+			d.params.SafeStop = true
+			ctx, cancel := context.WithCancel(context.Background())
+			p := &fixturePending{done: make(chan struct{}), cause: context.Canceled}
+			c.start = func(context.Context) error {
+				cancel()
+				if late {
+					return p
+				}
+				return nil
+			}
+			c.stop = func(ctx context.Context) error {
+				if ctx.Err() != nil {
+					t.Error("cleanup inherited cancellation")
+				}
+				return syscall.EBUSY
+			}
+			err := d.Start(ctx)
+			if !errors.Is(err, context.Canceled) {
+				t.Fatal(err)
+			}
+			if !late && !errors.Is(err, ErrDeviceBusy) {
+				t.Fatal(err)
+			}
+			if late {
+				p.complete(nil)
+				await(t, func() bool { return l.count("try-stop") == 1 })
+			}
+			if err := d.Close(); !errors.Is(err, ErrDeviceBusy) {
+				t.Fatal(err)
+			}
+			assertCounts(t, l, map[string]int{"start": 1, "stop": 0, "try-stop": 2, "queue-close": 0, "delete": 0})
+			c.stop = nil
+			if err := d.Close(); err != nil {
+				t.Fatal(err)
+			}
+			assertCounts(t, l, map[string]int{"stop": 0, "try-stop": 3, "queue-close": 1, "delete": 1})
+		})
+	}
+}
+
+func TestStartContextSafeStopPending(t *testing.T) {
+	d, c, q, l := fixture()
+	d.params.SafeStop = true
+	p := &fixturePending{done: make(chan struct{}), cause: context.DeadlineExceeded}
+	ctx, cancel := context.WithCancel(context.Background())
+	c.start = func(context.Context) error { cancel(); return nil }
+	c.stop = func(context.Context) error { return p }
+	if err := d.Start(ctx); !errors.Is(err, context.Canceled) {
+		t.Fatal(err)
+	}
+	if err := d.Close(); err == nil {
+		t.Fatal("pending safe stop released ownership")
+	}
+	assertCounts(t, l, map[string]int{"stop": 0, "try-stop": 1, "queue-close": 0, "delete": 0})
+	q.once.Do(func() { close(q.done) })
+	p.complete(nil)
+	await(t, func() bool { return l.count("queue-close") == 1 })
+	if err := d.Close(); err != nil {
+		t.Fatal(err)
+	}
+	assertCounts(t, l, map[string]int{"stop": 0, "try-stop": 1, "queue-close": 1, "delete": 1})
+}
+
+func TestStartContextAffinityAfterFirstQueue(t *testing.T) {
+	d, _, q, l := fixture()
+	f, err := os.CreateTemp(t.TempDir(), "char")
+	if err != nil {
+		t.Fatal(err)
+	}
+	d.CharPath = f.Name()
+	if err := f.Close(); err != nil {
+		t.Fatal(err)
+	}
+	d.queues = 2
+	d.startHooks.queues = nil
+	ctx, cancel := context.WithCancel(context.Background())
+	d.startHooks.affinity = func() (affinityController, error) {
+		return &fixtureAffinity{lookup: func(ctx context.Context) ([]int, error) {
+			if l.count("allocate") == 0 {
+				return nil, syscall.EINVAL // An unavailable affinity remains optional.
+			}
+			cancel()
+			return []int{0}, nil
+		}}, nil
+	}
+	d.startHooks.newQueue = func(cfg queue.QueueConfig) (deviceQueue, error) {
+		l.add("allocate")
+		if len(cfg.CPUs) != 0 {
+			t.Fatal("failed affinity should fall back to default placement")
+		}
+		return q, nil
+	}
+	if err := d.Start(ctx); !errors.Is(err, context.Canceled) {
+		t.Fatal(err)
+	}
+	if d.charFd != -1 {
+		t.Fatal("character file still held")
+	}
+	if err := d.Close(); err != nil {
+		t.Fatal(err)
+	}
+	assertCounts(t, l, map[string]int{"allocate": 1, "queue-start": 1, "abandon": 1, "queue-close": 1, "start": 0, "stop": 0, "delete": 1})
 }

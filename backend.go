@@ -720,9 +720,15 @@ type startController interface {
 	DelDev(context.Context, uint32) error
 	Close() error
 }
+type affinityController interface {
+	GetQueueAffinity(context.Context, uint32, uint16) ([]int, error)
+	Close() error
+}
 type startTestHooks struct {
 	controller func() (startController, error)
 	queues     func(*Device) error
+	affinity   func() (affinityController, error)
+	newQueue   func(queue.QueueConfig) (deviceQueue, error)
 }
 
 func (d *Device) lifecycleController() (startController, error) {
@@ -913,17 +919,26 @@ func (d *Device) cleanupStarted() error {
 	defer func() { _ = c.Close() }()
 	ctx, cancel := context.WithTimeout(context.Background(), d.stopTimeout())
 	defer cancel()
-	err = c.StopDev(ctx, d.ID)
+	stopOp := "STOP_DEV"
+	if d.params.SafeStop {
+		stopOp = "TRY_STOP_DEV"
+		err = c.TryStopDev(ctx, d.ID)
+		if errors.Is(err, syscall.EBUSY) {
+			return fmt.Errorf("%w: %s is open", ErrDeviceBusy, d.Path)
+		}
+	} else {
+		err = c.StopDev(ctx, d.ID)
+	}
 	if err != nil {
 		var p interface {
 			Done() <-chan struct{}
 			Result() error
 		}
 		var flight *ctrl.InFlightError
-		if errors.As(err, &p) && (!errors.As(err, &flight) || flight.Op == "STOP_DEV") {
+		if errors.As(err, &p) && (!errors.As(err, &flight) || flight.Op == stopOp) {
 			d.startHold = true
 			go d.resolveCleanupStop(p)
-		} else if errors.Is(err, uring.ErrCtrlTimeout) && (flight == nil || flight.Op == "STOP_DEV") {
+		} else if errors.Is(err, uring.ErrCtrlTimeout) && (flight == nil || flight.Op == stopOp) {
 			d.startHold = true
 		}
 		return err
@@ -983,10 +998,17 @@ func (d *Device) startQueuesContext(ctx context.Context) error {
 		// Default placement: each queue's threads run on the CPUs whose I/O
 		// the block layer routes to that queue (GET_QUEUE_AFFINITY), keeping
 		// a request and its completion on the CPUs that issued it.
-		if c, err := createController(); err == nil {
+		var c affinityController
+		var err error
+		if d.startHooks != nil && d.startHooks.affinity != nil {
+			c, err = d.startHooks.affinity()
+		} else {
+			c, err = createController()
+		}
+		if err == nil {
 			defer func() { _ = c.Close() }()
 			affinity = func(q uint16) []int {
-				cpus, err := c.GetQueueAffinity(context.Background(), d.ID, q)
+				cpus, err := c.GetQueueAffinity(ctx, d.ID, q)
 				if err != nil {
 					return nil
 				}
@@ -1004,11 +1026,14 @@ func (d *Device) startQueuesContext(ctx context.Context) error {
 		} else if affinity != nil {
 			cpus = affinity(uint16(i))
 		}
+		if err := ctx.Err(); err != nil {
+			return errors.Join(err, d.abandonQueues())
+		}
 		zcFile, zcBase := -1, int64(0)
 		if zc, ok := d.params.Backend.(ZeroCopyBackend); ok && d.flags&uapi.UBLK_F_SUPPORT_ZERO_COPY != 0 {
 			zcFile, zcBase = zc.ZeroCopyFile()
 		}
-		q, err := queue.NewQueue(queue.QueueConfig{
+		config := queue.QueueConfig{
 			QueueID:      uint16(i),
 			Depth:        d.depth,
 			MaxIOSize:    d.maxIO,
@@ -1026,7 +1051,14 @@ func (d *Device) startQueuesContext(ctx context.Context) error {
 			IntegrityInterval: d.integrityInterval(),
 			IntegrityMetadata: d.integrityMetadata(),
 			SharedMemory:      &d.shmem,
-		})
+		}
+		var q deviceQueue
+		var err error
+		if d.startHooks != nil && d.startHooks.newQueue != nil {
+			q, err = d.startHooks.newQueue(config)
+		} else {
+			q, err = queue.NewQueue(config)
+		}
 		if err == nil {
 			d.runners = append(d.runners, q)
 			err = q.Start()
