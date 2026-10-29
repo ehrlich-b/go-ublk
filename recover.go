@@ -273,11 +273,28 @@ func (d *Device) Detach() error {
 // /dev/ublkcN, which happens asynchronously after that process exits).
 const recoverWait = 30 * time.Second
 
+// recoveryController and the queue hooks isolate recovery's control and data
+// plane for device-free tests. Production uses the ordinary controller and queues.
+type recoveryController interface {
+	Close() error
+	GetDevInfo(context.Context, uint32) (*uapi.UblksrvCtrlDevInfo, error)
+	GetParams(context.Context, uint32) (*uapi.UblkParams, error)
+	StartUserRecovery(context.Context, uint32) error
+	EndUserRecovery(context.Context, uint32, int) error
+}
+
+var openRecoveryController = func() (recoveryController, error) { return createController() }
+var startRecoveryQueues = (*Device).startQueues
+var abandonRecoveryQueues = (*Device).abandonQueues
+
 // Recover takes over a device whose server crashed or called Detach, and
 // serves it with params' Backend or Handler. The device's geometry and
 // features (zero copy, batch I/O, zoned, integrity format) come from the
-// kernel; params supplies the backend and the data-plane options (Inline,
-// ThreadsPerQueue, CPUAffinity). The backend's size must equal the device's,
+// kernel; Recover opens the control plane and reads existing device information
+// and parameters before validating capacity, but does not start recovery or
+// serve backend I/O until validation succeeds. params supplies the backend and
+// data-plane options (Inline, ThreadsPerQueue, CPUAffinity). The effective
+// size must equal the device's and fit within the backend,
 // and it must implement what the device needs (ZeroCopyBackend,
 // IntegrityBackend, or a Handler for a zoned device). Shared-memory regions
 // stay registered in the kernel until the device is deleted, but the new
@@ -296,7 +313,7 @@ func Recover(ctx context.Context, id uint32, params DeviceParams, options *Optio
 	}
 	configureLogging(options)
 
-	c, err := createController()
+	c, err := openRecoveryController()
 	if err != nil {
 		return nil, explainControlError(err)
 	}
@@ -377,13 +394,13 @@ func Recover(ctx context.Context, id uint32, params DeviceParams, options *Optio
 	if err != nil {
 		return nil, fmt.Errorf("START_USER_RECOVERY on device %d (is its previous server still running?): %w", id, err)
 	}
-	if err := d.startQueues(); err != nil {
+	if err := startRecoveryQueues(d); err != nil {
 		return nil, err
 	}
 	sctx, cancel := context.WithTimeout(bg, startTimeout)
 	defer cancel()
 	if err := c.EndUserRecovery(sctx, id, os.Getpid()); err != nil {
-		_ = d.abandonQueues() // Keep the recovery failure as the primary error.
+		_ = abandonRecoveryQueues(d) // Keep the recovery failure as the primary error.
 		return nil, fmt.Errorf("END_USER_RECOVERY on device %d: %w", id, err)
 	}
 	d.state = DeviceStateRunning
