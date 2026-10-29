@@ -324,7 +324,7 @@ func (c *Controller) exec(ctx context.Context, req request) (int32, error) {
 	if ctx.Done() == nil {
 		res, terr := s.ring.SubmitCtrlCmd(req.op, &cmd, 0)
 		o := c.finish(s, req, res, terr, payload, false)
-		if isSet && (res != nil || terr == nil) {
+		if isSet && !unresolved(res, terr) {
 			c.endSet(req.devID)
 		}
 		return o.res, o.err
@@ -349,16 +349,16 @@ func (c *Controller) exec(ctx context.Context, req request) (int32, error) {
 		}
 		mu.Lock()
 		result = c.finish(s, req, res, terr, payload, abandoned != nil)
-		if isSet && (res != nil || terr == nil) {
+		if isSet && !unresolved(res, terr) {
 			c.endSet(req.devID)
 		}
 		finished = true
 		if abandoned != nil && req.abandoned != nil {
-			req.abandoned(result, res == nil && terr != nil)
+			req.abandoned(result, unresolved(res, terr))
 		}
 		if abandoned != nil {
 			abandoned.result = result.err
-			abandoned.unknown = res == nil && terr != nil
+			abandoned.unknown = unresolved(res, terr)
 			close(abandoned.done)
 		}
 		mu.Unlock()
@@ -386,18 +386,26 @@ func (c *Controller) exec(ctx context.Context, req request) (int32, error) {
 // waiting for FETCHes, DEL_DEV waiting for the last reference, QUIESCE_DEV)
 // return EINTR, and it reaps the command's own completion before returning.
 // It then returns a non-nil Result together with an error wrapping the
-// context's; a nil Result with an error means the completion was not reaped
-// and the command may still be running. Rings without it are only waited on.
+// context's. A nil Result with ErrCtrlTimeout means the command may still
+// be running. Other errors without a Result are pre-submission failures.
+// Rings without it are only waited on.
 type ctxRing interface {
 	SubmitCtrlCmdContext(ctx context.Context, cmd uint32, ctrlCmd *uapi.UblksrvCtrlCmd, userData uint64) (uring.Result, error)
 }
 
-// finish turns a completion into an outcome, decodes the payload (read for a
-// waiting caller, late for an abandoned one) and only then releases the slot.
-// A non-nil Result is the kernel's verdict even when it comes with an error
-// (a reaped cancellation); only a nil Result with an error leaves the
-// command's fate unknown and retires the slot.
+// unresolved recognizes the ring contract for a published but unreaped command.
+// A missing result and error is also treated conservatively as unresolved.
+func unresolved(res uring.Result, err error) bool {
+	return res == nil && (err == nil || errors.Is(err, uring.ErrCtrlTimeout))
+}
+
+// finish decodes reaped completions before releasing the slot. An unreaped
+// command retires its slot; pre-submission failures leave it reusable.
 func (c *Controller) finish(s *slot, req request, res uring.Result, terr error, payload []byte, late bool) outcome {
+	unknown := unresolved(res, terr)
+	if res == nil && terr == nil {
+		terr = errors.New("control ring returned neither result nor error")
+	}
 	var cancelled error
 	if res != nil && terr != nil {
 		c.logger.Debug("control command cancelled and reaped", "op", req.name, "dev_id", req.devID, "res", res.Value(), "err", terr)
@@ -418,9 +426,13 @@ func (c *Controller) finish(s *slot, req request, res uring.Result, terr error, 
 			o.err = req.read(payload, o.res)
 		}
 	}
-	c.release(s, terr)
+	var retireErr error
+	if unknown {
+		retireErr = terr
+	}
+	c.release(s, retireErr)
 	if o.err != nil {
-		o.err = &Error{Op: req.name, DevID: req.devID, Err: o.err, unknown: terr != nil}
+		o.err = &Error{Op: req.name, DevID: req.devID, Err: o.err, unknown: unknown}
 	}
 	if late {
 		c.logger.Info("abandoned control command completed", "op", req.name, "dev_id", req.devID, "res", o.res, "err", o.err)

@@ -7,7 +7,9 @@ deletion failed, or the outcome is still pending. `Wait` and `Retry` take a
 caller-bounded context. Retrying is serialized and cannot submit a second
 DEL while an earlier DEL is unresolved. A known failure retains its cause and
 can be retried; an unknown transport outcome remains pending because retrying
-might race a mutation still executing in the kernel. `PendingAddCleanups`
+might race a mutation still executing in the kernel. The ring marks published
+but unreaped commands with `ErrCtrlTimeout`; a failure before submission is
+known and does not hold a SET dependency or prevent a DEL retry. `PendingAddCleanups`
 allows the controller's retained owners to be inspected after `Close`.
 
 Close rejects new public commands but retains the transport required by these

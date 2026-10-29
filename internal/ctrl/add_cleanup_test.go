@@ -225,7 +225,7 @@ func TestAddCleanupUnknownAddIsRetained(t *testing.T) {
 	k := newFakeKernel()
 	ring := k.ring()
 	inner := ring.submit
-	sentinel := errors.New("lost transport completion")
+	sentinel := errors.Join(errors.New("lost transport completion"), uring.ErrCtrlTimeout)
 	ring.submit = func(op uint32, cmd *uapi.UblksrvCtrlCmd) (uring.Result, error) {
 		if op == uapi.UBLK_U_CMD_ADD_DEV {
 			return nil, sentinel
@@ -313,5 +313,49 @@ func TestAddCleanupWaitsForUnresolvedSet(t *testing.T) {
 	}
 	if created, unmaps := slots.counts(); created != unmaps {
 		t.Fatalf("resources %d %d", created, unmaps)
+	}
+}
+
+func TestAddCleanupUnsubmittedAddReleasesOwner(t *testing.T) {
+	k := newFakeKernel()
+	ring := k.ring()
+	inner := ring.submit
+	ring.submit = func(op uint32, cmd *uapi.UblksrvCtrlCmd) (uring.Result, error) {
+		if op == uapi.UBLK_U_CMD_ADD_DEV {
+			return nil, uring.ErrRingFull
+		}
+		return inner(op, cmd)
+	}
+	c, slots := newTestControllerSlots(t, ring)
+	_, err := c.AddDev(context.Background(), AddDevOptions{DevID: AnyDevID, NrHwQueues: 1, QueueDepth: 8, MaxIOBufBytes: 1 << 20})
+	if !errors.Is(err, uring.ErrRingFull) || len(c.PendingAddCleanups()) != 0 {
+		t.Fatalf("unsubmitted ADD: err=%v owners=%d", err, len(c.PendingAddCleanups()))
+	}
+	_ = c.Close()
+	created, unmapped := slots.counts()
+	if n, d := ledger(k); n != 0 || d != 0 || created != unmapped {
+		t.Fatalf("devices=%d DEL=%d resources=%d/%d", n, d, created, unmapped)
+	}
+}
+
+func TestAddCleanupTimeoutCauseTakesPrecedence(t *testing.T) {
+	k := newFakeKernel()
+	ring := k.ring()
+	inner := ring.submit
+	ring.submit = func(op uint32, cmd *uapi.UblksrvCtrlCmd) (uring.Result, error) {
+		if op == uapi.UBLK_U_CMD_ADD_DEV {
+			return nil, errors.Join(uring.ErrCtrlTimeout, uring.ErrRingFull)
+		}
+		return inner(op, cmd)
+	}
+	c, slots := newTestControllerSlots(t, ring)
+	_, err := c.AddDev(context.Background(), AddDevOptions{DevID: AnyDevID, NrHwQueues: 1, QueueDepth: 8, MaxIOBufBytes: 1 << 20})
+	var receipt *AddCleanupError
+	if !errors.As(err, &receipt) || !errors.Is(err, uring.ErrRingFull) || receipt.Cleanup.Result().State != CleanupPending {
+		t.Fatalf("unreaped ADD: %v", err)
+	}
+	_ = c.Close()
+	if _, unmapped := slots.counts(); unmapped != 0 {
+		t.Fatal("unreaped command storage unmapped")
 	}
 }

@@ -244,7 +244,7 @@ func TestTransportErrorRetiresSlot(t *testing.T) {
 	fail := true
 	ring := &controlTestRing{submit: func(op uint32, cmd *uapi.UblksrvCtrlCmd) (uring.Result, error) {
 		if fail {
-			return nil, errors.New("synthetic: timeout waiting for control command completion")
+			return nil, errors.Join(errors.New("synthetic timeout"), uring.ErrCtrlTimeout)
 		}
 		binary.LittleEndian.PutUint64(controlTestBuffer(cmd), 7)
 		return controlTestResult(0), nil
