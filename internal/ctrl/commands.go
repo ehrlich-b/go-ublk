@@ -129,6 +129,10 @@ func (c *Controller) AddDev(ctx context.Context, opts AddDevOptions) (*uapi.Ublk
 		UblksrvFlags:  opts.UblksrvFlags,
 	}
 	var out uapi.UblksrvCtrlDevInfo
+	owner, err := c.newAddCleanup()
+	if err != nil {
+		return fail(err)
+	}
 	_, err = c.exec(ctx, request{
 		name:    "ADD_DEV",
 		op:      uapi.UBLK_U_CMD_ADD_DEV,
@@ -137,30 +141,37 @@ func (c *Controller) AddDev(ctx context.Context, opts AddDevOptions) (*uapi.Ublk
 		fill:    func(p []byte) { _, _ = uapi.MarshalInto(&in, p) },
 		read:    func(p []byte, _ int32) error { return uapi.Unmarshal(p, &out) },
 		late: func(p []byte, _ int32) {
-			var orphan uapi.UblksrvCtrlDevInfo
-			if uapi.Unmarshal(p, &orphan) == nil {
-				go c.deleteOrphan(orphan.DevID)
-			}
+			_ = uapi.Unmarshal(p, &out)
 		},
+		cleanup:   owner,
+		abandoned: func(o outcome, unknown bool) { owner.addFinished(out.DevID, o.err, unknown) },
 	})
 	if err != nil {
+		var flight *InFlightError
+		if !errors.As(err, &flight) {
+			var ce *Error
+			if errors.As(err, &ce) && ce.unknown {
+				owner.set(CleanupPending, err)
+				return nil, &AddCleanupError{Err: err, Cleanup: owner}
+			}
+			owner.release()
+		}
 		return nil, err
 	}
 	if missing := opts.Flags &^ out.Flags &^ uapi.UBLK_F_UNPRIVILEGED_DEV; missing != 0 {
-		c.deleteOrphan(out.DevID)
-		return fail(&MissingFeaturesError{Requested: opts.Flags, Missing: missing, Supported: out.Flags, Known: true, Source: "ADD_DEV"})
+		cause := &Error{Op: "ADD_DEV", DevID: opts.DevID, Err: &MissingFeaturesError{Requested: opts.Flags, Missing: missing, Supported: out.Flags, Known: true, Source: "ADD_DEV"}}
+		owner.id = out.DevID
+		go owner.start()
+		waitCtx, cancel := context.WithTimeout(ctx, c.cleanupTimeout)
+		defer cancel()
+		result, waitErr := owner.Wait(waitCtx)
+		if waitErr != nil || result.State == CleanupFailed {
+			return nil, &AddCleanupError{Err: errors.Join(cause, waitErr, result.Err), Cleanup: owner}
+		}
+		return nil, cause
 	}
+	owner.release()
 	return &out, nil
-}
-
-// deleteOrphan removes a device nobody will use: one ADD_DEV created with
-// features cleared, or one whose ADD_DEV completed after its caller gave up.
-func (c *Controller) deleteOrphan(id uint32) {
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
-	if err := c.DelDev(ctx, id); err != nil {
-		c.logger.Warn("failed to delete orphaned ublk device", "dev_id", id, "error", err)
-	}
 }
 
 // DelDev sends DEL_DEV (v6.0): no buffer. It removes the device and then

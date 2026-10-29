@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"sync"
 	"syscall"
+	"time"
 	"unsafe"
 
 	"golang.org/x/sys/unix"
@@ -50,9 +51,10 @@ var ErrClosed = errors.New("ublk controller closed")
 // as a syscall.Errno, or the transport error from io_uring. Use errors.Is on
 // it, e.g. errors.Is(err, syscall.EBUSY).
 type Error struct {
-	Op    string // command name, e.g. "STOP_DEV"
-	DevID uint32
-	Err   error
+	Op      string // command name, e.g. "STOP_DEV"
+	DevID   uint32
+	Err     error
+	unknown bool // transport returned without a reaped completion
 }
 
 func (e *Error) Error() string {
@@ -79,8 +81,10 @@ type InFlightError struct {
 	DevID uint32
 	Err   error // the context's error
 
-	done   chan struct{}
-	result error
+	done    chan struct{}
+	result  error
+	unknown bool
+	cleanup *AddCleanup
 }
 
 func (e *InFlightError) Error() string {
@@ -102,6 +106,9 @@ func (e *InFlightError) Result() error {
 		return nil
 	}
 }
+
+// Cleanup returns the cleanup receipt for an abandoned ADD_DEV, or nil for other commands.
+func (e *InFlightError) Cleanup() *AddCleanup { return e.cleanup }
 
 // slot is one command's private transport: an io_uring on its own
 // /dev/ublk-control fd and an mmap'd scratch buffer. The kernel reads and
@@ -159,13 +166,19 @@ func newSlot() (*slot, error) {
 // Controller issues ublk control commands. It is safe for concurrent use;
 // up to defaultMaxInFlight commands run at once, each on its own ring.
 type Controller struct {
-	logger  *logging.Logger
-	newSlot func() (*slot, error)
-	sem     chan struct{}
+	logger         *logging.Logger
+	newSlot        func() (*slot, error)
+	sem            chan struct{}
+	cleanupTimeout time.Duration
 
-	mu     sync.Mutex
-	idle   []*slot
-	closed bool
+	mu          sync.Mutex
+	idle        []*slot
+	closed      bool
+	owners      int // ADD operations that may need the controller after Close
+	addOwners   map[*AddCleanup]struct{}
+	sets        map[uint32]int
+	cleaning    map[uint32]int
+	setsChanged chan struct{}
 
 	featMu   sync.Mutex
 	features *FeatureSet
@@ -183,10 +196,11 @@ func newController(factory func() (*slot, error)) (*Controller, error) {
 		return nil, err
 	}
 	c := &Controller{
-		logger:  logging.Default(),
-		newSlot: factory,
-		sem:     make(chan struct{}, defaultMaxInFlight),
-		idle:    []*slot{s},
+		logger:         logging.Default(),
+		newSlot:        factory,
+		sem:            make(chan struct{}, defaultMaxInFlight),
+		cleanupTimeout: 30 * time.Second,
+		idle:           []*slot{s},
 	}
 	return c, nil
 }
@@ -198,9 +212,9 @@ func (c *Controller) SetLogger(logger *logging.Logger) {
 	}
 }
 
-// Close releases idle rings and makes further commands fail with ErrClosed.
-// It does not wait for commands still running: a command in flight (or
-// abandoned by its context) releases its ring when the kernel completes it.
+// Close rejects further public commands. Idle resources are retained while an
+// ADD cleanup owner still needs them; otherwise they are released immediately.
+// Close does not wait for in-flight commands or retained cleanup receipts.
 func (c *Controller) Close() error {
 	c.mu.Lock()
 	if c.closed {
@@ -208,8 +222,10 @@ func (c *Controller) Close() error {
 		return nil
 	}
 	c.closed = true
-	idle := c.idle
-	c.idle = nil
+	var idle []*slot
+	if c.owners == 0 {
+		idle, c.idle = c.idle, nil
+	}
 	c.mu.Unlock()
 	var err error
 	for _, s := range idle {
@@ -225,7 +241,7 @@ func (c *Controller) acquire(ctx context.Context) (*slot, error) {
 		return nil, ctx.Err()
 	}
 	c.mu.Lock()
-	if c.closed {
+	if c.closed && ctx.Value(cleanupContextKey{}) != c {
 		c.mu.Unlock()
 		<-c.sem
 		return nil, ErrClosed
@@ -252,7 +268,7 @@ func (c *Controller) release(s *slot, transportErr error) {
 		return
 	}
 	c.mu.Lock()
-	if c.closed {
+	if c.closed && c.owners == 0 {
 		c.mu.Unlock()
 		_ = s.close()
 		return
@@ -275,7 +291,9 @@ type request struct {
 	read func(p []byte, res int32) error
 	// late runs on the reaper goroutine if the caller abandoned the command
 	// and it later succeeded (ADD_DEV uses it to delete the orphan).
-	late func(p []byte, res int32)
+	late      func(p []byte, res int32)
+	cleanup   *AddCleanup
+	abandoned func(outcome, bool)
 }
 
 type outcome struct {
@@ -297,10 +315,18 @@ func (c *Controller) exec(ctx context.Context, req request) (int32, error) {
 	}
 	defer func() { <-c.sem }()
 
+	isSet := req.op == uapi.UBLK_U_CMD_SET_PARAMS
+	if isSet && !c.beginSet(req.devID) {
+		c.release(s, nil)
+		return 0, &Error{Op: req.name, DevID: req.devID, Err: ErrCleanupInProgress}
+	}
 	cmd, payload := layout(s.mem, req)
 	if ctx.Done() == nil {
 		res, terr := s.ring.SubmitCtrlCmd(req.op, &cmd, 0)
 		o := c.finish(s, req, res, terr, payload, false)
+		if isSet && (res != nil || terr == nil) {
+			c.endSet(req.devID)
+		}
 		return o.res, o.err
 	}
 
@@ -323,9 +349,16 @@ func (c *Controller) exec(ctx context.Context, req request) (int32, error) {
 		}
 		mu.Lock()
 		result = c.finish(s, req, res, terr, payload, abandoned != nil)
+		if isSet && (res != nil || terr == nil) {
+			c.endSet(req.devID)
+		}
 		finished = true
+		if abandoned != nil && req.abandoned != nil {
+			req.abandoned(result, res == nil && terr != nil)
+		}
 		if abandoned != nil {
 			abandoned.result = result.err
+			abandoned.unknown = res == nil && terr != nil
 			close(abandoned.done)
 		}
 		mu.Unlock()
@@ -341,7 +374,7 @@ func (c *Controller) exec(ctx context.Context, req request) (int32, error) {
 	if finished {
 		return result.res, result.err
 	}
-	abandoned = &InFlightError{Op: req.name, DevID: req.devID, Err: ctx.Err(), done: make(chan struct{})}
+	abandoned = &InFlightError{Op: req.name, DevID: req.devID, Err: ctx.Err(), done: make(chan struct{}), cleanup: req.cleanup}
 	c.logger.Warn("control command abandoned by context, still running in the kernel",
 		"op", req.name, "dev_id", req.devID, "err", ctx.Err())
 	return 0, abandoned
@@ -387,7 +420,7 @@ func (c *Controller) finish(s *slot, req request, res uring.Result, terr error, 
 	}
 	c.release(s, terr)
 	if o.err != nil {
-		o.err = &Error{Op: req.name, DevID: req.devID, Err: o.err}
+		o.err = &Error{Op: req.name, DevID: req.devID, Err: o.err, unknown: terr != nil}
 	}
 	if late {
 		c.logger.Info("abandoned control command completed", "op", req.name, "dev_id", req.devID, "res", o.res, "err", o.err)
