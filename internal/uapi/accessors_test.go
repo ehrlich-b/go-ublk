@@ -267,3 +267,30 @@ func TestUnitIOCmdZoneAppendLBARoundTrip(t *testing.T) {
 		}
 	}
 }
+
+func TestUnitBatchElemBytesFlagCombinations(t *testing.T) {
+	const headerBytes = 8
+	const optionalBytes = 8
+
+	tests := []struct {
+		name  string
+		flags uint16
+		want  uint8
+	}{
+		{"no optional fields", 0, headerBytes},
+		{"buffer address", UBLK_BATCH_F_HAS_BUF_ADDR, headerBytes + optionalBytes},
+		{"zone LBA", UBLK_BATCH_F_HAS_ZONE_LBA, headerBytes + optionalBytes},
+		{"buffer address and zone LBA", UBLK_BATCH_F_HAS_BUF_ADDR | UBLK_BATCH_F_HAS_ZONE_LBA, headerBytes + 2*optionalBytes},
+		{"fallback only", UBLK_BATCH_F_AUTO_BUF_REG_FALLBACK, headerBytes},
+		{"fallback and buffer address", UBLK_BATCH_F_AUTO_BUF_REG_FALLBACK | UBLK_BATCH_F_HAS_BUF_ADDR, headerBytes + optionalBytes},
+		{"fallback and zone LBA", UBLK_BATCH_F_AUTO_BUF_REG_FALLBACK | UBLK_BATCH_F_HAS_ZONE_LBA, headerBytes + optionalBytes},
+		{"all batch flags", UBLK_BATCH_F_AUTO_BUF_REG_FALLBACK | UBLK_BATCH_F_HAS_BUF_ADDR | UBLK_BATCH_F_HAS_ZONE_LBA, headerBytes + 2*optionalBytes},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := BatchElemBytes(tt.flags); got != tt.want {
+				t.Errorf("BatchElemBytes(0x%x) = %d, want %d", tt.flags, got, tt.want)
+			}
+		})
+	}
+}
