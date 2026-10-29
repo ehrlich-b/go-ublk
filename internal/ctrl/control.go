@@ -127,15 +127,13 @@ func (s *slot) close() error {
 	return errors.Join(err, s.unmap(s.mem))
 }
 
-// retire releases a slot whose last command failed in transport. The kernel
-// may still own that command (a timed-out wait), so the ring and fd are
-// closed but the scratch page is leaked: a late kernel write must land in
-// memory nobody else will ever use.
-func (s *slot) retire() {
-	_ = s.ring.Close()
-	if s.fd >= 0 {
-		_ = syscall.Close(s.fd)
-	}
+// A ring that stopped waiting without reaping its published command cannot be
+// closed or reused safely. There is no completion handle after that return,
+// so retain the whole slot for the lifetime of the process, even after Close
+// or collection of the Controller. This is an intentional quarantine.
+var quarantinedSlots struct {
+	sync.Mutex
+	slots []*slot
 }
 
 func newSlot() (*slot, error) {
@@ -250,8 +248,15 @@ func (c *Controller) acquire(ctx context.Context) (*slot, error) {
 
 // release returns a slot after its command completed (in transport terms).
 func (c *Controller) release(s *slot, transportErr error) {
+	if errors.Is(transportErr, uring.ErrCtrlTimeout) {
+		quarantinedSlots.Lock()
+		quarantinedSlots.slots = append(quarantinedSlots.slots, s)
+		quarantinedSlots.Unlock()
+		return
+	}
 	if transportErr != nil {
-		s.retire()
+		// The ring contract says other transport errors precede submission.
+		_ = s.close()
 		return
 	}
 	c.mu.Lock()
@@ -366,7 +371,7 @@ type ctxRing interface {
 // waiting caller, late for an abandoned one) and only then releases the slot.
 // A non-nil Result is the kernel's verdict even when it comes with an error
 // (a reaped cancellation); only a nil Result with an error leaves the
-// command's fate unknown and retires the slot.
+// command's fate unknown and quarantines the slot.
 func (c *Controller) finish(s *slot, req request, res uring.Result, terr error, payload []byte, late bool) outcome {
 	var cancelled error
 	if res != nil && terr != nil {

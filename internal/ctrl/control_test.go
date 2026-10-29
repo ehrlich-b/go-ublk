@@ -240,11 +240,11 @@ func TestNewControllerReportsOpenError(t *testing.T) {
 // A transport failure leaves the command's fate unknown (the old ring's wait
 // times out while the kernel still runs it), so the slot must never be reused
 // and its scratch page must never be unmapped.
-func TestTransportErrorRetiresSlot(t *testing.T) {
+func TestTransportErrorQuarantinesSlot(t *testing.T) {
 	fail := true
 	ring := &controlTestRing{submit: func(op uint32, cmd *uapi.UblksrvCtrlCmd) (uring.Result, error) {
 		if fail {
-			return nil, errors.New("synthetic: timeout waiting for control command completion")
+			return nil, errors.Join(errors.New("synthetic wait failure"), uring.ErrCtrlTimeout)
 		}
 		binary.LittleEndian.PutUint64(controlTestBuffer(cmd), 7)
 		return controlTestResult(0), nil
@@ -253,8 +253,8 @@ func TestTransportErrorRetiresSlot(t *testing.T) {
 	if _, err := c.GetFeatures(bg); err == nil {
 		t.Fatal("transport error not reported")
 	}
-	if created, unmaps := ts.counts(); created != 1 || unmaps != 0 || ring.closeCount() != 1 {
-		t.Fatalf("retired slot: created=%d unmaps=%d closes=%d", created, unmaps, ring.closeCount())
+	if created, unmaps := ts.counts(); created != 1 || unmaps != 0 || ring.closeCount() != 0 {
+		t.Fatalf("quarantined slot: created=%d unmaps=%d closes=%d", created, unmaps, ring.closeCount())
 	}
 	fail = false
 	if f, err := c.GetFeatures(bg); err != nil || f != 7 {
