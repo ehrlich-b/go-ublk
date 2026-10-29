@@ -71,6 +71,10 @@ python3 -B benchmarks/paired.py verify /outside/manifest.json /outside/records.j
 The compiler expands the matrix in plan order, with five repeats maximum and
 1,120 runs maximum; subsets and explicit unsupported `[queues, depth, rw,
 block_bytes]` cells are permitted. Ranges are equal, aligned and nonoverlapping.
+Queue counts, depths and block sizes in the matrix and unsupported cells must
+be JSON integer literals within the supported choices; booleans, strings and
+floating-point values are not normalized to integers. Duplicate choices and
+cells are rejected.
 Each command description is inert data, with a disposable-device placeholder;
 it is not a complete executable fio command. Version 2 configs require one
 server declaration per requested queue count, even if all cells for that count

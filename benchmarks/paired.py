@@ -89,8 +89,10 @@ def identity(value, name):
 def integer(value, name, low, high):
     require(type(value) is int and low <= value <= high, 'invalid ' + name)
 
-def unique_subset(values, allowed, name):
+def unique_subset(values, allowed, name, numeric=False):
     require(isinstance(values, list) and values and len(values) <= len(allowed), 'invalid ' + name)
+    if numeric:
+        require(all(type(v) is int for v in values), 'invalid ' + name)
     require(all(v in allowed for v in values) and len(set(values)) == len(values), 'invalid ' + name)
     return [v for v in allowed if v in values]
 
@@ -143,13 +145,14 @@ def compile_manifest(c):
     for key in ('kernel', 'kernel_config_sha256', 'environment', 'fio_version', 'placement'):
         identity(c.get(key), key)
     require(bool(SHA.fullmatch(c['kernel_config_sha256'])), 'invalid kernel config hash')
-    queues = unique_subset(c.get('queues'), (1, 4), 'queues')
-    depths = unique_subset(c.get('depths'), (1, 8, 32, 128), 'depths')
+    queues = unique_subset(c.get('queues'), (1, 4), 'queues', numeric=True)
+    depths = unique_subset(c.get('depths'), (1, 8, 32, 128), 'depths', numeric=True)
     declarations = {s: server_declarations(c['servers'].get(s), queues, s) for s in SERVERS}
     require(c['servers']['go-ublk']['backing_identity'] != c['servers']['ublksrv']['backing_identity'], 'backing identities must differ')
     profiles = c.get('profiles')
     require(isinstance(profiles, list) and len(profiles) <= len(PROFILES), 'invalid profiles')
     require(all(isinstance(p, list) and len(p) == 2 for p in profiles), 'invalid profile')
+    require(all(type(p[0]) is str and type(p[1]) is int for p in profiles), 'invalid profile')
     profiles = unique_subset([tuple(p) for p in profiles], PROFILES, 'profiles')
     repeats = c.get('repeats')
     integer(repeats, 'repeats', 1, 5)
@@ -163,6 +166,8 @@ def compile_manifest(c):
     require(isinstance(unsupported, list) and len(unsupported) <= len(queues)*len(depths)*len(profiles), 'invalid unsupported cells')
     all_cells = {(q, d, p[0], p[1]) for q, d, p in itertools.product(queues, depths, profiles)}
     require(all(isinstance(x, list) and len(x) == 4 for x in unsupported), 'invalid unsupported cell')
+    require(all(type(x[0]) is int and type(x[1]) is int and type(x[2]) is str and type(x[3]) is int
+                for x in unsupported), 'invalid unsupported cell')
     unsupported_set = {tuple(x) for x in unsupported}
     require(len(unsupported_set) == len(unsupported) and unsupported_set <= all_cells, 'invalid unsupported cell')
     for q, d, rw, bs in all_cells - unsupported_set:

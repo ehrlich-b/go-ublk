@@ -101,6 +101,85 @@ class EffectiveCLITests(unittest.TestCase):
         self.assertFalse(out['measured'])
         self.assertIn(self.records[0]['run_id'], out['errors'])
 
+    def test_matrix_integer_literals_at_compile_and_verify_boundaries(self):
+        # Equality with 1 or 4096 must not turn booleans or floats into a cell.
+        fields = [('queues', 1), ('depths', 1), ('profile_block', 4096),
+                  ('unsupported_queue', 1), ('unsupported_depth', 1),
+                  ('unsupported_block', 4096)]
+        def assign(config, field, value):
+            if field in ('queues', 'depths'):
+                config[field] = [value]
+            elif field == 'profile_block':
+                config['profiles'][0][1] = value
+            else:
+                cell = [1, 1, 'randread', 4096]
+                cell[{'unsupported_queue': 0, 'unsupported_depth': 1, 'unsupported_block': 3}[field]] = value
+                config['unsupported'] = [cell]
+
+        records = self.root / 'empty-records.json'
+        records.write_text('[]')
+        config_path = self.root / 'matrix-config.json'
+        manifest_path = self.root / 'matrix-manifest.json'
+        for field, valid in fields:
+            for value in (True, False, str(valid), float(valid), None, 10**100, 0, -1):
+                with self.subTest(field=field, value=value):
+                    config = copy.deepcopy(self.config)
+                    assign(config, field, value)
+                    config_path.write_text(json.dumps(config))
+                    manifest = copy.deepcopy(self.manifest)
+                    manifest['config'] = config
+                    manifest_path.write_text(json.dumps(manifest))
+                    for optimized in (False, True):
+                        for args in (('compile', config_path), ('verify', manifest_path, records, self.root)):
+                            result = cli(optimized, *args)
+                            self.assertEqual(result.returncode, 2, (args, result.stderr))
+                            self.assertEqual(result.stdout, '')
+                            self.assertIn('invalid', result.stderr)
+            config = copy.deepcopy(self.config)
+            assign(config, field, valid)
+            config_path.write_text(json.dumps(config))
+            for optimized in (False, True):
+                result = cli(optimized, 'compile', config_path)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                manifest_path.write_text(result.stdout)
+                checked = cli(optimized, 'verify', manifest_path, records, self.root)
+                self.assertEqual(checked.returncode, 0 if field.startswith('unsupported_') else 1, checked.stderr)
+                self.assertEqual(json.loads(checked.stdout)['complete'], field.startswith('unsupported_'))
+
+        for field, values in (('queues', [1, 1]), ('depths', [1, 1]),
+                              ('profiles', [['randread', 4096], ['randread', 4096]]),
+                              ('unsupported', [[1, 1, 'randread', 4096]] * 2)):
+            config = copy.deepcopy(self.config); config[field] = values
+            if field == 'unsupported': config['depths'] = [1, 8]
+            config_path.write_text(json.dumps(config))
+            for optimized in (False, True):
+                result = cli(optimized, 'compile', config_path)
+                self.assertEqual(result.returncode, 2, (field, result.stderr))
+                self.assertEqual(result.stdout, '')
+
+        config = copy.deepcopy(self.config)
+        config.update(queues=[4, 1], depths=[128, 32, 8, 1],
+                      profiles=[['randread', 131072], ['randread', 16384], ['randread', 4096]],
+                      size_bytes=524288, seed=0)
+        for server in config['servers'].values():
+            contract = server['declarations'][0]['contract']
+            contract['capacity_bytes'] = 524288
+            second = copy.deepcopy(server['declarations'][0])
+            second['contract']['queue_count'] = 4
+            server['declarations'].append(second)
+        config['unsupported'] = [[4, 128, 'randread', 131072]]
+        config_path.write_text(json.dumps(config))
+        for optimized in (False, True):
+            result = cli(optimized, 'compile', config_path)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            compiled = json.loads(result.stdout)
+            self.assertEqual(len(compiled['runs']), 46)
+            self.assertEqual(compiled['unsupported'], config['unsupported'])
+            manifest_path.write_text(result.stdout)
+            checked = cli(optimized, 'verify', manifest_path, records, self.root)
+            self.assertEqual(checked.returncode, 1, checked.stderr)
+            self.assertFalse(json.loads(checked.stdout)['complete'])
+
     def test_global_schema_and_precedence(self):
         for key, value in [('bssplit', '4096/50:131072/50'), ('rate_iops', '1000'),
                            ('rwmixread', '70'), ('unknown', '1')]:
