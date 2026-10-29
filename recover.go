@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 	"unsafe"
@@ -287,6 +288,60 @@ var openRecoveryController = func() (recoveryController, error) { return createC
 var startRecoveryQueues = (*Device).startQueues
 var abandonRecoveryQueues = (*Device).abandonQueues
 
+// ErrRecoveryOutcomeUnknown means a published recovery command has not yet
+// produced a reliable outcome. Recovery resources remain owned until it does.
+var ErrRecoveryOutcomeUnknown = errors.New("recovery command outcome unknown")
+
+// recoveryPending transfers ownership of c (and, for END, d's queues) to a
+// reaper. A transport failure cannot establish the kernel's state, even after
+// the transport returns, so keep those resources alive in that case.
+type recoveryInFlight interface {
+	error
+	Done() <-chan struct{}
+	Result() error
+}
+
+// Retain resources indefinitely if the transport cannot provide a verdict.
+var recoveryUnknown struct {
+	sync.Mutex
+	owners []struct {
+		c recoveryController
+		d *Device
+	}
+}
+
+func retainUnknownRecovery(c recoveryController, d *Device) {
+	recoveryUnknown.Lock()
+	defer recoveryUnknown.Unlock()
+	recoveryUnknown.owners = append(recoveryUnknown.owners, struct {
+		c recoveryController
+		d *Device
+	}{c, d})
+}
+
+func recoveryPending(c recoveryController, d *Device, pending recoveryInFlight) {
+	go func() {
+		<-pending.Done()
+		if recoveryTransportUnknown(pending.Result()) {
+			retainUnknownRecovery(c, d)
+			return
+		}
+		if d != nil {
+			_ = abandonRecoveryQueues(d)
+		}
+		_ = c.Close()
+	}()
+}
+
+func recoveryTransportUnknown(err error) bool {
+	var commandErr *ctrl.Error
+	if !errors.As(err, &commandErr) {
+		return false
+	}
+	var errno syscall.Errno
+	return !errors.As(commandErr.Err, &errno)
+}
+
 // Recover takes over a device whose server crashed or called Detach, and
 // serves it with params' Backend or Handler. The device's geometry and
 // features (zero copy, batch I/O, zoned, integrity format) come from the
@@ -312,23 +367,37 @@ func Recover(ctx context.Context, id uint32, params DeviceParams, options *Optio
 		ctx = options.Context
 	}
 	configureLogging(options)
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 
 	c, err := openRecoveryController()
 	if err != nil {
 		return nil, explainControlError(err)
 	}
-	defer func() { _ = c.Close() }()
-	bg := context.Background()
-	info, err := c.GetDevInfo(bg, id)
+	owned := true
+	defer func() {
+		if owned {
+			_ = c.Close()
+		}
+	}()
+	info, err := c.GetDevInfo(ctx, id)
 	if err != nil {
 		return nil, fmt.Errorf("device %d: %w", id, err)
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
 	}
 	if info.Flags&uapi.UBLK_F_USER_RECOVERY == 0 {
 		return nil, fmt.Errorf("device %d was not created with a RecoveryMode", id)
 	}
-	kp, err := c.GetParams(bg, id)
+	kp, err := c.GetParams(ctx, id)
 	if err != nil {
 		return nil, fmt.Errorf("device %d: %w", id, err)
+	}
+
+	if err := ctx.Err(); err != nil {
+		return nil, err
 	}
 
 	// Geometry is the kernel's, not the caller's.
@@ -389,21 +458,76 @@ func Recover(ctx context.Context, id uint32, params DeviceParams, options *Optio
 
 	deadline := time.Now().Add(recoverWait)
 	for {
-		err = c.StartUserRecovery(bg, id)
-		if !errors.Is(err, syscall.EBUSY) || time.Now().After(deadline) {
+		if err = ctx.Err(); err != nil {
+			return nil, err
+		}
+		err = c.StartUserRecovery(ctx, id)
+		var pending recoveryInFlight
+		if errors.As(err, &pending) {
+			select {
+			case <-pending.Done():
+				err = pending.Result()
+			default:
+				owned = false
+				recoveryPending(c, nil, pending)
+				return nil, fmt.Errorf("START_USER_RECOVERY on device %d: %w", id, errors.Join(ErrRecoveryOutcomeUnknown, err))
+			}
+		}
+		if recoveryTransportUnknown(err) {
+			owned = false
+			retainUnknownRecovery(c, nil)
+			return nil, fmt.Errorf("START_USER_RECOVERY on device %d: %w", id, errors.Join(ErrRecoveryOutcomeUnknown, err))
+		}
+		if !errors.Is(err, syscall.EBUSY) || !time.Now().Before(deadline) {
 			break
 		}
-		time.Sleep(50 * time.Millisecond)
+		wait := time.Until(deadline)
+		if wait > 50*time.Millisecond {
+			wait = 50 * time.Millisecond
+		}
+		timer := time.NewTimer(wait)
+		select {
+		case <-ctx.Done():
+			if !timer.Stop() {
+				<-timer.C
+			}
+			return nil, fmt.Errorf("START_USER_RECOVERY on device %d: %w", id, ctx.Err())
+		case <-timer.C:
+		}
 	}
 	if err != nil {
 		return nil, fmt.Errorf("START_USER_RECOVERY on device %d (is its previous server still running?): %w", id, err)
 	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	if err := startRecoveryQueues(d); err != nil {
 		return nil, err
 	}
-	sctx, cancel := context.WithTimeout(bg, startTimeout)
+	if err := ctx.Err(); err != nil {
+		_ = abandonRecoveryQueues(d)
+		return nil, err
+	}
+	sctx, cancel := context.WithTimeout(ctx, startTimeout)
 	defer cancel()
-	if err := c.EndUserRecovery(sctx, id, os.Getpid()); err != nil {
+	err = c.EndUserRecovery(sctx, id, os.Getpid())
+	var pending recoveryInFlight
+	if errors.As(err, &pending) {
+		select {
+		case <-pending.Done():
+			err = pending.Result()
+		default:
+			owned = false
+			recoveryPending(c, d, pending)
+			return nil, fmt.Errorf("END_USER_RECOVERY on device %d: %w", id, errors.Join(ErrRecoveryOutcomeUnknown, err))
+		}
+	}
+	if recoveryTransportUnknown(err) {
+		owned = false
+		retainUnknownRecovery(c, d)
+		return nil, fmt.Errorf("END_USER_RECOVERY on device %d: %w", id, errors.Join(ErrRecoveryOutcomeUnknown, err))
+	}
+	if err != nil {
 		_ = abandonRecoveryQueues(d) // Keep the recovery failure as the primary error.
 		return nil, fmt.Errorf("END_USER_RECOVERY on device %d: %w", id, err)
 	}
