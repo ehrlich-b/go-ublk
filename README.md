@@ -164,3 +164,9 @@ reports the outstanding disposable-guest journey. See the validation page for co
 ## License
 
 MIT
+
+An explicit `DeviceParams.Size` with a backend may expose a prefix of its
+reported capacity; it must be nonnegative and no larger than `Backend.Size()`.
+Grow the backend before calling `Resize`. The library checks the reported
+capacity at creation, recovery, and resize, but cannot prevent a backend from
+later shrinking or misreporting its capacity.
