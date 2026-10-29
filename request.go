@@ -132,6 +132,8 @@ type IntegrityBackend interface {
 
 // IntegrityFUABackend supports durable integrity-bearing writes. On success,
 // the complete data and corresponding metadata must be durable before return.
+// A nil metadata slice means the request has no metadata; the data must still
+// be durable and existing metadata must not be changed.
 // The method must not retain either slice and must support concurrent calls as
 // required by Backend. This does not promise atomicity for interrupted writes.
 type IntegrityFUABackend interface {

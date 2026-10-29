@@ -143,7 +143,7 @@ func (b *store) WriteIntegrity(meta []byte, off int64) error // metadata for the
 func (b *store) ReadIntegrity(meta []byte, off int64) error  // return what was stored
 ```
 
-For an integrity device, `Flush` must make both data and metadata durable. To advertise FUA, implement `IntegrityFUABackend`: `WriteAtFUAWithIntegrity` must make the complete data and corresponding metadata durable before returning success, without retaining either buffer. It supports concurrent calls like `Backend`; it does not promise atomicity for interrupted writes. Without it, FUA uses the block-layer write and flush fallback.
+For an integrity device, `Flush` must make both data and metadata durable. To advertise FUA, implement `IntegrityFUABackend`: `WriteAtFUAWithIntegrity` must make the complete data and corresponding metadata durable before returning success, without retaining either buffer. When metadata is nil, the method must make the data durable without changing existing metadata. It supports concurrent calls like `Backend`; it does not promise atomicity for interrupted writes. Without it, FUA uses the block-layer write and flush fallback.
 
 `WriteAt`/`ReadAt` still move the data; these move the metadata for the same range. With a checksum type configured, the kernel generates the protection information on write and verifies it on read, so a backend only has to store it faithfully — a tuple returned wrong fails that block's read with `EILSEQ`. For blocks that were never written, return all `0xff` bytes, the T10 escape value that turns checking off for them; otherwise reading them (even the kernel's own partition scan) fails verification. A `Handler` sees the same metadata as `Request.Integrity`.
 

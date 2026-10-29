@@ -41,6 +41,7 @@ type IntegrityBackend interface {
 }
 
 // IntegrityFUABackend durably writes data and its corresponding metadata.
+// Nil metadata denotes a data-only write and must not change existing metadata.
 type IntegrityFUABackend interface {
 	IntegrityBackend
 	WriteAtFUAWithIntegrity(data, metadata []byte, off int64) (n int, err error)

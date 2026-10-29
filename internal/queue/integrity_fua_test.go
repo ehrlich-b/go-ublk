@@ -110,9 +110,11 @@ func (b *pairOracle) WriteAtFUAWithIntegrity(p, m []byte, off int64) (int, error
 	if n == len(p) && err == nil {
 		b.mu.Lock()
 		b.data[off] = clone(p)
-		b.meta[off] = clone(m)
 		b.stableData[off] = clone(p)
-		b.stableMeta[off] = clone(m)
+		if m != nil {
+			b.meta[off] = clone(m)
+			b.stableMeta[off] = clone(m)
+		}
 		b.mu.Unlock()
 	}
 	return n, err
@@ -256,5 +258,51 @@ func TestIntegrityFUATransportTrace(t *testing.T) {
 	cmd := (*uapi.UblksrvIOCmd)(unsafe.Pointer(k.sq[0].Cmd()))
 	if k.sqLen != 1 || cmd.Tag != 1 || cmd.Result != 512 || b.calls["fua"] != 1 || !bytes.Equal(b.stableData[1536], bytes.Repeat([]byte{5}, 512)) {
 		t.Fatalf("trace: %+v calls=%v", cmd, b.calls)
+	}
+}
+
+// combinedOnly deliberately does not implement the separate FUABackend.
+type combinedOnly struct{ pair *pairOracle }
+
+func (b combinedOnly) ReadAt(p []byte, off int64) (int, error)  { return b.pair.ReadAt(p, off) }
+func (b combinedOnly) WriteAt(p []byte, off int64) (int, error) { return b.pair.WriteAt(p, off) }
+func (b combinedOnly) ReadIntegrity(p []byte, off int64) error  { return b.pair.ReadIntegrity(p, off) }
+func (b combinedOnly) WriteIntegrity(p []byte, off int64) error { return b.pair.WriteIntegrity(p, off) }
+func (b combinedOnly) WriteAtFUAWithIntegrity(p, m []byte, off int64) (int, error) {
+	return b.pair.WriteAtFUAWithIntegrity(p, m, off)
+}
+func (b combinedOnly) Flush() error { return b.pair.Flush() }
+func (b combinedOnly) Size() int64  { return b.pair.Size() }
+func (b combinedOnly) Close() error { return b.pair.Close() }
+
+func TestIntegrityFUAPayloadOnlyCombinedTransport(t *testing.T) {
+	pair := &pairOracle{durableOracle: newDurableOracle()}
+	pair.stableMeta[1536] = []byte{7, 8}
+	obs := &fuaObserver{}
+	e, k := oracleEngine(t, BackendHandler(combinedOnly{pair}, obs))
+	tag := 1
+	d := (*uapi.UblksrvIODesc)(unsafe.Pointer(&k.desc[tag*24]))
+	d.OpFlags = uint32(OpWrite) | uint32(FlagFUA)
+	d.NrSectors = 1
+	d.StartSector = 3
+	payload := bytes.Repeat([]byte{5}, 512)
+	copy(k.bufs[512:1024], payload)
+	e.dispatch(tag - 1)
+	cmd := (*uapi.UblksrvIOCmd)(unsafe.Pointer(k.sq[0].Cmd()))
+	pair.crash()
+	if k.sqLen != 1 || cmd.Tag != 1 || cmd.Result != 512 || len(obs.writes) != 1 || !obs.writes[0] ||
+		pair.calls["pair"] != 1 || len(pair.calls) != 1 || !bytes.Equal(pair.data[1536], payload) || !bytes.Equal(pair.meta[1536], []byte{7, 8}) {
+		t.Fatalf("trace: %+v calls=%v observer=%v", cmd, pair.calls, obs.writes)
+	}
+}
+
+func TestIntegrityFUAPayloadOnlyCombinedError(t *testing.T) {
+	pair := &pairOracle{durableOracle: newDurableOracle()}
+	pair.err = fmt.Errorf("durability: %w", syscall.ENOSPC)
+	obs := &fuaObserver{}
+	r := fuaRequest(OpWrite, FlagFUA, 4, []byte{1, 2, 3, 4}, nil)
+	BackendHandler(combinedOnly{pair}, obs).HandleRequest(r)
+	if r.result != -int32(syscall.ENOSPC) || r.state.Load() != reqDone || len(obs.writes) != 1 || obs.writes[0] || pair.calls["pair"] != 1 || len(pair.calls) != 1 {
+		t.Fatalf("result=%d calls=%v observer=%v", r.result, pair.calls, obs.writes)
 	}
 }

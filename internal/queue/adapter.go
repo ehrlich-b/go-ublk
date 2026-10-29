@@ -50,6 +50,9 @@ func (h *backendHandler) HandleRequest(r *Request) {
 		} else {
 			if fua, ok := h.b.(interfaces.FUABackend); ok && r.Flags&FlagFUA != 0 {
 				n, werr = fua.WriteAtFUA(r.Data, r.Offset)
+			} else if fua, ok := h.b.(interfaces.IntegrityFUABackend); ok && r.Flags&FlagFUA != 0 {
+				// Metadata is optional per request, even on an integrity device.
+				n, werr = fua.WriteAtFUAWithIntegrity(r.Data, nil, r.Offset)
 			} else {
 				n, werr = h.b.WriteAt(r.Data, r.Offset)
 			}
