@@ -2,7 +2,8 @@
 
 For device-free source checks and fresh consumer/demo verification, run
 `nice -n 10 python3 -B scripts/offline_acceptance.py --output ../offline-evidence-001`
-from a clean committed checkout. See [offline acceptance](docs/OFFLINE_ACCEPTANCE.md)
+or `make offline-acceptance OFFLINE_OUT=../offline-evidence-001` from a clean
+committed checkout. See [offline acceptance](docs/OFFLINE_ACCEPTANCE.md)
 for prerequisites, retained evidence and outstanding release/kernel/durability gates.
 
 A Go library for building Linux block devices in userspace with

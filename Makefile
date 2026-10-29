@@ -745,6 +745,7 @@ help:
 	@echo "  make test-race      Run tests with race detector"
 	@echo "  make benchmark      Run benchmarks"
 	@echo "  make coverage       Generate coverage report"
+	@echo "  make offline-acceptance [OFFLINE_OUT=DIR] Run the device-free acceptance"
 	@echo ""
 	@echo "Code Quality:"
 	@echo "  make fmt            Format code"
@@ -784,6 +785,13 @@ help:
 	@echo "  make vm-kernel-switch VER=6.8.0-31  Switch to specific kernel"
 
 FORCE:
+
+# Device-free source acceptance. Evidence must be a new directory outside the
+# checkout; it is never a release approval. See docs/OFFLINE_ACCEPTANCE.md.
+OFFLINE_OUT ?= $(abspath ../offline-evidence)
+.PHONY: offline-acceptance
+offline-acceptance:
+	nice -n 10 python3 -B scripts/offline_acceptance.py --output "$(OFFLINE_OUT)"
 
 # Reproducible documentation and offline lessons. Outputs stay outside the checkout.
 DESK_OUT ?= $(abspath ../docs-output)

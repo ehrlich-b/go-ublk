@@ -6,6 +6,8 @@ From a clean committed checkout on Linux, run one command as an ordinary user:
 nice -n 10 python3 -B scripts/offline_acceptance.py --output ../offline-evidence-001
 ```
 
+`make offline-acceptance OFFLINE_OUT=../offline-evidence-001` is the same entrypoint.
+
 Choose a **new directory outside the checkout** each time. Requires Python 3.12+,
 Git, `nice`, Go 1.25+, and this commit's Go dependencies already in `GOMODCACHE`.
 Provision the toolchain and dependency cache before going offline. The command
