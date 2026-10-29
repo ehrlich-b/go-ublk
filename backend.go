@@ -491,7 +491,7 @@ func DefaultParams(backend Backend) DeviceParams {
 // Options contains additional options for device creation
 type Options struct {
 	// Context, if set, is used in place of the context passed to
-	// CreateAndServe.
+	// CreateContext, CreateAndServe, and Recover. Create ignores this field.
 	Context context.Context
 
 	// Logger receives the library's log output, including the internal
@@ -569,15 +569,7 @@ func CreateAndServe(ctx context.Context, params DeviceParams, options *Options) 
 	if options != nil && options.Context != nil {
 		ctx = options.Context
 	}
-	if err := ctx.Err(); err != nil {
-		// Keep Create's validation errors ahead of cancellation, without opening
-		// the controller for an already-cancelled valid request.
-		if validationErr := validateParams(&params); validationErr != nil {
-			return nil, validationErr
-		}
-		return nil, err
-	}
-	d, err := createWithPreflightContext(ctx, params, options)
+	d, err := CreateContext(ctx, params, options)
 	if err != nil {
 		return nil, err
 	}
@@ -606,35 +598,83 @@ func CreateAndServe(ctx context.Context, params DeviceParams, options *Options) 
 //	}
 //	// Device is now serving I/O
 func Create(params DeviceParams, options *Options) (*Device, error) {
-	return createWithPreflightContext(context.Background(), params, options)
+	// Historically Create does not use Options.Context.
+	if options != nil {
+		copyOptions := *options
+		copyOptions.Context = nil
+		d, err := CreateContext(context.Background(), params, &copyOptions)
+		if d != nil {
+			d.options = options
+		}
+		return d, err
+	}
+	return CreateContext(context.Background(), params, nil)
 }
 
-func createWithPreflightContext(preflight context.Context, params DeviceParams, options *Options) (*Device, error) {
+// CreateContext creates a device without starting I/O. A nil ctx means
+// context.Background. Options.Context, when non-nil, takes precedence over ctx.
+// Validation errors take precedence over cancellation. Cancellation is passed
+// to feature discovery, ADD_DEV and SET_PARAMS; errors.Is can identify it.
+// A submitted command can finish after cancellation. In particular, cleanup of
+// a late successful ADD_DEV is not guaranteed until the controller's late-result
+// ownership is integrated; callers must account for possible orphaned devices.
+// If SET_PARAMS is still in flight on failure, deletion is attempted after its
+// completion, using a separate bounded context. Cleanup is best effort.
+// Close the returned device when it is no longer needed.
+func CreateContext(ctx context.Context, params DeviceParams, options *Options) (*Device, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if options != nil && options.Context != nil {
+		ctx = options.Context
+	}
+	return createWithPreflightContext(ctx, params, options)
+}
+
+// creationController lets tests inject control operations without opening a device.
+type creationController interface {
+	Features(context.Context) (ctrl.FeatureSet, error)
+	AddDevice(context.Context, *ctrl.DeviceParams) (*uapi.UblksrvCtrlDevInfo, error)
+	SetDeviceParams(context.Context, uint32, *ctrl.DeviceParams) error
+	DelDev(context.Context, uint32) error
+	Close() error
+}
+
+var createCreationController = func() (creationController, error) { return createController() }
+
+func createWithPreflightContext(ctx context.Context, params DeviceParams, options *Options) (*Device, error) {
 	if options == nil {
 		options = &Options{}
 	}
 	if err := validateParams(&params); err != nil {
 		return nil, err
 	}
-	if err := preflight.Err(); err != nil {
+	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
 	configureLogging(options)
 
-	controller, err := createController()
+	controller, err := createCreationController()
 	if err != nil {
 		return nil, fmt.Errorf("failed to create controller: %w", explainControlError(err))
 	}
 	// Command results determine device state; transport cleanup cannot undo them.
-	defer func() { _ = controller.Close() }()
-
-	ctx := context.Background()
+	owned := true
+	defer func() {
+		if owned {
+			_ = controller.Close()
+		}
+	}()
 	ctrlParams := convertToCtrlParams(params)
 	// Opportunistic features: requested only when the kernel says it has
 	// them, so asking never makes creation fail. UPDATE_SIZE enables Resize;
 	// QUIESCE lets Detach drain in-flight I/O first (it needs USER_RECOVERY);
 	// AUTO_BUF_REG saves zero copy two commands per request.
-	if fs, err := controller.Features(ctx); err == nil && fs.Known {
+	fs, featureErr := controller.Features(ctx)
+	if errors.Is(featureErr, context.Canceled) || errors.Is(featureErr, context.DeadlineExceeded) {
+		return nil, fmt.Errorf("failed to discover features: %w", featureErr)
+	}
+	if featureErr == nil && fs.Known {
 		if fs.Has(uapi.UBLK_F_UPDATE_SIZE) {
 			ctrlParams.Flags |= uapi.UBLK_F_UPDATE_SIZE
 		}
@@ -645,13 +685,16 @@ func createWithPreflightContext(preflight context.Context, params DeviceParams, 
 			ctrlParams.Flags |= uapi.UBLK_F_AUTO_BUF_REG
 		}
 	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	deviceInfo, err := controller.AddDevice(ctx, &ctrlParams)
 	if err != nil {
 		return nil, fmt.Errorf("failed to add device: %w", err)
 	}
 	deviceID := deviceInfo.DevID
 	if err := applyNegotiatedDeviceInfo(&params, &ctrlParams, deviceInfo); err != nil {
-		_ = controller.DelDev(ctx, deviceID)
+		cleanupCreationDevice(controller, deviceID)
 		return nil, err
 	}
 	err = controller.SetDeviceParams(ctx, deviceID, &ctrlParams)
@@ -660,11 +703,30 @@ func createWithPreflightContext(preflight context.Context, params DeviceParams, 
 	// to the owner: wait for udev rather than fail the race.
 	for deadline := time.Now().Add(5 * time.Second); params.EnableUnprivileged &&
 		errors.Is(err, syscall.EACCES) && time.Now().Before(deadline); {
-		time.Sleep(20 * time.Millisecond)
-		err = controller.SetDeviceParams(ctx, deviceID, &ctrlParams)
+		select {
+		case <-ctx.Done():
+			err = ctx.Err()
+		case <-time.After(20 * time.Millisecond):
+			err = controller.SetDeviceParams(ctx, deviceID, &ctrlParams)
+		}
 	}
 	if err != nil {
-		_ = controller.DelDev(ctx, deviceID)
+		// An abandoned SET may still be using the device. Keep the controller
+		// alive until its explicit completion before attempting deletion.
+		var pending interface {
+			Done() <-chan struct{}
+			Result() error
+		}
+		if errors.As(err, &pending) {
+			owned = false
+			go func() {
+				<-pending.Done()
+				cleanupCreationDevice(controller, deviceID)
+				_ = controller.Close()
+			}()
+		} else {
+			cleanupCreationDevice(controller, deviceID)
+		}
 		if params.EnableUnprivileged && errors.Is(err, syscall.EACCES) {
 			err = fmt.Errorf("%w (an unprivileged device needs a udev rule giving its owner /dev/ublkcN)", err)
 		}
@@ -677,6 +739,13 @@ func createWithPreflightContext(preflight context.Context, params DeviceParams, 
 		options.Logger.Printf("Device created: %s (ID: %d) - call Start() to begin I/O", d.Path, d.ID)
 	}
 	return d, nil
+}
+
+// Cleanup must not reuse a cancelled creation context.
+func cleanupCreationDevice(controller creationController, id uint32) {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	_ = controller.DelDev(ctx, id)
 }
 
 func newDevice(id uint32, params DeviceParams, options *Options, flags uint64) *Device {
