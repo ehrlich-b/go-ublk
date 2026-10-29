@@ -105,3 +105,41 @@ func TestPublicOperationsPreserveControllerOpenErrors(t *testing.T) {
 		})
 	}
 }
+
+// TestControlOpenFailuresExplainLikelyCause pins the diagnostic hint on the
+// public operations that open /dev/ublk-control, including the ListDevices
+// path used by lifecycle/fixed-id (TODO Critical Bugs #26a). The wrapped
+// cause must still be reachable through errors.Is.
+func TestControlOpenFailuresExplainLikelyCause(t *testing.T) {
+	for _, c := range []struct {
+		name  string
+		cause error
+		want  string
+	}{
+		{"permission", fmt.Errorf("failed to open /dev/ublk-control: %w", syscall.EACCES), "CAP_SYS_ADMIN"},
+		{"io_uring disabled", fmt.Errorf("failed to create io_uring: io_uring_setup: %w", syscall.EPERM), "io_uring_disabled"},
+		{"missing device", fmt.Errorf("failed to open /dev/ublk-control: %w", syscall.ENOENT), "modprobe ublk_drv"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			replaceControllerFactory(t, func() (*ctrl.Controller, error) { return nil, c.cause })
+			for _, op := range []struct {
+				name string
+				call func() error
+			}{
+				{"ListDevices", func() error { _, err := ListDevices(); return err }},
+				{"DeleteDevice", func() error { return DeleteDevice(42) }},
+				{"DeleteDeviceAsync", func() error { return DeleteDeviceAsync(42) }},
+			} {
+				t.Run(op.name, func(t *testing.T) {
+					err := op.call()
+					if err == nil || !strings.Contains(err.Error(), c.want) {
+						t.Fatalf("%s error = %v, want a hint containing %q", op.name, err, c.want)
+					}
+					if !errors.Is(err, c.cause) {
+						t.Fatalf("%s dropped the wrapped cause: %v", op.name, err)
+					}
+				})
+			}
+		})
+	}
+}

@@ -25,7 +25,7 @@ const maxScanDeviceID = 64
 func ListDevices() ([]uint32, error) {
 	c, err := createController()
 	if err != nil {
-		return nil, fmt.Errorf("open control device: %w", err)
+		return nil, fmt.Errorf("open control device: %w", explainControlError(err))
 	}
 	defer func() { _ = c.Close() }()
 	getInfo := func(id uint32) (*uapi.UblksrvCtrlDevInfo, error) { return c.GetDevInfo(context.Background(), id) }
@@ -112,7 +112,7 @@ func scanDevices(getInfo func(uint32) (*uapi.UblksrvCtrlDevInfo, error)) ([]uint
 func DeleteDevice(id uint32) error {
 	c, err := createController()
 	if err != nil {
-		return fmt.Errorf("open control device: %w", err)
+		return fmt.Errorf("open control device: %w", explainControlError(err))
 	}
 	defer func() { _ = c.Close() }()
 
@@ -132,7 +132,7 @@ func DeleteDevice(id uint32) error {
 func DeleteDeviceAsync(id uint32) error {
 	c, err := createController()
 	if err != nil {
-		return fmt.Errorf("open control device: %w", err)
+		return fmt.Errorf("open control device: %w", explainControlError(err))
 	}
 	defer func() { _ = c.Close() }()
 	if _, err := c.GetDevInfo(context.Background(), id); err != nil {
