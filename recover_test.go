@@ -81,3 +81,55 @@ func TestExplainControlError(t *testing.T) {
 		}
 	}
 }
+
+// TestKernelDeviceInfoMapsKernelFields pins the translation from the kernel's
+// ublksrv_ctrl_dev_info to the public KernelDeviceInfo, including every state
+// value and the fallback for one this version does not know. Tag must come
+// from UblksrvFlags (the server-private field), not from Flags (UBLK_F_*).
+func TestKernelDeviceInfoMapsKernelFields(t *testing.T) {
+	const (
+		flags = uapi.UBLK_F_USER_COPY | uapi.UBLK_F_USER_RECOVERY_REISSUE
+		tag   = uint64(0x1122334455667788)
+	)
+	for _, tc := range []struct {
+		name  string
+		state uint16
+		want  KernelDeviceState
+	}{
+		{"dead", uapi.UBLK_S_DEV_DEAD, KernelStateDead},
+		{"live", uapi.UBLK_S_DEV_LIVE, KernelStateLive},
+		{"quiesced", uapi.UBLK_S_DEV_QUIESCED, KernelStateQuiesced},
+		{"fail-io", uapi.UBLK_S_DEV_FAIL_IO, KernelStateFailIO},
+		{"unknown", 7, "state-7"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			info := &uapi.UblksrvCtrlDevInfo{
+				NrHwQueues:    4,
+				QueueDepth:    128,
+				State:         tc.state,
+				MaxIOBufBytes: 1 << 20,
+				DevID:         42,
+				UblksrvPID:    1234,
+				Flags:         flags,
+				UblksrvFlags:  tag,
+				OwnerUID:      1000,
+				OwnerGID:      1001,
+			}
+			want := KernelDeviceInfo{
+				ID:         42,
+				State:      tc.want,
+				Features:   Features(flags),
+				NumQueues:  4,
+				QueueDepth: 128,
+				MaxIOSize:  1 << 20,
+				ServerPID:  1234,
+				OwnerUID:   1000,
+				OwnerGID:   1001,
+				Tag:        tag,
+			}
+			if got := kernelDeviceInfo(info); got != want {
+				t.Errorf("kernelDeviceInfo() = %+v, want %+v", got, want)
+			}
+		})
+	}
+}
