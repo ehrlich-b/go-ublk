@@ -1,0 +1,233 @@
+{
+  "manifest": {
+    "config": {
+      "depths": [
+        1
+      ],
+      "environment": "synthetic-guest",
+      "fio_version": "fio-synthetic",
+      "kernel": "synthetic-kernel",
+      "kernel_config_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "measurement_seconds": 60,
+      "placement": "synthetic-disjoint-cpus",
+      "profiles": [
+        [
+          "randread",
+          4096
+        ]
+      ],
+      "queues": [
+        1
+      ],
+      "repeats": 1,
+      "seed": 42,
+      "servers": {
+        "go-ublk": {
+          "backing_identity": "synthetic-backing-go-ublk",
+          "declarations": [
+            {
+              "argv": [
+                "synthetic-go-ublk"
+              ],
+              "contract": {
+                "backend": "file",
+                "capacity_bytes": 131072,
+                "copy_mode": "copy",
+                "features": {
+                  "discard": false,
+                  "flush": false,
+                  "fua": false,
+                  "volatile_write_cache": false,
+                  "write_zeroes": false,
+                  "zoned": false
+                },
+                "logical_block_bytes": 512,
+                "physical_block_bytes": 4096,
+                "queue_count": 1,
+                "queue_depth": 128,
+                "version": 1
+              }
+            }
+          ],
+          "device_identity": "synthetic-device-go-ublk"
+        },
+        "ublksrv": {
+          "backing_identity": "synthetic-backing-ublksrv",
+          "declarations": [
+            {
+              "argv": [
+                "synthetic-ublksrv"
+              ],
+              "contract": {
+                "backend": "file",
+                "capacity_bytes": 131072,
+                "copy_mode": "copy",
+                "features": {
+                  "discard": false,
+                  "flush": false,
+                  "fua": false,
+                  "volatile_write_cache": false,
+                  "write_zeroes": false,
+                  "zoned": false
+                },
+                "logical_block_bytes": 512,
+                "physical_block_bytes": 4096,
+                "queue_count": 1,
+                "queue_depth": 128,
+                "version": 1
+              }
+            }
+          ],
+          "device_identity": "synthetic-device-ublksrv"
+        }
+      },
+      "size_bytes": 131072,
+      "sources": {
+        "go-ublk": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "ublksrv": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      },
+      "unsupported": [],
+      "version": 2,
+      "warmup_seconds": 10
+    },
+    "runs": [
+      {
+        "cell": [
+          1,
+          1,
+          "randread",
+          4096
+        ],
+        "command_description": {
+          "bs": 4096,
+          "device": "<DISPOSABLE_DEVICE:go-ublk>",
+          "direct": 1,
+          "executable": "fio",
+          "iodepth": 1,
+          "ioengine": "libaio",
+          "numjobs": 1,
+          "output_format": "json+",
+          "ramp_time": 10,
+          "randseed": 42,
+          "runtime": 60,
+          "rw": "randread",
+          "rwmixread": null,
+          "time_based": 1,
+          "workers": [
+            {
+              "name": "worker0",
+              "offset": 0,
+              "size": 131072
+            }
+          ]
+        },
+        "id": "q1-d1-randread-4096-r1-go-ublk",
+        "order": 1,
+        "raw_identity": "q1-d1-randread-4096-r1-go-ublk.json",
+        "repeat": 1,
+        "server": "go-ublk",
+        "server_declaration": {
+          "argv": [
+            "synthetic-go-ublk"
+          ],
+          "contract": {
+            "backend": "file",
+            "capacity_bytes": 131072,
+            "copy_mode": "copy",
+            "features": {
+              "discard": false,
+              "flush": false,
+              "fua": false,
+              "volatile_write_cache": false,
+              "write_zeroes": false,
+              "zoned": false
+            },
+            "logical_block_bytes": 512,
+            "physical_block_bytes": 4096,
+            "queue_count": 1,
+            "queue_depth": 128,
+            "version": 1
+          }
+        },
+        "workers": [
+          {
+            "name": "worker0",
+            "offset": 0,
+            "size": 131072
+          }
+        ]
+      },
+      {
+        "cell": [
+          1,
+          1,
+          "randread",
+          4096
+        ],
+        "command_description": {
+          "bs": 4096,
+          "device": "<DISPOSABLE_DEVICE:ublksrv>",
+          "direct": 1,
+          "executable": "fio",
+          "iodepth": 1,
+          "ioengine": "libaio",
+          "numjobs": 1,
+          "output_format": "json+",
+          "ramp_time": 10,
+          "randseed": 42,
+          "runtime": 60,
+          "rw": "randread",
+          "rwmixread": null,
+          "time_based": 1,
+          "workers": [
+            {
+              "name": "worker0",
+              "offset": 0,
+              "size": 131072
+            }
+          ]
+        },
+        "id": "q1-d1-randread-4096-r1-ublksrv",
+        "order": 2,
+        "raw_identity": "q1-d1-randread-4096-r1-ublksrv.json",
+        "repeat": 1,
+        "server": "ublksrv",
+        "server_declaration": {
+          "argv": [
+            "synthetic-ublksrv"
+          ],
+          "contract": {
+            "backend": "file",
+            "capacity_bytes": 131072,
+            "copy_mode": "copy",
+            "features": {
+              "discard": false,
+              "flush": false,
+              "fua": false,
+              "volatile_write_cache": false,
+              "write_zeroes": false,
+              "zoned": false
+            },
+            "logical_block_bytes": 512,
+            "physical_block_bytes": 4096,
+            "queue_count": 1,
+            "queue_depth": 128,
+            "version": 1
+          }
+        },
+        "workers": [
+          {
+            "name": "worker0",
+            "offset": 0,
+            "size": 131072
+          }
+        ]
+      }
+    ],
+    "unsupported": [],
+    "version": 2
+  },
+  "measured": false,
+  "real_measurements": [],
+  "synthetic": true
+}

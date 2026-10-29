@@ -72,13 +72,33 @@ The compiler expands the matrix in plan order, with five repeats maximum and
 1,120 runs maximum; subsets and explicit unsupported `[queues, depth, rw,
 block_bytes]` cells are permitted. Ranges are equal, aligned and nonoverlapping.
 Each command description is inert data, with a disposable-device placeholder;
-it is not a complete executable fio command. Server `settings`, device and
-backing identities, common kernel, configuration hash, environment, fio
-version, copy mode and CPU placement are declarations, not automatic discovery.
-Choose identities that uniquely identify the actual disposable targets and the
-fully populated backing files; the two backing identities must differ. Confirm
-that the declared common copy mode and server settings actually match. The
-compiler cannot prove that assertions about a guest or storage are true.
+it is not a complete executable fio command. Version 2 configs require one
+server declaration per requested queue count, even if all cells for that count
+are unsupported. Each side records its own full source commit and exact server
+`argv` array. The `contract` in each declaration has version 1 and describes
+the negotiated device: `backend` (`file` for an ordinary-file-backed loop
+target, or `null`), `copy_mode` (`copy` or `zero-copy`), `queue_count`,
+`queue_depth`, `logical_block_bytes`, `physical_block_bytes`, `capacity_bytes`,
+and a `features` object with explicit booleans for `discard`, `flush`, `fua`,
+`write_zeroes`, `zoned`, and `volatile_write_cache`. These are shared semantic
+facts, not server-specific flag names. Unknown values, keys, feature sets or
+versions are refused. For each supported cell, both contracts must match,
+requested depth must fit the negotiated depth, and the range and block size
+must fit the declared geometry. Mark incompatible cells unsupported on both
+sides; the compiler does not infer a substitute. Different commands and source
+commits are expected and remain bound independently.
+
+Version 1 freeform manifests and configs are refused with a migration message.
+Create a new version 2 configuration from independently recorded facts; the
+checker never converts old strings or assumes equivalent settings. Device and
+backing identities, server declarations, common kernel, configuration hash,
+environment, fio version and CPU placement are operator assertions, not
+automatic discovery. Choose identities that uniquely identify the actual
+disposable targets and fully populated backing files; the two backing
+identities must differ. Verify that the feature vocabulary covers every
+meaningful difference before using this contract: if a relevant fact has no
+representation, do not compare. The checker cannot prove assertions about a
+guest or storage are true.
 
 An operator separately owns guest setup, verifies the pinned revisions, guest,
 storage, flags, disjoint placement and supported modes, and constructs actual
@@ -92,10 +112,11 @@ performance remain on HOLD pending separate guest evidence and review.
 
 `records.json` is an array, one entry per supplied run. Each entry carries
 `run_id`, `raw_identity`, `raw_sha256`, `source`, `device_identity`,
-`backing_identity`, server `settings`, `exit_code`, `synthetic` (boolean), and
+`backing_identity`, `observed_server`, `exit_code`, `synthetic` (boolean), and
 timezone-qualified ISO `start` and `end`. `observed_provenance` must contain
 exactly the declared `kernel`, `kernel_config_sha256`, `environment`,
-`fio_version`, `copy_mode`, and `placement`. Missing or unknown declarations
+`fio_version`, and `placement`. `observed_server` must exactly match that side’s
+run declaration, including its actual `argv` and all negotiated contract facts. Missing or unknown declarations
 are invalid. `correctness` contains `before` and `after`, each with `identity`
 and SHA-256 of a separate JSON receipt. The receipt filename must be
 `<run_id>.<before|after>.receipt.json`; the receipt contains `run_id`, `phase`,

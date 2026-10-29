@@ -51,19 +51,59 @@ def unique_subset(values, allowed, name):
     require(all(v in allowed for v in values) and len(set(values)) == len(values), 'invalid ' + name)
     return [v for v in allowed if v in values]
 
+# Version 1 describes only facts whose meanings are shared by both servers.
+# Unknown feature keys and values are refused, rather than treated as equivalent.
+FEATURES = ('discard', 'flush', 'fua', 'write_zeroes', 'zoned', 'volatile_write_cache')
+CONTRACT_FIELDS = ('version', 'backend', 'copy_mode', 'queue_count', 'queue_depth',
+                   'logical_block_bytes', 'physical_block_bytes', 'capacity_bytes', 'features')
+
+def server_declarations(server, queues, name):
+    require(isinstance(server, dict) and set(server) == {'device_identity', 'backing_identity', 'declarations'}, 'invalid ' + name + ' server')
+    for key in ('device_identity', 'backing_identity'):
+        identity(server.get(key), name + ' ' + key)
+    declarations = server.get('declarations')
+    require(isinstance(declarations, list) and len(declarations) == len(queues), 'missing ' + name + ' declarations')
+    by_queue = {}
+    for declaration in declarations:
+        require(isinstance(declaration, dict) and set(declaration) == {'argv', 'contract'}, 'invalid ' + name + ' declaration')
+        argv = declaration['argv']
+        require(isinstance(argv, list) and argv and len(argv) <= 256, 'invalid ' + name + ' argv')
+        for arg in argv:
+            require(isinstance(arg, str) and '\x00' not in arg, 'invalid ' + name + ' argv')
+        identity(argv[0], name + ' executable')
+        contract = declaration['contract']
+        require(isinstance(contract, dict) and set(contract) == set(CONTRACT_FIELDS), 'missing or unsupported ' + name + ' contract facts')
+        require(type(contract['version']) is int and contract['version'] == 1, 'unsupported server contract version')
+        require(contract['backend'] in ('file', 'null'), 'unsupported backend class')
+        require(contract['copy_mode'] in ('copy', 'zero-copy'), 'unsupported copy mode')
+        integer(contract['queue_count'], 'negotiated queue count', 1, 65535)
+        integer(contract['queue_depth'], 'negotiated queue depth', 1, 65535)
+        for key in ('logical_block_bytes', 'physical_block_bytes', 'capacity_bytes'):
+            integer(contract[key], key, 1, 2**63-1)
+        logical, physical, capacity = (contract[k] for k in ('logical_block_bytes', 'physical_block_bytes', 'capacity_bytes'))
+        require(physical % logical == 0 and capacity % physical == 0, 'invalid server geometry')
+        features = contract['features']
+        require(isinstance(features, dict) and set(features) == set(FEATURES) and
+                all(type(features[k]) is bool for k in FEATURES), 'missing or unsupported feature facts')
+        q = contract['queue_count']
+        require(q in queues and q not in by_queue, 'invalid or duplicate queue declaration')
+        by_queue[q] = declaration
+    return by_queue
+
 def compile_manifest(c):
     require(isinstance(c, dict), 'config must be object')
+    require(c.get('version') == 2 and type(c.get('version')) is int,
+            'legacy or unsupported config: migrate to version 2 structured server declarations')
+    require(isinstance(c.get('sources'), dict) and isinstance(c.get('servers'), dict), 'missing server sources or declarations')
     for s in SERVERS:
-        require(bool(COMMIT.fullmatch(c.get('sources', {}).get(s, ''))), 'missing source SHA')
-        server = c.get('servers', {}).get(s, {})
-        for key in ('settings', 'device_identity', 'backing_identity'):
-            identity(server.get(key), s + ' ' + key)
-    for key in ('kernel', 'kernel_config_sha256', 'environment', 'fio_version', 'copy_mode', 'placement'):
+        require(isinstance(c['sources'].get(s), str) and bool(COMMIT.fullmatch(c['sources'][s])), 'missing source SHA')
+    for key in ('kernel', 'kernel_config_sha256', 'environment', 'fio_version', 'placement'):
         identity(c.get(key), key)
     require(bool(SHA.fullmatch(c['kernel_config_sha256'])), 'invalid kernel config hash')
-    require(c['servers']['go-ublk']['backing_identity'] != c['servers']['ublksrv']['backing_identity'], 'backing identities must differ')
     queues = unique_subset(c.get('queues'), (1, 4), 'queues')
     depths = unique_subset(c.get('depths'), (1, 8, 32, 128), 'depths')
+    declarations = {s: server_declarations(c['servers'].get(s), queues, s) for s in SERVERS}
+    require(c['servers']['go-ublk']['backing_identity'] != c['servers']['ublksrv']['backing_identity'], 'backing identities must differ')
     profiles = c.get('profiles')
     require(isinstance(profiles, list) and len(profiles) <= len(PROFILES), 'invalid profiles')
     require(all(isinstance(p, list) and len(p) == 2 for p in profiles), 'invalid profile')
@@ -82,6 +122,13 @@ def compile_manifest(c):
     require(all(isinstance(x, list) and len(x) == 4 for x in unsupported), 'invalid unsupported cell')
     unsupported_set = {tuple(x) for x in unsupported}
     require(len(unsupported_set) == len(unsupported) and unsupported_set <= all_cells, 'invalid unsupported cell')
+    for q, d, rw, bs in all_cells - unsupported_set:
+        a, b = (declarations[s][q]['contract'] for s in SERVERS)
+        require(a == b, 'incompatible server contracts for queue count ' + str(q))
+        require(d <= a['queue_depth'], 'cell exceeds negotiated queue depth; mark unsupported')
+        require(bs % a['logical_block_bytes'] == 0 and c['size_bytes'] <= a['capacity_bytes'] and
+                (c['size_bytes'] // q) % a['logical_block_bytes'] == 0,
+                'cell incompatible with server geometry; mark unsupported')
     runs = []
     for q, d, p in itertools.product(queues, depths, profiles):
         cell = (q, d, p[0], p[1])
@@ -93,14 +140,14 @@ def compile_manifest(c):
                 rid = f'q{q}-d{d}-{p[0]}-{p[1]}-r{repeat}-{server}'
                 workers = [{'name': f'worker{i}', 'offset': i*size, 'size': size} for i in range(q)]
                 runs.append({'id': rid, 'cell': list(cell), 'repeat': repeat, 'order': order,
-                             'server': server, 'raw_identity': rid + '.json', 'workers': workers,
+                             'server': server, 'server_declaration': declarations[server][q], 'raw_identity': rid + '.json', 'workers': workers,
                              'command_description': {'executable': 'fio', 'device': '<DISPOSABLE_DEVICE:' + server + '>',
                               'rw': p[0], 'bs': p[1], 'iodepth': d, 'numjobs': q, 'ioengine': 'libaio',
                               'direct': 1, 'time_based': 1, 'ramp_time': 10, 'runtime': 60,
                               'randseed': c['seed'], 'rwmixread': 70 if p[0] == 'randrw' else None,
                               'output_format': 'json+', 'workers': workers}})
     require(len({r['id'] for r in runs}) == len(runs), 'duplicate run id')
-    return {'version': 1, 'config': c, 'runs': runs, 'unsupported': [list(x) for x in sorted(unsupported_set)]}
+    return {'version': 2, 'config': c, 'runs': runs, 'unsupported': [list(x) for x in sorted(unsupported_set)]}
 
 def number(x, name):
     require(type(x) in (int, float) and math.isfinite(x) and x >= 0, 'invalid ' + name)
@@ -138,11 +185,12 @@ def check_run(run, config, record, raw, raw_dir):
     require(record.get('raw_identity') == run['raw_identity'], 'raw identity changed')
     require(bool(SHA.fullmatch(record.get('raw_sha256', ''))) and digest(raw) == record['raw_sha256'], 'raw hash mismatch')
     require(record.get('source') == config['sources'][run['server']], 'source mismatch')
-    provenance = {k: config[k] for k in ('kernel', 'kernel_config_sha256', 'environment', 'fio_version', 'copy_mode', 'placement')}
+    provenance = {k: config[k] for k in ('kernel', 'kernel_config_sha256', 'environment', 'fio_version', 'placement')}
     require(record.get('observed_provenance') == provenance, 'provenance mismatch')
     require(record.get('device_identity') == config['servers'][run['server']]['device_identity'], 'device identity changed')
     require(record.get('backing_identity') == config['servers'][run['server']]['backing_identity'], 'backing identity changed')
-    require(record.get('settings') == config['servers'][run['server']]['settings'], 'server settings mismatch')
+    require(json.dumps(record.get('observed_server'), sort_keys=True) ==
+            json.dumps(run['server_declaration'], sort_keys=True), 'server declaration mismatch')
     require(record.get('exit_code') == 0 and type(record.get('exit_code')) is int, 'fio exit error')
     require(record.get('synthetic') is True or record.get('synthetic') is False, 'missing synthetic flag')
     start, end = stamp(record.get('start')), stamp(record.get('end'))
@@ -199,7 +247,9 @@ def check_run(run, config, record, raw, raw_dir):
             'totals': totals, 'jobs': observed}, (start, end)
 
 def verify(manifest, records, raw_dir):
-    require(isinstance(manifest, dict) and manifest == compile_manifest(manifest.get('config')), 'manifest changed or invalid')
+    require(isinstance(manifest, dict) and manifest.get('version') == 2, 'legacy or unsupported manifest: migrate to version 2 structured server declarations')
+    require(json.dumps(manifest, sort_keys=True) == json.dumps(compile_manifest(manifest.get('config')), sort_keys=True),
+            'manifest changed or invalid')
     require(isinstance(records, list) and len(records) <= MAX_RUNS, 'invalid records')
     by_id = {}
     for r in records:
@@ -299,11 +349,14 @@ def verify(manifest, records, raw_dir):
             'errors': errors, 'observations': observations, 'unsupported': manifest['unsupported'], 'complete': not errors}
 
 def demo_config():
-    return {'sources': {'go-ublk': 'a'*40, 'ublksrv': 'b'*40}, 'kernel': 'synthetic-kernel',
+    contract = {'version': 1, 'backend': 'file', 'copy_mode': 'copy', 'queue_count': 1,
+                'queue_depth': 128, 'logical_block_bytes': 512, 'physical_block_bytes': 4096,
+                'capacity_bytes': 131072, 'features': {k: False for k in FEATURES}}
+    return {'version': 2, 'sources': {'go-ublk': 'a'*40, 'ublksrv': 'b'*40}, 'kernel': 'synthetic-kernel',
             'kernel_config_sha256': 'c'*64, 'environment': 'synthetic-guest', 'fio_version': 'fio-synthetic',
-            'copy_mode': 'synthetic-copy', 'placement': 'synthetic-disjoint-cpus',
-            'servers': {s: {'settings': 'synthetic-loop', 'device_identity': 'synthetic-device-'+s,
-                            'backing_identity': 'synthetic-backing-'+s} for s in SERVERS},
+            'placement': 'synthetic-disjoint-cpus',
+            'servers': {s: {'declarations': [{'argv': ['synthetic-' + s], 'contract': dict(contract, features=dict(contract['features']))}],
+                            'device_identity': 'synthetic-device-'+s, 'backing_identity': 'synthetic-backing-'+s} for s in SERVERS},
             'queues': [1], 'depths': [1], 'profiles': [['randread', 4096]], 'repeats': 1,
             'size_bytes': 131072, 'seed': 42, 'warmup_seconds': 10, 'measurement_seconds': 60, 'unsupported': []}
 
