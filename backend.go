@@ -37,29 +37,28 @@ type Device struct {
 	// created with a Handler)
 	Backend Backend
 
-	mu                sync.Mutex
-	state             DeviceState
-	queues            int
-	depth             int
-	blockSize         int
-	maxIO             int
-	descSize          int    // dev_info.io_desc_size (24 unless UBLK_F_IO_DESC_SIZE)
-	flags             uint64 // negotiated UBLK_F_* features
-	charFd            int
-	runners           []deviceQueue
-	startFailed       bool
-	startHold         bool // a command may still own the queues
-	startNeedsStop    bool
-	startPending      *startCompletion
-	stopPending       *startCompletion
-	startCause        error // cancellation or timeout that initiated late cleanup
-	lateCleanupErr    error // terminal queue release failures, protected by mu
-	recordLateCleanup bool  // releaseQueues is running in a completion resolver
-	autoClose         bool  // CreateAndServe must delete a failed start even after late completion
-	startHooks        *startTestHooks
-	handler           Handler
-	shmem             queue.SharedMemory
-	unwatch           chan struct{} // closed to stop the supervisors
+	mu             sync.Mutex
+	state          DeviceState
+	queues         int
+	depth          int
+	blockSize      int
+	maxIO          int
+	descSize       int    // dev_info.io_desc_size (24 unless UBLK_F_IO_DESC_SIZE)
+	flags          uint64 // negotiated UBLK_F_* features
+	charFd         int
+	runners        []deviceQueue
+	startFailed    bool
+	startHold      bool // a command may still own the queues
+	startNeedsStop bool
+	startPending   *startCompletion
+	stopPending    *startCompletion
+	startCause     error // cancellation or timeout that initiated late cleanup
+	lateCleanupErr error // terminal queue release failures, protected by mu
+	autoClose      bool  // CreateAndServe must delete a failed start even after late completion
+	startHooks     *startTestHooks
+	handler        Handler
+	shmem          queue.SharedMemory
+	unwatch        chan struct{} // closed to stop the supervisors
 	// leaving is set before an orderly stop or detach is asked of the
 	// kernel, whose queues may then exit before the request returns; the
 	// supervisors must not mistake that for a failure.
@@ -899,7 +898,6 @@ func (d *Device) resolveStart(p interface {
 	}
 	d.startPending = nil
 	err := p.Result()
-	d.recordLateCleanup = true
 	ready := false
 	if !errors.Is(err, uring.ErrCtrlTimeout) {
 		d.startHold = false
@@ -925,7 +923,6 @@ func (d *Device) resolveStart(p interface {
 	if !ready && d.autoClose && d.options != nil && d.options.Logger != nil {
 		d.options.Logger.Printf("Device %s startup cleanup remains held after a late completion", d.Path)
 	}
-	d.recordLateCleanup = false
 	d.mu.Unlock()
 	if autoClose {
 		if err := d.Close(); err != nil && d.options != nil && d.options.Logger != nil {
@@ -989,7 +986,6 @@ func (d *Device) resolveCleanupStop(p interface {
 	}
 	d.stopPending = nil
 	err := p.Result()
-	d.recordLateCleanup = true
 	ready := false
 	if !errors.Is(err, uring.ErrCtrlTimeout) {
 		d.startHold = false
@@ -1012,7 +1008,6 @@ func (d *Device) resolveCleanupStop(p interface {
 	if !ready && d.autoClose && d.options != nil && d.options.Logger != nil {
 		d.options.Logger.Printf("Device %s startup cleanup remains held after a late completion", d.Path)
 	}
-	d.recordLateCleanup = false
 	d.mu.Unlock()
 	if autoClose {
 		if err := d.Close(); err != nil && d.options != nil && d.options.Logger != nil {
@@ -1217,7 +1212,9 @@ func (d *Device) releaseQueues(timeout time.Duration) error {
 		if err := q.Close(); err != nil {
 			queueErr := fmt.Errorf("queue %d: %w", i, err)
 			errs = append(errs, queueErr)
-			if d.recordLateCleanup && !errors.Is(err, queue.ErrStillInUse) {
+			// A failed start can require multiple Close attempts. Once a queue is
+			// cleared, its terminal error must survive every subsequent attempt.
+			if d.startFailed && !errors.Is(err, queue.ErrStillInUse) {
 				if d.lateCleanupErr == nil {
 					d.lateCleanupErr = d.startCause
 				}
