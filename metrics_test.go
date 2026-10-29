@@ -176,6 +176,51 @@ func TestObserver(t *testing.T) {
 	}
 }
 
+// TestMetricsObserverDiscardFlushQueueDepth covers the observer methods that
+// TestObserver does not exercise. They forward to Metrics.RecordDiscard,
+// RecordFlush and RecordQueueDepth, including the failure paths that must count
+// errors without adding bytes.
+func TestMetricsObserverDiscardFlushQueueDepth(t *testing.T) {
+	m := NewMetrics()
+	o := NewMetricsObserver(m)
+
+	o.ObserveRead(1024, 1000, true)
+	o.ObserveWrite(2048, 2000, true)
+	o.ObserveDiscard(4096, 3000, true)
+	o.ObserveDiscard(8192, 4000, false)
+	o.ObserveFlush(5000, true)
+	o.ObserveFlush(6000, false)
+	o.ObserveQueueDepth(7)
+	o.ObserveQueueDepth(3)
+
+	snap := m.Snapshot()
+	if snap.ReadOps != 1 || snap.WriteOps != 1 || snap.DiscardOps != 2 || snap.FlushOps != 2 {
+		t.Fatalf("op counts = read %d write %d discard %d flush %d, want 1/1/2/2",
+			snap.ReadOps, snap.WriteOps, snap.DiscardOps, snap.FlushOps)
+	}
+	if snap.DiscardBytes != 4096 {
+		t.Errorf("DiscardBytes = %d, want 4096 (failed discards must not count bytes)", snap.DiscardBytes)
+	}
+	if snap.DiscardErrors != 1 || snap.FlushErrors != 1 {
+		t.Errorf("errors = discard %d flush %d, want 1/1", snap.DiscardErrors, snap.FlushErrors)
+	}
+	if snap.MaxQueueDepth != 7 {
+		t.Errorf("MaxQueueDepth = %d, want 7", snap.MaxQueueDepth)
+	}
+	if snap.AvgQueueDepth != 5 {
+		t.Errorf("AvgQueueDepth = %v, want 5", snap.AvgQueueDepth)
+	}
+	if snap.TotalOps != 6 {
+		t.Errorf("TotalOps = %d, want 6", snap.TotalOps)
+	}
+	if snap.AvgLatencyNs != 3500 {
+		t.Errorf("AvgLatencyNs = %d, want 3500", snap.AvgLatencyNs)
+	}
+	if snap.LatencyHistogram[0] != 1 || snap.LatencyHistogram[1] != 6 || snap.LatencyHistogram[7] != 6 {
+		t.Errorf("LatencyHistogram = %v, want first bucket 1 and cumulative 6", snap.LatencyHistogram)
+	}
+}
+
 func TestMetricsRates(t *testing.T) {
 	m := NewMetrics()
 
