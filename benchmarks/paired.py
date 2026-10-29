@@ -8,6 +8,7 @@ import math
 import re
 import sys
 from datetime import datetime
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
 MAX_INPUT = 16 * 1024 * 1024
@@ -31,14 +32,46 @@ def require(ok, message):
 def digest(data):
     return hashlib.sha256(data).hexdigest()
 
+# Bound every JSON number before it can be copied into a report or used in
+# arithmetic. The interval leaves headroom for unit conversions, aggregation,
+# and ratios. Parsing tokens first also catches overflow and underflow before
+# Python converts them to infinity or zero.
+MAX_NUMBER = Decimal('1e100')
+MIN_NONZERO = Decimal('1e-100')
+
+class NumericToken:
+    def __init__(self, text, integer=False):
+        self.text, self.integer = text, integer
+
+def parse_json(data, label):
+    try:
+        value = json.loads(data, parse_int=lambda s: NumericToken(s, True),
+                           parse_float=NumericToken, parse_constant=NumericToken)
+        def validate(item, path):
+            if isinstance(item, NumericToken):
+                try:
+                    n = Decimal(item.text)
+                    valid = n.is_finite() and n.copy_abs() <= MAX_NUMBER and (n.is_zero() or n.copy_abs() >= MIN_NONZERO)
+                except InvalidOperation:
+                    valid = False
+                require(valid, 'invalid numeric value at ' + path)
+                return int(item.text) if item.integer else float(n)
+            if isinstance(item, list):
+                return [validate(v, path + '[' + str(i) + ']') for i, v in enumerate(item)]
+            if isinstance(item, dict):
+                return {k: validate(v, path + '[' + json.dumps(k, ensure_ascii=True) + ']') for k, v in item.items()}
+            return item
+        return validate(value, '$')
+    except Invalid as e:
+        raise Invalid(label + ': ' + str(e)) from e
+    except (ValueError, UnicodeDecodeError, RecursionError) as e:
+        raise Invalid(label + ': ' + str(e)) from e
+
 def read_json(path):
     with open(path, 'rb') as f:
         data = f.read(MAX_INPUT + 1)
     require(len(data) <= MAX_INPUT, 'input too large')
-    try:
-        return json.loads(data, parse_constant=lambda _: (_ for _ in ()).throw(Invalid('nonfinite JSON'))), data
-    except (ValueError, UnicodeDecodeError, RecursionError) as e:
-        raise Invalid('invalid JSON: ' + str(e)) from e
+    return parse_json(data, 'invalid JSON'), data
 
 def identity(value, name):
     require(isinstance(value, str) and value.strip() == value and bool(value) and value.lower() not in ('unknown', 'none', 'n/a'), 'missing ' + name)
@@ -240,10 +273,7 @@ def check_run(run, config, record, raw, raw_dir):
         require(isinstance(data, dict) and data.get('passed') is True and data.get('device_identity') == record['device_identity'] and data.get('run_id') == run['id'] and data.get('phase') == name, 'invalid correctness receipt')
         when = stamp(data.get('timestamp'))
         require(when <= start if name == 'before' else when >= end, 'receipt timing mismatch')
-    try:
-        fio = json.loads(raw, parse_constant=lambda _: (_ for _ in ()).throw(Invalid('nonfinite JSON')))
-    except (ValueError, UnicodeDecodeError, RecursionError) as e:
-        raise Invalid('invalid fio JSON: ' + str(e)) from e
+    fio = parse_json(raw, 'invalid fio JSON')
     require(isinstance(fio, dict) and fio.get('fio version') == config['fio_version'], 'fio version mismatch')
     global_opts = fio.get('global options', {})
     require(isinstance(global_opts, dict), 'invalid global options')
@@ -324,7 +354,7 @@ def verify(manifest, records, raw_dir):
                    'observed_jobs': None}
             observations.append(obs)
             try:
-                parsed = json.loads(raw, parse_constant=lambda _: (_ for _ in ()).throw(Invalid('nonfinite JSON')))
+                parsed = parse_json(raw, 'invalid fio JSON')
                 if isinstance(parsed, dict) and isinstance(parsed.get('jobs'), list):
                     obs['observed_jobs'] = [{'jobname': j.get('jobname'), 'error': j.get('error'),
                                              'total_err': j.get('total_err'), 'first_error': j.get('first_error'),

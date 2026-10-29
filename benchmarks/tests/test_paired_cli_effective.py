@@ -200,6 +200,114 @@ class EffectiveCLITests(unittest.TestCase):
         self.assertEqual(out['pairs'][0]['ratios_go_over_ublksrv'],
                          {'iops': 1.5, 'bandwidth_bytes_per_second': 1.5})
 
+    def verify_raw_token(self, path, token):
+        fios = copy.deepcopy(self.fios)
+        value = fios[0]
+        for key in path[:-1]:
+            value = value[key]
+        value[path[-1]] = 'NUMERIC_TOKEN_MARKER'
+        records = copy.deepcopy(self.records)
+        raw = json.dumps(fios[0]).replace('"NUMERIC_TOKEN_MARKER"', token).encode()
+        for index, record in enumerate(records):
+            data = raw if index == 0 else json.dumps(fios[index]).encode()
+            (self.root / record['raw_identity']).write_bytes(data)
+            record['raw_sha256'] = sha(data)
+        (self.root / 'records.json').write_text(json.dumps(records))
+        for optimized in (False, True):
+            report_path = self.root / ('report-opt.json' if optimized else 'report.json')
+            argv = [sys.executable, '-B'] + (['-O'] if optimized else []) + [str(SCRIPT), 'verify',
+                    str(self.root / 'manifest.json'), str(self.root / 'records.json'), str(self.root)]
+            with report_path.open('w') as output:
+                result = subprocess.run(argv, stdout=output, stderr=subprocess.PIPE, text=True)
+            self.assertEqual(result.returncode, 1, result.stderr)
+            report = json.loads(report_path.read_text(), parse_constant=lambda s: self.fail(s))
+            self.assertFalse(report['complete']); self.assertEqual(report['pairs'], [])
+            self.assertEqual(report['observations'][0]['actual_raw_sha256'], sha(raw))
+            self.assertIsNone(report['observations'][0]['observed_jobs'])
+            self.assertIn('invalid numeric value at ', report['errors'][records[0]['run_id']])
+            self.assertIn('["' + str(path[-1]) + '"]', report['errors'][records[0]['run_id']])
+            self.assertEqual((self.root / records[0]['raw_identity']).read_bytes(), raw)
+
+    def test_nonfinite_and_overflow_at_nested_fio_fields(self):
+        paths = [ ['jobs', 0, 'job options', 'bs'], ['global options', 'bs'],
+                  ['jobs', 0, 'iodepth_level', '1'], ['jobs', 0, 'usr_cpu'],
+                  ['jobs', 0, 'read', 'iops'],
+                  ['jobs', 0, 'read', 'lat_ns', 'percentile', '99.000000'],
+                  ['jobs', 0, 'ignored', 'nested'] ]
+        for path in paths:
+            for token in ('1e400', '-1e400', 'Infinity', '-Infinity', 'NaN', '1e-400', '1' + '0'*101, '1.00000000000000000000000000001e100'):
+                with self.subTest(path=path, token=token):
+                    # Add otherwise absent containers to exercise even ignored evidence.
+                    if path[0] == 'global options':
+                        self.fios[0]['global options'] = {}
+                    if path[-2:] == ['ignored', 'nested']:
+                        self.fios[0]['jobs'][0]['ignored'] = {}
+                    self.verify_raw_token(path, token)
+
+    def test_input_boundaries_and_malformed_json(self):
+        # Configuration, manifest, records, and receipt all take the same
+        # field-specific path before any report or manifest is written.
+        cases = [('compile', 'config.json', self.config, ['seed']),
+                 ('verify', 'manifest.json', self.manifest, ['config', 'seed']),
+                 ('verify', 'records.json', self.records, [0, 'exit_code'])]
+        for action, name, obj, path in cases:
+            obj = copy.deepcopy(obj); target = obj
+            for part in path[:-1]: target = target[part]
+            target[path[-1]] = 'TOKEN'
+            (self.root / name).write_text(json.dumps(obj).replace('"TOKEN"', '1e400'))
+            args = (['compile', self.root / name] if action == 'compile' else
+                    ['verify', self.root / 'manifest.json', self.root / 'records.json', self.root])
+            for optimized in (False, True):
+                result = cli(optimized, *args)
+                self.assertEqual(result.returncode, 2); self.assertEqual(result.stdout, '')
+                self.assertIn('invalid numeric value at ', result.stderr)
+                self.assertIn('["' + str(path[-1]) + '"]', result.stderr)
+            # Restore each shared input before the next case.
+            (self.root / 'config.json').write_text(json.dumps(self.config))
+            (self.root / 'manifest.json').write_text(json.dumps(self.manifest))
+            (self.root / 'records.json').write_text(json.dumps(self.records))
+        for optimized in (False, True):
+            (self.root / 'config.json').write_text('{broken')
+            result = cli(optimized, 'compile', self.root / 'config.json')
+            self.assertEqual(result.returncode, 2); self.assertEqual(result.stdout, '')
+            self.assertIn('invalid JSON', result.stderr)
+        # Malformed raw data still produces a complete JSON refusal report,
+        # with the hash of the untouched file and no ratio.
+        records = copy.deepcopy(self.records)
+        for index, record in enumerate(records):
+            data = b'{broken' if index == 0 else json.dumps(self.fios[index]).encode()
+            (self.root / record['raw_identity']).write_bytes(data)
+            record['raw_sha256'] = sha(data)
+        (self.root / 'records.json').write_text(json.dumps(records))
+        for optimized in (False, True):
+            result = cli(optimized, 'verify', self.root / 'manifest.json', self.root / 'records.json', self.root)
+            self.assertEqual(result.returncode, 1, result.stderr)
+            out = json.loads(result.stdout)
+            self.assertFalse(out['pairs']); self.assertIn('invalid fio JSON', out['errors'][records[0]['run_id']])
+            self.assertEqual(out['observations'][0]['actual_raw_sha256'], sha(b'{broken'))
+        records = copy.deepcopy(self.records)
+        receipt = self.root / records[0]['correctness']['before']['identity']
+        raw = receipt.read_bytes().replace(b'"passed": true', b'"passed": true, "extra": 1e400')
+        receipt.write_bytes(raw); records[0]['correctness']['before']['sha256'] = sha(raw)
+        out = self.verify(records=records)
+        self.assertIn('["extra"]', out['errors'][records[0]['run_id']]); self.assertFalse(out['pairs'])
+
+    def test_numeric_bounds_and_signed_zero(self):
+        for value in (1e100, 1e-100, -0.0, 0.0):
+            fios = copy.deepcopy(self.fios)
+            fios[0]['jobs'][0]['usr_cpu'] = value
+            out = self.verify(fios)
+            self.assertTrue(out['complete'])
+            self.assertEqual(out['pairs'][0]['ratios_go_over_ublksrv']['iops'], 1.5)
+        fios = copy.deepcopy(self.fios)
+        fios[0]['jobs'][0]['read']['iops'] = 1e100
+        fios[1]['jobs'][0]['read']['iops'] = 1e-100
+        out = self.verify(fios)
+        self.assertAlmostEqual(out['pairs'][0]['ratios_go_over_ublksrv']['iops'] / 1e200, 1)
+        for bad in (None, True, [], {}, '1'):
+            fios = copy.deepcopy(self.fios); fios[0]['jobs'][0]['read']['iops'] = bad
+            self.rejected(fios[0])
+
     def test_cli_refuses_incompatible_server_contract(self):
         for field, value in (('backend', 'null'), ('copy_mode', 'zero-copy'), ('queue_depth', 64)):
             config = copy.deepcopy(self.config)
