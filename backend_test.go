@@ -235,6 +235,72 @@ func TestApplyNegotiatedDeviceInfo(t *testing.T) {
 	}
 }
 
+func TestDeviceGeometryHelpers(t *testing.T) {
+	t.Run("descriptor stride", func(t *testing.T) {
+		tests := []struct {
+			name string
+			info uapi.UblksrvCtrlDevInfo
+			want int
+		}{
+			{"feature absent", uapi.UblksrvCtrlDevInfo{IODescSize: 32}, 24},
+			{"default size", uapi.UblksrvCtrlDevInfo{Flags: uapi.UBLK_F_IO_DESC_SIZE}, 24},
+			{"minimum size", uapi.UblksrvCtrlDevInfo{Flags: uapi.UBLK_F_IO_DESC_SIZE, IODescSize: 24}, 24},
+			{"larger size", uapi.UblksrvCtrlDevInfo{Flags: uapi.UBLK_F_IO_DESC_SIZE, IODescSize: 64}, 64},
+			{"undersized falls back", uapi.UblksrvCtrlDevInfo{Flags: uapi.UBLK_F_IO_DESC_SIZE, IODescSize: 23}, 24},
+		}
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				if got := descSizeOf(&tt.info); got != tt.want {
+					t.Fatalf("descSizeOf(%+v) = %d, want %d", tt.info, got, tt.want)
+				}
+			})
+		}
+	})
+
+	t.Run("integrity interval and metadata", func(t *testing.T) {
+		tests := []struct {
+			name         string
+			params       DeviceParams
+			flags        uint64
+			blockSize    int
+			wantInterval int
+			wantMetadata int
+		}{
+			{"not requested", DeviceParams{}, uapi.UBLK_F_INTEGRITY, 4096, 0, 0},
+			{"not negotiated", DeviceParams{Integrity: &IntegrityParams{MetadataSize: 8}}, 0, 4096, 0, 0},
+			{"defaults to block size", DeviceParams{Integrity: &IntegrityParams{MetadataSize: 8}}, uapi.UBLK_F_INTEGRITY, 4096, 4096, 8},
+			{"explicit interval", DeviceParams{Integrity: &IntegrityParams{MetadataSize: 8, IntervalSize: 512}}, uapi.UBLK_F_INTEGRITY, 4096, 512, 8},
+			{"zero block size", DeviceParams{Integrity: &IntegrityParams{MetadataSize: 8}}, uapi.UBLK_F_INTEGRITY, 0, 0, 0},
+		}
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				d := &Device{params: tt.params, flags: tt.flags, blockSize: tt.blockSize}
+				if got := d.integrityInterval(); got != tt.wantInterval {
+					t.Errorf("integrityInterval() = %d, want %d", got, tt.wantInterval)
+				}
+				if got := d.integrityMetadata(); got != tt.wantMetadata {
+					t.Errorf("integrityMetadata() = %d, want %d", got, tt.wantMetadata)
+				}
+			})
+		}
+	})
+
+	t.Run("size shift", func(t *testing.T) {
+		for _, tt := range []struct {
+			n, want int
+		}{
+			{1, 0},
+			{2, 1},
+			{512, 9},
+			{4096, 12},
+		} {
+			if got := sizeShift(tt.n); got != tt.want {
+				t.Errorf("sizeShift(%d) = %d, want %d", tt.n, got, tt.want)
+			}
+		}
+	})
+}
+
 func TestDefaultParams(t *testing.T) {
 	backend := NewMockBackend(1024)
 	params := DefaultParams(backend)
