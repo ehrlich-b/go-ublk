@@ -1,4 +1,5 @@
 import copy
+from datetime import datetime, timedelta, timezone
 import hashlib
 import importlib.util
 import json
@@ -20,7 +21,7 @@ def fixture(config=None):
     c = copy.deepcopy(config or p.demo_config())
     manifest = p.compile_manifest(c)
     records, raws = [], {}
-    for run in manifest['runs']:
+    for index, run in enumerate(manifest['runs']):
         s = run['server']
         options = {'filename': c['servers'][s]['device_identity'], 'rw': run['cell'][2], 'bs': str(run['cell'][3]),
                    'iodepth': str(run['cell'][1]), 'ioengine': 'libaio', 'direct': '1', 'time_based': '1',
@@ -28,7 +29,7 @@ def fixture(config=None):
         if run['cell'][2] == 'randrw': options['rwmixread'] = '70'
         v = 200 if s == 'go-ublk' else 100
         percs = {'50.000000': 1, '95.000000': 2, '99.000000': 3, '99.900000': 4}
-        direction = {'iops': v, 'bw_bytes': v * 4096, 'lat_ns': {'percentile': percs}, 'clat_us': {'percentile': percs}}
+        direction = {'runtime': 60000, 'iops': v, 'bw_bytes': v * 4096, 'lat_ns': {'percentile': percs}, 'clat_us': {'percentile': percs}}
         jobs = []
         for w in run['workers']:
             opts = dict(options, offset=str(w['offset']), size=str(w['size']))
@@ -37,7 +38,7 @@ def fixture(config=None):
         raw = json.dumps({'fio version': c['fio_version'], 'jobs': jobs}).encode()
         raws[run['raw_identity']] = raw
         receipts = {}
-        for phase, timestamp in (('before','2024-12-31T23:59:00Z'), ('after','2025-01-01T00:09:00Z')):
+        for phase, timestamp in (('before','2024-12-31T23:59:00Z'), ('after','2026-01-01T00:00:00Z')):
             name = run['id'] + '.' + phase + '.receipt.json'
             data = {'run_id': run['id'], 'phase': phase, 'timestamp': timestamp, 'passed': True, 'device_identity': c['servers'][s]['device_identity']}
             raws[name] = json.dumps(data).encode()
@@ -47,7 +48,8 @@ def fixture(config=None):
                         'backing_identity': c['servers'][s]['backing_identity'], 'settings': c['servers'][s]['settings'],
                         'observed_provenance': {k: c[k] for k in ('kernel','kernel_config_sha256','environment','fio_version','copy_mode','placement')},
                         'exit_code': 0, 'synthetic': True, 'correctness': receipts,
-                        'start': f'2025-01-01T00:0{run["order"] * 2}:00Z', 'end': f'2025-01-01T00:0{run["order"] * 2 + 1}:10Z'})
+                        'start': (datetime(2025, 1, 1, tzinfo=timezone.utc) + timedelta(seconds=index*120)).isoformat(),
+                        'end': (datetime(2025, 1, 1, tzinfo=timezone.utc) + timedelta(seconds=index*120+70)).isoformat()})
     return manifest, records, raws
 
 class Tests(unittest.TestCase):
@@ -92,6 +94,46 @@ class Tests(unittest.TestCase):
         raw[m['runs'][0]['raw_identity']]=json.dumps(obj).encode(); r[0]['raw_sha256']=p.digest(raw[m['runs'][0]['raw_identity']]); result=self.verify(m,r,raw); self.assertFalse(result['pairs']); self.assertEqual(result['observations'][0]['observed_jobs'][0]['error'],5)
         m,r,raw=fixture(); r[1]['start']=r[0]['start']; self.assertFalse(self.verify(m,r,raw)['pairs'])
         m,r,raw=fixture(); r[0]['start'],r[1]['start']=r[1]['start'],r[0]['start']; r[0]['end'],r[1]['end']=r[1]['end'],r[0]['end']; self.assertFalse(self.verify(m,r,raw)['pairs'])
+
+    def test_workload_options_and_recorded_errors(self):
+        for option in ('bssplit', 'rate_iops', 'unknown_option'):
+            m, r, raw = fixture()
+            name = m['runs'][0]['raw_identity']
+            obj = json.loads(raw[name]); obj['jobs'][0]['job options'][option] = '1'
+            raw[name] = json.dumps(obj).encode(); r[0]['raw_sha256'] = p.digest(raw[name])
+            self.assertFalse(self.verify(m, r, raw)['pairs'], option)
+        for flag in ('total_err', 'first_error'):
+            m, r, raw = fixture()
+            name = m['runs'][0]['raw_identity']
+            obj = json.loads(raw[name]); obj['jobs'][0][flag] = 7
+            raw[name] = json.dumps(obj).encode(); r[0]['raw_sha256'] = p.digest(raw[name])
+            out = self.verify(m, r, raw)
+            self.assertFalse(out['pairs'], flag)
+            self.assertEqual(out['observations'][0]['observed_jobs'][0][flag], 7)
+
+    def test_actual_fio_runtime(self):
+        for runtime in (1000, None, '60000'):
+            m, r, raw = fixture()
+            name = m['runs'][0]['raw_identity']
+            obj = json.loads(raw[name]); obj['jobs'][0]['read']['runtime'] = runtime
+            raw[name] = json.dumps(obj).encode(); r[0]['raw_sha256'] = p.digest(raw[name])
+            self.assertFalse(self.verify(m, r, raw)['pairs'], runtime)
+
+    def test_failed_run_overlap_and_matrix_chronology(self):
+        c = p.demo_config(); c['depths'] = [1, 8]
+        m, r, raw = fixture(c)
+        r[2]['start'], r[2]['end'] = r[0]['start'], r[0]['end']
+        r[2]['exit_code'] = 1
+        out = self.verify(m, r, raw)
+        self.assertFalse(out['pairs']); self.assertIn(r[0]['run_id'], out['errors'])
+        m, r, raw = fixture(c)
+        for i in range(2):
+            r[i]['start'], r[i+2]['start'] = r[i+2]['start'], r[i]['start']
+            r[i]['end'], r[i+2]['end'] = r[i+2]['end'], r[i]['end']
+        out = self.verify(m, r, raw)
+        self.assertFalse(out['complete']); self.assertFalse(out['pairs'])
+        m, r, raw = fixture(c); r[2]['start'] = 'unknown'
+        self.assertFalse(self.verify(m, r, raw)['pairs'])
 
     def test_geometry_and_manifest_tamper(self):
         c=p.demo_config(); c['size_bytes']=1; self.assertRaises(p.Invalid,p.compile_manifest,c)

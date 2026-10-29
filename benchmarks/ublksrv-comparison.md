@@ -106,8 +106,14 @@ file is `<run_id>.json`. All files are read from the specified raw directory.
 
 The checker re-expands the manifest, checks hashes, sources, identities,
 provenance, receipts, exit/job errors, job count/order and settings, timing and
-fio percentiles. It reports missing and invalid runs and refuses their paired
-ratios. It normalizes bandwidth to bytes/sec and latency to nanoseconds, keeps
+fio percentiles. Each job must report only the specified job options; extra
+options are rejected because they may alter the workload. Job `error` must be
+zero, and `total_err` and `first_error`, when present, must also be zero. Each
+active direction must report fio `runtime` in milliseconds for at least the
+measurement duration; the sidecar interval must cover ramp and measurement.
+Every supplied run interval, including failed runs, must follow manifest order
+and not overlap. An unknown supplied interval prevents all comparisons. It
+reports missing and invalid runs and refuses their paired ratios. It normalizes bandwidth to bytes/sec and latency to nanoseconds, keeps
 per-job observations and aggregates IOPS and bandwidth; ratios are go-ublk /
 ublksrv for each supplied validated pair. Records labelled synthetic remain
 labelled synthetic. The report is not an audit of the truth of operator-supplied

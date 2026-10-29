@@ -146,7 +146,7 @@ def check_run(run, config, record, raw, raw_dir):
     require(record.get('exit_code') == 0 and type(record.get('exit_code')) is int, 'fio exit error')
     require(record.get('synthetic') is True or record.get('synthetic') is False, 'missing synthetic flag')
     start, end = stamp(record.get('start')), stamp(record.get('end'))
-    require(end - start >= config['measurement_seconds'], 'run shorter than measurement')
+    require(end - start >= config['warmup_seconds'] + config['measurement_seconds'], 'run shorter than ramp and measurement')
     for name in ('before', 'after'):
         receipt = record.get('correctness', {}).get(name, {})
         require(bool(SHA.fullmatch(receipt.get('sha256', ''))), 'missing correctness receipt hash')
@@ -169,7 +169,9 @@ def check_run(run, config, record, raw, raw_dir):
     observed = []
     for job, worker in zip(jobs, run['workers']):
         require(isinstance(job, dict) and job.get('jobname') == worker['name'], 'job order/name mismatch')
-        require(type(job.get('error')) is int and job['error'] == 0, 'fio job error')
+        for flag in ('error', 'total_err', 'first_error'):
+            if flag == 'error' or flag in job:
+                require(type(job.get(flag)) is int and job[flag] == 0, 'fio job error: ' + flag)
         opts = job.get('job options', {})
         expected = {'filename': record['device_identity'], 'rw': run['cell'][2], 'bs': str(run['cell'][3]),
                     'iodepth': str(run['cell'][1]), 'offset': str(worker['offset']), 'size': str(worker['size']),
@@ -177,13 +179,16 @@ def check_run(run, config, record, raw, raw_dir):
                     'randseed': str(config['seed'])}
         if run['cell'][2] == 'randrw':
             expected['rwmixread'] = '70'
-        require(all(str(opts.get(k)) == v for k, v in expected.items()), 'job settings mismatch')
+        require(isinstance(opts, dict) and set(opts) == set(expected) and
+                all(str(opts[k]) == v for k, v in expected.items()), 'job settings mismatch')
         depths = job.get('iodepth_level')
         require(isinstance(depths, dict) and depths and all(type(v) in (int, float) and math.isfinite(v) and v >= 0 for v in depths.values()), 'missing achieved depth')
         cpu = {'usr_cpu_percent': number(job.get('usr_cpu'), 'usr_cpu'), 'sys_cpu_percent': number(job.get('sys_cpu'), 'sys_cpu')}
         dirs = {}
         for name in direction_names:
             d = job.get(name, {})
+            require(number(d.get('runtime'), name + ' runtime') >= config['measurement_seconds'] * 1000,
+                    'fio measurement too short')
             iops, bw = metric(d, 'iops'), metric(d, 'bw')
             totals['iops'] += iops
             totals['bandwidth_bytes_per_second'] += bw
@@ -204,10 +209,19 @@ def verify(manifest, records, raw_dir):
     known = {r['id'] for r in manifest['runs']}
     require(set(by_id) <= known, 'unsupported or unknown run')
     values, errors, intervals, observations = {}, {}, {}, []
+    unknown_interval = False
     for run in manifest['runs']:
         rid = run['id']
         if rid not in by_id:
             errors[rid] = 'missing record'
+            continue
+        try:
+            start, end = stamp(by_id[rid].get('start')), stamp(by_id[rid].get('end'))
+            require(end > start, 'invalid run interval')
+            intervals[rid] = (start, end)
+        except (Invalid, TypeError, AttributeError) as e:
+            errors[rid] = str(e)
+            unknown_interval = True
             continue
         try:
             # File names come only from the recompiled manifest, never the record.
@@ -223,10 +237,11 @@ def verify(manifest, records, raw_dir):
                 parsed = json.loads(raw)
                 if isinstance(parsed, dict) and isinstance(parsed.get('jobs'), list):
                     obs['observed_jobs'] = [{'jobname': j.get('jobname'), 'error': j.get('error'),
+                                             'total_err': j.get('total_err'), 'first_error': j.get('first_error'),
                                              'settings': j.get('job options')} for j in parsed['jobs'] if isinstance(j, dict)]
             except (ValueError, UnicodeDecodeError, RecursionError):
                 pass
-            values[rid], intervals[rid] = check_run(run, manifest['config'], by_id[rid], raw, raw_dir)
+            values[rid], _ = check_run(run, manifest['config'], by_id[rid], raw, raw_dir)
         except (Invalid, OSError, TypeError, KeyError, AttributeError) as e:
             errors[rid] = str(e)
     # Runs may not overlap anywhere in the experiment, including across cells.
@@ -236,6 +251,17 @@ def verify(manifest, records, raw_dir):
             if other_start >= end:
                 break
             errors[rid] = errors[other] = 'overlapping runs'
+    # Every supplied interval participates, even if its fio data is invalid.
+    # A missing or unparseable interval cannot establish non-overlap at all.
+    if unknown_interval:
+        for rid in values:
+            errors[rid] = 'another supplied run has unknown timing'
+    present = [r['id'] for r in manifest['runs'] if r['id'] in intervals]
+    for i, rid in enumerate(present):
+        for other in present[i+1:]:
+            if intervals[rid][1] > intervals[other][0]:
+                errors.setdefault(rid, 'manifest run order mismatch')
+                errors.setdefault(other, 'manifest run order mismatch')
     for rid in errors:
         values.pop(rid, None)
     pairs = []
