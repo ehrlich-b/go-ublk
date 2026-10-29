@@ -53,3 +53,62 @@ values and paired ratios with dispersion; identify outliers and missing cells.
 No result is valid if fio reports errors, the target changes, runs overlap, or
 settings differ. Run data integrity checks before and after the timed matrix;
 a performance result does not establish crash durability or recovery behavior.
+
+## Offline manifest and evidence checking
+
+`benchmarks/paired.py` is a standard-library-only compiler and verifier. It
+never runs a workload or provisions a guest. `python3 -B benchmarks/paired.py
+demo` prints a small **synthetic** manifest with `measured: false` and an empty
+`real_measurements` list. It is not a performance result. Save that output
+outside the checkout to use its `manifest.config` as a schema example; replace
+all synthetic declarations with independently recorded facts before compiling:
+
+```
+python3 -B benchmarks/paired.py compile /outside/config.json > /outside/manifest.json
+python3 -B benchmarks/paired.py verify /outside/manifest.json /outside/records.json /outside/raw > /outside/report.json
+```
+
+The compiler expands the matrix in plan order, with five repeats maximum and
+1,120 runs maximum; subsets and explicit unsupported `[queues, depth, rw,
+block_bytes]` cells are permitted. Ranges are equal, aligned and nonoverlapping.
+Each command description is inert data, with a disposable-device placeholder;
+it is not a complete executable fio command. Server `settings`, device and
+backing identities, common kernel, configuration hash, environment, fio
+version, copy mode and CPU placement are declarations, not automatic discovery.
+Choose identities that uniquely identify the actual disposable targets and the
+fully populated backing files; the two backing identities must differ. Confirm
+that the declared common copy mode and server settings actually match. The
+compiler cannot prove that assertions about a guest or storage are true.
+
+An operator separately owns guest setup, verifies the pinned revisions, guest,
+storage, flags, disjoint placement and supported modes, and constructs actual
+fio jobs from the descriptions. Use one explicitly named job per worker with
+its own offset and size, and preserve fio JSON+ with job options and latency
+percentiles. Verify devices and data before and after each timed run. The
+operator must preserve independent provisioning, initialization, correctness,
+teardown and fio logs and hashes outside the checkout. Do not perform that
+workflow on the development host. Kernel, release, device correctness and
+performance remain on HOLD pending separate guest evidence and review.
+
+`records.json` is an array, one entry per supplied run. Each entry carries
+`run_id`, `raw_identity`, `raw_sha256`, `source`, `device_identity`,
+`backing_identity`, server `settings`, `exit_code`, `synthetic` (boolean), and
+timezone-qualified ISO `start` and `end`. `observed_provenance` must contain
+exactly the declared `kernel`, `kernel_config_sha256`, `environment`,
+`fio_version`, `copy_mode`, and `placement`. Missing or unknown declarations
+are invalid. `correctness` contains `before` and `after`, each with `identity`
+and SHA-256 of a separate JSON receipt. The receipt filename must be
+`<run_id>.<before|after>.receipt.json`; the receipt contains `run_id`, `phase`,
+`timestamp`, `passed: true`, and `device_identity`. Before/after timestamps
+must bracket the run. Hash and preserve the original files; a receipt is an
+operator assertion and is not independently proof of correctness. The raw fio
+file is `<run_id>.json`. All files are read from the specified raw directory.
+
+The checker re-expands the manifest, checks hashes, sources, identities,
+provenance, receipts, exit/job errors, job count/order and settings, timing and
+fio percentiles. It reports missing and invalid runs and refuses their paired
+ratios. It normalizes bandwidth to bytes/sec and latency to nanoseconds, keeps
+per-job observations and aggregates IOPS and bandwidth; ratios are go-ublk /
+ublksrv for each supplied validated pair. Records labelled synthetic remain
+labelled synthetic. The report is not an audit of the truth of operator-supplied
+metadata, a full statistical analysis, or a substitute for independent review.
