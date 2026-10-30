@@ -19,7 +19,8 @@
 //
 // # Lifecycle
 //
-// [Create] adds and configures a device, [Device.Start] starts serving it,
+// [Create] and [CreateContext] add and configure a device; the latter accepts
+// a context for creation. [Device.Start] starts serving it,
 // [Device.Stop] stops it after draining in-flight I/O, and [Device.Close]
 // deletes it. [CreateAndServe] combines the first two and ties the device to
 // a context. [Device.Done] and [Device.Err] report when and why serving ended.
