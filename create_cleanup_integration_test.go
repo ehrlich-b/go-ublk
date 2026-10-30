@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/binary"
 	"errors"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"syscall"
@@ -12,6 +13,7 @@ import (
 	"unsafe"
 
 	"github.com/ehrlich-b/go-ublk/internal/ctrl"
+	"github.com/ehrlich-b/go-ublk/internal/logging"
 	"github.com/ehrlich-b/go-ublk/internal/uapi"
 	"github.com/ehrlich-b/go-ublk/internal/uring"
 )
@@ -45,6 +47,7 @@ type cleanupLedger struct {
 	probeEntered, probeRelease             chan struct{}
 	probeCount                             atomic.Int32
 	cleanupTimeout                         time.Duration
+	probeAbandoned                         chan struct{}
 }
 type cleanupRing struct {
 	uring.Ring
@@ -107,6 +110,19 @@ func (l *cleanupLedger) snapshot() (int, int, int, int, int) {
 	defer l.mu.Unlock()
 	return l.devices, l.dels, l.sets, l.created, l.released
 }
+
+type probeLogBarrier struct {
+	ch   chan struct{}
+	once sync.Once
+}
+
+func (b *probeLogBarrier) Write(p []byte) (int, error) {
+	if strings.Contains(string(p), "control command abandoned by context") && strings.Contains(string(p), "op=GET_DEV_INFO") {
+		b.once.Do(func() { close(b.ch) })
+	}
+	return len(p), nil
+}
+
 func (l *cleanupLedger) setup(t *testing.T) {
 	t.Helper()
 	old := createCreationController
@@ -115,12 +131,16 @@ func (l *cleanupLedger) setup(t *testing.T) {
 		if timeout == 0 {
 			timeout = 30 * time.Second
 		}
-		return ctrl.NewFakeController(func() (uring.Ring, error) {
+		c, err := ctrl.NewFakeController(func() (uring.Ring, error) {
 			l.mu.Lock()
 			l.created++
 			l.mu.Unlock()
 			return &cleanupRing{ledger: l}, nil
 		}, func() { l.mu.Lock(); l.released++; l.mu.Unlock() }, timeout)
+		if err == nil && l.probeAbandoned != nil {
+			c.SetLogger(logging.NewLogger(&logging.Config{Level: logging.LevelWarn, Output: &probeLogBarrier{ch: l.probeAbandoned}}))
+		}
+		return c, err
 	}
 	t.Cleanup(func() { createCreationController = old })
 }
@@ -337,7 +357,7 @@ func TestCreateCleanupUnknownOutcome(t *testing.T) {
 
 // A delayed, unreaped privilege probe must not strand the public receipt.
 func TestCreateCleanupDelayedUnknownProbeCanRetry(t *testing.T) {
-	l := &cleanupLedger{blocked: uapi.UBLK_U_CMD_ADD_DEV, entered: make(chan struct{}), release: make(chan struct{}), probeEntered: make(chan struct{}), probeRelease: make(chan struct{}), cleanupTimeout: 20 * time.Millisecond}
+	l := &cleanupLedger{blocked: uapi.UBLK_U_CMD_ADD_DEV, entered: make(chan struct{}), release: make(chan struct{}), probeEntered: make(chan struct{}), probeRelease: make(chan struct{}), probeAbandoned: make(chan struct{}), cleanupTimeout: 20 * time.Millisecond}
 	l.setup(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	result := make(chan error, 1)
@@ -347,7 +367,7 @@ func TestCreateCleanupDelayedUnknownProbeCanRetry(t *testing.T) {
 	c := receipt(t, <-result)
 	close(l.release)
 	awaitEvent(t, l.probeEntered)
-	time.Sleep(50 * time.Millisecond)
+	awaitEvent(t, l.probeAbandoned)
 	close(l.probeRelease)
 	r := awaitReceipt(t, c)
 	if r.State != CreationCleanupFailed || !errors.Is(r.Err, context.DeadlineExceeded) {

@@ -1049,5 +1049,11 @@
     "sha256": "8c214225bd3d38801561bd712c3138164bccc1e3a85b0e3c02c16d30f662c8e7",
     "role": "maintenance",
     "reason": "Device-free oracle maintenance commands; not run by the documentation check."
+  },
+  "benchmarks/ublksrv-comparison.md:1": {
+    "language": "",
+    "sha256": "bb1756ad7837ff59a1c6cdadf3d832d69d1ab58312b9efbeb911827893cac53b",
+    "role": "maintenance",
+    "reason": "Example uses placeholder paths and requires a supplied manifest and recorded workload evidence."
   }
 }

@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/ehrlich-b/go-ublk/internal/ctrl"
 	"github.com/ehrlich-b/go-ublk/internal/queue"
 	"github.com/ehrlich-b/go-ublk/internal/uring"
 )
@@ -743,4 +744,48 @@ func TestStartContextAutoCloseLateReleaseFailure(t *testing.T) {
 		t.Fatal("cleanup failure lost")
 	}
 	assertCounts(t, l, map[string]int{"queue-close": 1, "delete": 1})
+}
+
+// A prerequisite probe is not the lifecycle mutation, even if its transport
+// is unreaped or still in flight.
+func TestStartContextProbeFailureDoesNotHoldMutation(t *testing.T) {
+	for _, cause := range []error{uring.ErrCtrlTimeout, &fixturePending{done: make(chan struct{}), cause: context.DeadlineExceeded}} {
+		t.Run(fmt.Sprintf("%T", cause), func(t *testing.T) {
+			d, c, _, l := fixture()
+			c.start = func(context.Context) error { return &ctrl.ProbeError{Err: cause} }
+			if err := d.Start(context.Background()); !errors.Is(err, cause) {
+				t.Fatalf("start: %v", err)
+			}
+			if d.startHold {
+				t.Fatal("probe retained START ownership")
+			}
+			if err := d.Close(); err != nil {
+				t.Fatalf("close: %v", err)
+			}
+			assertCounts(t, l, map[string]int{"queue-close": 1, "stop": 0, "delete": 1})
+		})
+	}
+}
+
+func TestStartContextStopProbeFailureCanRetry(t *testing.T) {
+	for _, cause := range []error{uring.ErrCtrlTimeout, &fixturePending{done: make(chan struct{}), cause: context.DeadlineExceeded}} {
+		t.Run(fmt.Sprintf("%T", cause), func(t *testing.T) {
+			d, c, _, l := fixture()
+			ctx, cancel := context.WithCancel(context.Background())
+			c.start = func(context.Context) error { cancel(); return nil }
+			c.stop = func(context.Context) error { return &ctrl.ProbeError{Err: cause} }
+			if err := d.Start(ctx); !errors.Is(err, cause) {
+				t.Fatalf("start cleanup: %v", err)
+			}
+			if d.startHold || !d.startNeedsStop {
+				t.Fatal("probe retained STOP ownership or lost retry")
+			}
+			assertCounts(t, l, map[string]int{"stop": 1, "queue-close": 0, "delete": 0})
+			c.stop = nil
+			if err := d.Close(); !errors.Is(err, cause) {
+				t.Fatalf("close must retain cleanup error: %v", err)
+			}
+			assertCounts(t, l, map[string]int{"stop": 2, "queue-close": 1, "delete": 1})
+		})
+	}
 }

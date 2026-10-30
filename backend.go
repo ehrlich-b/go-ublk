@@ -967,7 +967,15 @@ func (d *Device) Start(ctx context.Context) error {
 			Result() error
 		}
 		var flight *ctrl.InFlightError
-		if errors.As(err, &pending) && (!errors.As(err, &flight) || flight.Op == "START_DEV") {
+		var probe *ctrl.ProbeError
+		if errors.As(err, &probe) {
+			d.startCause = err
+			cleanupErr := d.abandonQueues()
+			if cleanupErr != nil {
+				d.retainStart()
+			}
+			err = errors.Join(err, cleanupErr)
+		} else if errors.As(err, &pending) && (!errors.As(err, &flight) || flight.Op == "START_DEV") {
 			d.startFailed = true
 			d.startHold = true
 			d.startCause = err
@@ -1099,7 +1107,10 @@ func (d *Device) cleanupStarted() (result error) {
 			Result() error
 		}
 		var flight *ctrl.InFlightError
-		if errors.As(err, &p) && (!errors.As(err, &flight) || flight.Op == stopOp) {
+		var probe *ctrl.ProbeError
+		if errors.As(err, &probe) {
+			// The STOP was never submitted; leave it retryable.
+		} else if errors.As(err, &p) && (!errors.As(err, &flight) || flight.Op == stopOp) {
 			d.startHold = true
 			token := &startCompletion{}
 			d.stopPending = token
