@@ -55,9 +55,10 @@ That's it. Five methods, and you have a block device.
 
 ### DiscardBackend — wired
 
-Handle TRIM/discard operations (useful for SSDs and sparse files). Implementing
-it is also what makes the device advertise discard support at all: without it,
-`discard_max_bytes` is 0 and `blkdiscard` reports "operation not supported".
+When the kernel sends a TRIM/discard request, `Discard` makes the byte range
+available for reuse, either by deallocating it or marking it unused. Implementing
+this interface advertises discard support for the backend adapter; without it,
+discard is unsupported unless zero-copy is enabled.
 
 **Unrun implementation sketch.** Storage logic is omitted; this is not a complete backend.
 
@@ -70,9 +71,10 @@ func (b *MyBackend) Discard(offset, length int64) error {
 
 ### WriteZeroesBackend — wired
 
-Zero a range without transferring a buffer of zeros, and likewise what makes the
-device advertise `write_zeroes_max_bytes` at all. Unlike discard, this one is not
-advisory: the range must actually read back as zeros afterwards.
+When the kernel sends a write-zeroes request, `WriteZeroes` must make the byte
+range read back as zeros without requiring a transferred zero buffer. Implementing
+this interface advertises write-zeroes support for the backend adapter; zero-copy
+also advertises it.
 
 **Unrun implementation sketch.** Storage logic is omitted; this is not a complete backend.
 
@@ -83,8 +85,43 @@ func (b *MyBackend) WriteZeroes(offset, length int64) error {
 }
 ```
 
-Those two are the complete set. `Read`, `Write` and `Flush` come from `Backend`
-itself; the I/O loop dispatches exactly these five operations.
+### FUABackend
+
+With `EnableFUA`, the kernel can send FUA writes, for example for `O_DSYNC` or
+a filesystem journal. `WriteAtFUA` must make that write durable before returning,
+without flushing other writes.
+
+### ZeroCopyBackend
+
+With `EnableZeroCopy` (kernel 6.15+), requests are served directly against a
+linear file or block device using in-kernel data transfer. `ZeroCopyFile` must
+provide a file descriptor and base offset such that the file spans at least
+`base + Size()` bytes. The file handles reads, writes, flush, discard and
+write-zeroes; `ReadAt`, `WriteAt` and `Flush` are not called.
+
+### IntegrityBackend
+
+With `DeviceParams.Integrity`, reads and writes can carry integrity metadata.
+The backend must store and return metadata at the same offset, with `MetadataSize`
+bytes per `IntervalSize` bytes of data. Return all `0xff` for unwritten blocks
+(the T10 escape value), and make both data and metadata durable on `Flush`.
+
+### IntegrityFUABackend
+
+For FUA writes carrying integrity metadata, implement `IntegrityFUABackend` to
+make both data and metadata durable before returning; otherwise the adapter
+rejects such requests. A nil metadata slice means the data must be durable and
+existing metadata must remain unchanged. Do not retain either slice; calls may
+be concurrent, and interrupted writes need not be atomic.
+
+### Raw Handler
+
+Use a `Handler` (or `HandlerFunc`) instead of a `Backend` when you need raw
+requests, flags, asynchronous completion, or operations outside the backend
+adapter, such as zoned operations. Set `DeviceParams.Handler` and a positive
+size. Each request and its data remain valid only until completion; call exactly
+one completion method per request, even when completing asynchronously. Handlers
+may be called concurrently unless inline dispatch is enabled.
 
 ## Durability
 
