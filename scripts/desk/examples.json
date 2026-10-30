@@ -30,25 +30,6 @@
     "role": "guest",
     "reason": "Guest/kernel operational recipe (may mix build and VM commands); UNRUN, no syntax check counts as execution."
   },
-  "README.md:1": {
-    "language": "go",
-    "sha256": "6f5bb56f2f9233431332304217a6bf46f4f90554cfaff2b548f8c8886c599496",
-    "role": "kernel",
-    "reason": "Complete server creates a kernel device; compile only, main is UNRUN.",
-    "compile": true
-  },
-  "README.md:2": {
-    "language": "sh",
-    "sha256": "dd68948df790c17155f771a13352c0c66a5bfbca08d7a19d665b1fd1a583e0ad",
-    "role": "guest",
-    "reason": "Guest/kernel operational recipe (may mix build and VM commands); UNRUN, no syntax check counts as execution."
-  },
-  "README.md:3": {
-    "language": "go",
-    "sha256": "91fa815353cd54a14d95b21584867282bb45b03ee049f9918cdf065e86c32b97",
-    "role": "kernel",
-    "reason": "Device lifecycle/recovery excerpt requires a kernel device and application context. UNRUN."
-  },
   "STYLE.md:1": {
     "language": "go",
     "sha256": "7e6f94a9745f881f48a160ce320d6589fee00f46e9aeb52bcbc98b547100021f",
@@ -1026,12 +1007,6 @@
     "role": "maintenance",
     "reason": "Packet audit recipe requires an existing packet and new output path; packet audit controls preserve real pending packets as HOLD."
   },
-  "README.md:4": {
-    "language": "go",
-    "sha256": "fde431b13533c84bc87050f05c62360f45efe3ac653a30a6a496416217fa08cf",
-    "role": "illustration",
-    "reason": "Creation and cleanup excerpt compiled and tested by scripts/docs/check-create-context.py; serving requires a device and is UNRUN."
-  },
   "test/oracles/README.md:1": {
     "language": "",
     "sha256": "ce8f7c27754d2a71957929d3e81ad0eb1b85334807a32a8b83c8e1bcd2d37aee",
@@ -1055,5 +1030,30 @@
     "sha256": "bb1756ad7837ff59a1c6cdadf3d832d69d1ab58312b9efbeb911827893cac53b",
     "role": "maintenance",
     "reason": "Example uses placeholder paths and requires a supplied manifest and recorded workload evidence."
+  },
+  "docs/PREVIOUS_README.md:1": {
+    "language": "go",
+    "sha256": "389b8b49479f653c851c9817b78805fcb3ca03e746408489a5f248a70247a58e",
+    "role": "kernel",
+    "reason": "Complete server creates a kernel device; compile only, main is UNRUN.",
+    "compile": true
+  },
+  "docs/PREVIOUS_README.md:2": {
+    "language": "sh",
+    "sha256": "dd68948df790c17155f771a13352c0c66a5bfbca08d7a19d665b1fd1a583e0ad",
+    "role": "guest",
+    "reason": "Guest/kernel operational recipe (may mix build and VM commands); UNRUN, no syntax check counts as execution."
+  },
+  "docs/PREVIOUS_README.md:3": {
+    "language": "go",
+    "sha256": "91fa815353cd54a14d95b21584867282bb45b03ee049f9918cdf065e86c32b97",
+    "role": "kernel",
+    "reason": "Device lifecycle/recovery excerpt requires a kernel device and application context. UNRUN."
+  },
+  "README.md:1": {
+    "language": "sh",
+    "sha256": "bca4f1a7a54fc265ca29aae78563ba575fe34801b367d31c7069fb3663da0fd4",
+    "role": "network",
+    "reason": "Quick start begins with public network source acquisition; UNRUN by the offline check. The snapshot playground is checked separately."
   }
 }

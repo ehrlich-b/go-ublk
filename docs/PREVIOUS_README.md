@@ -3,7 +3,7 @@
 For device-free source checks and fresh consumer/demo verification, run
 `nice -n 10 python3 -B scripts/offline_acceptance.py --output ../offline-evidence-001`
 or `make offline-acceptance OFFLINE_OUT=../offline-evidence-001` from a clean
-committed checkout. See [offline acceptance](docs/OFFLINE_ACCEPTANCE.md)
+committed checkout. See [offline acceptance](OFFLINE_ACCEPTANCE.md)
 for prerequisites, retained evidence and outstanding release/kernel/durability gates.
 
 A Go library for building Linux block devices in userspace with
@@ -119,12 +119,12 @@ ids, _ := ublk.FindDevices(myTag)
 dev, err := ublk.Recover(ctx, ids[0], ublk.DefaultParams(backend), nil)
 ```
 
-The [examples](examples/) are complete servers on the public API: `ublk-mem` (RAM,
+The [examples](../examples/) are complete servers on the public API: `ublk-mem` (RAM,
 optionally compressed) and `ublk-loop` (a file, with `-zero-copy` and
-`-recovery`), plus [systemd units](examples/systemd/) that keep the device and its
+`-recovery`), plus [systemd units](../examples/systemd/) that keep the device and its
 mount across crashes and upgrades.
 
-For an offline playground, [time-travel RAM](examples/ublk-snapshot/) freezes a
+For an offline playground, [time-travel RAM](../examples/ublk-snapshot/) freezes a
 16 MiB disk, forks two writable histories and shows their colored block diffs
 and page-sharing counters. Run `make demo-snapshots`, then open
 `build/snapshots/diff.html`. It needs no ublk device or privileges; all disk
@@ -136,7 +136,7 @@ contents are ephemeral.
   newer kernels and are reported by `ublk.Probe()`. Some distributions disable
   io_uring by default (`kernel.io_uring_disabled` on RHEL 10).
 - Root or `CAP_SYS_ADMIN`, or unprivileged devices with the udev rule in
-  [`examples/ublk-chown`](examples/ublk-chown/).
+  [`examples/ublk-chown`](../examples/ublk-chown/).
 - Go 1.25.
 
 ## Testing
@@ -144,13 +144,13 @@ contents are ephemeral.
 Try the compressed RAM backend without a device or root: `make demo-compression`.
 Open `build/compression-demo/index.html` for the interactive chunk map; the adjacent
 JSON records shadow verification, payload, allocation and backend timing.
-See the [offline compression lab](examples/README.md#compression-lab--offline-without-root).
+See the [offline compression lab](../examples/README.md#compression-lab--offline-without-root).
 
 Unit tests run anywhere Linux runs (`make test-unit`, `make test-race`), including
 a fake-kernel model of the ublk driver that the queue engine is tested and fuzzed
 against (`make test-uapi-fuzz`). `ublk-suite` (`make suite`) is a real-kernel
 conformance suite — data integrity, every feature, crash recovery, teardown under
-load, chaos — and the [kernel matrix](test/matrix/) boots it under dozens of
+load, chaos — and the [kernel matrix](../test/matrix/) boots it under dozens of
 mainline and distribution kernels. Results are on the
 [compatibility page](https://ublk.ehrlich.dev/reference/matrix/).
 
