@@ -59,3 +59,35 @@ func TestBackendWriteZeroesLegacyObserver(t *testing.T) {
 		t.Fatalf("legacy observer: %+v", o)
 	}
 }
+
+// embeddedObserver represents existing observers that override only the events they need.
+type embeddedObserver struct {
+	ublk.NoOpObserver
+	writes []struct {
+		bytes   uint64
+		success bool
+	}
+}
+
+func (o *embeddedObserver) ObserveWrite(n, _ uint64, ok bool) {
+	o.writes = append(o.writes, struct {
+		bytes   uint64
+		success bool
+	}{n, ok})
+}
+
+func TestBackendWriteZeroesEmbeddedObserver(t *testing.T) {
+	o := &embeddedObserver{}
+	var _ ublk.Observer = o
+	b := &zeroBackend{}
+	h := queue.BackendHandler(b, o)
+	h.HandleRequest(queue.RequestForAdapterTest(queue.OpWrite, 7, make([]byte, 7)))
+	h.HandleRequest(queue.RequestForAdapterTest(queue.OpWriteZeroes, 1024, nil))
+	b.err = syscall.EIO
+	h.HandleRequest(queue.RequestForAdapterTest(queue.OpWriteZeroes, 2048, nil))
+	if len(o.writes) != 3 || o.writes[0].bytes != 7 || !o.writes[0].success ||
+		o.writes[1].bytes != 1024 || !o.writes[1].success ||
+		o.writes[2].bytes != 2048 || o.writes[2].success {
+		t.Fatalf("write callbacks: %+v", o.writes)
+	}
+}

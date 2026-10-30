@@ -441,12 +441,11 @@ type WriteZeroesObserver interface {
 // NoOpObserver is a no-op implementation of Observer
 type NoOpObserver struct{}
 
-func (NoOpObserver) ObserveRead(uint64, uint64, bool)        {}
-func (NoOpObserver) ObserveWrite(uint64, uint64, bool)       {}
-func (NoOpObserver) ObserveWriteZeroes(uint64, uint64, bool) {}
-func (NoOpObserver) ObserveDiscard(uint64, uint64, bool)     {}
-func (NoOpObserver) ObserveFlush(uint64, bool)               {}
-func (NoOpObserver) ObserveQueueDepth(uint32)                {}
+func (NoOpObserver) ObserveRead(uint64, uint64, bool)    {}
+func (NoOpObserver) ObserveWrite(uint64, uint64, bool)   {}
+func (NoOpObserver) ObserveDiscard(uint64, uint64, bool) {}
+func (NoOpObserver) ObserveFlush(uint64, bool)           {}
+func (NoOpObserver) ObserveQueueDepth(uint32)            {}
 
 // MetricsObserver implements Observer using the built-in Metrics
 type MetricsObserver struct {
@@ -487,4 +486,3 @@ var _ Observer = (*MetricsObserver)(nil)
 var _ Observer = (*NoOpObserver)(nil)
 
 var _ WriteZeroesObserver = (*MetricsObserver)(nil)
-var _ WriteZeroesObserver = (*NoOpObserver)(nil)
