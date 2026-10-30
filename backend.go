@@ -88,7 +88,8 @@ type DeviceParams struct {
 	Handler Handler
 
 	// Size is the device size in bytes. Required with Handler; with a Backend,
-	// zero means Backend.Size().
+	// zero means Backend.Size(). A positive size may expose a prefix of the
+	// backend but must not exceed Backend.Size(). Negative sizes are invalid.
 	Size int64
 
 	// Device configuration
@@ -181,8 +182,9 @@ type DeviceParams struct {
 	VolatileCache bool // Device has volatile cache
 	// EnableFUA advertises Force Unit Access. It is honored only with a
 	// Handler (which must act on FlagFUA) or a backend implementing
-	// FUABackend; with a plain Backend it is ignored and the block layer
-	// emulates FUA with a flush instead. Requires VolatileCache.
+	// FUABackend, or IntegrityFUABackend for an integrity device; otherwise
+	// it is ignored and the block layer emulates FUA with a flush instead.
+	// Requires VolatileCache. Recover uses the existing device attribute.
 	EnableFUA bool
 
 	// Discard parameters (only used if backend implements DiscardBackend)
@@ -310,6 +312,14 @@ func validateParams(params *DeviceParams) error {
 		return fmt.Errorf("Backend is nil")
 	case params.Backend != nil && params.Handler != nil:
 		return fmt.Errorf("set Backend or Handler, not both")
+	}
+	if params.Size < 0 {
+		return fmt.Errorf("Size is %d; must not be negative", params.Size)
+	}
+	if params.Backend != nil && params.Size > 0 {
+		if size := params.Backend.Size(); params.Size > size {
+			return fmt.Errorf("Size %d exceeds Backend.Size() %d", params.Size, size)
+		}
 	}
 	// The kernel requires 9 <= logical_bs_shift <= PAGE_SHIFT, i.e. a power of
 	// two from one sector up to one page.

@@ -29,13 +29,16 @@ import (
 // END_USER_RECOVERY, QUIESCE_DEV) honor ctx by returning *InFlightError;
 // see exec.
 
-// devRequest prepares a per-device request. Unprivileged devices
-// (UBLK_F_UNPRIVILEGED_DEV) require every command to carry the char-device
-// path (ublk_ctrl_uring_cmd_permission); privileged devices must not get one,
-// or the driver reads the path as the payload. Whether a device is
-// unprivileged is probed on every call with GET_DEV_INFO without a path —
-// success means privileged, EINVAL (missing dev_path_len) means
-// unprivileged — rather than cached, because device numbers are reused.
+// ProbeError means the prerequisite device-info probe failed and the requested
+// per-device command was not submitted. It preserves the probe's cause.
+type ProbeError struct{ Err error }
+
+func (e *ProbeError) Error() string { return e.Err.Error() }
+func (e *ProbeError) Unwrap() error { return e.Err }
+
+// devRequest probes the device's privilege on every call because device
+// numbers are reused. Only unprivileged commands carry a device path: for
+// privileged devices the driver would read it as the command payload.
 func (c *Controller) devRequest(ctx context.Context, req request) (request, error) {
 	unpriv, err := c.isUnprivileged(ctx, req.devID)
 	if err != nil {
@@ -43,7 +46,7 @@ func (c *Controller) devRequest(ctx context.Context, req request) (request, erro
 		if errors.As(err, &ce) {
 			err = ce.Err
 		}
-		return req, &Error{Op: req.name, DevID: req.devID, Err: err}
+		return req, &Error{Op: req.name, DevID: req.devID, Err: &ProbeError{Err: err}}
 	}
 	if unpriv {
 		req.devPath = uapi.UblkDevicePath(req.devID)
@@ -53,6 +56,11 @@ func (c *Controller) devRequest(ctx context.Context, req request) (request, erro
 
 func (c *Controller) isUnprivileged(ctx context.Context, devID uint32) (bool, error) {
 	_, err := c.getDevInfo(ctx, devID, false)
+	var pending *InFlightError
+	var commandErr *Error
+	if errors.As(err, &pending) || (errors.As(err, &commandErr) && commandErr.Unreaped) {
+		return false, err
+	}
 	switch {
 	case err == nil:
 		return false, nil
