@@ -25,7 +25,8 @@ the suspended GitHub origin accessible.
 The site section and its descendants return early HTML head metadata mapping
 `ublk.ehrlich.dev/go-ublk` to `https://gitlab.com/ehrlich-b/go-ublk.git` using
 Git. The normal documentation page also serves `?go-get=1`; no redirect to
-GitLab or separate server is needed. The HTTPS endpoint must be accessible
+GitLab or separate server is needed. Matching `go-source` metadata links
+directories, files and line numbers to GitLab's main branch. The HTTPS endpoint must be accessible
 without login. The source link remains visible to human readers.
 
 Build with `make site`, then run `python3 site/check-links.py site/public`

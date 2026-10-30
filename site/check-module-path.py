@@ -6,6 +6,7 @@ import sys
 
 MODULE = "ublk.ehrlich.dev/go-ublk"
 REPO = "https://gitlab.com/ehrlich-b/go-ublk"
+SOURCE = f"{MODULE} {REPO} {REPO}/-/tree/main{{/dir}} {REPO}/-/blob/main{{/dir}}/{{file}}#L{{line}}"
 
 
 class Page(HTMLParser):
@@ -14,6 +15,7 @@ class Page(HTMLParser):
         self.head = False
         self.raw_seen = False
         self.imports = []
+        self.sources = []
         self.link = None
         self.gitlab_visible = False
 
@@ -23,9 +25,11 @@ class Page(HTMLParser):
             self.head = True
         if self.head and tag in {"script", "style"}:
             self.raw_seen = True
-        if tag == "meta" and attrs.get("name") == "go-import":
-            assert self.head and not self.raw_seen, "go-import must precede raw script/style in head"
-            self.imports.append(attrs.get("content"))
+        if tag == "meta" and attrs.get("name") in {"go-import", "go-source"}:
+            name = attrs["name"]
+            assert self.head and not self.raw_seen, f"{name} must precede raw script/style in head"
+            values = self.imports if name == "go-import" else self.sources
+            values.append(attrs.get("content"))
         if tag == "a":
             self.link = attrs.get("href")
 
@@ -51,6 +55,8 @@ def main():
         relative = path.relative_to(root)
         expected = [f"{MODULE} git {REPO}.git"] if relative.parts[0] == "go-ublk" else []
         assert page.imports == expected, f"{relative}: wrong go-import metadata {page.imports}"
+        expected_sources = [SOURCE] if expected else []
+        assert page.sources == expected_sources, f"{relative}: wrong go-source metadata {page.sources}"
         assert page.gitlab_visible, f"{relative}: no visible GitLab source link"
         checked += bool(expected)
     assert checked > 1, "missing descendant discovery coverage"
