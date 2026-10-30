@@ -359,3 +359,50 @@ func TestAddCleanupTimeoutCauseTakesPrecedence(t *testing.T) {
 		t.Fatal("unreaped command storage unmapped")
 	}
 }
+
+// A lost privilege probe is read-only; no DEL was submitted and retry is safe.
+func TestAddCleanupDelayedUnknownProbeCanRetry(t *testing.T) {
+	k := newFakeKernel()
+	addEntered, addRelease := make(chan struct{}), make(chan struct{})
+	probeEntered, probeRelease := make(chan struct{}), make(chan struct{})
+	ring := k.ring()
+	inner := ring.submit
+	var probes atomic.Int32
+	ring.submit = func(op uint32, cmd *uapi.UblksrvCtrlCmd) (uring.Result, error) {
+		if op == uapi.UBLK_U_CMD_ADD_DEV {
+			close(addEntered)
+			<-addRelease
+		}
+		if op == uapi.UBLK_U_CMD_GET_DEV_INFO && probes.Add(1) == 1 {
+			close(probeEntered)
+			<-probeRelease
+			return nil, uring.ErrCtrlTimeout
+		}
+		return inner(op, cmd)
+	}
+	c, _ := newTestControllerSlots(t, ring)
+	c.cleanupTimeout = 20 * time.Millisecond
+	f := startAbandonedAdd(t, c, addEntered)
+	_ = c.Close()
+	close(addRelease)
+	<-probeEntered
+	// The cleanup context must expire while the probe is still in flight.
+	time.Sleep(50 * time.Millisecond)
+	close(probeRelease)
+	r := awaitCleanup(t, f.Cleanup())
+	if r.State != CleanupFailed || !errors.Is(r.Err, context.DeadlineExceeded) {
+		t.Fatalf("probe should be retryable: %+v", r)
+	}
+	if n, d := ledger(k); n != 1 || d != 0 {
+		t.Fatalf("before retry: devices=%d DEL=%d", n, d)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	r, err := f.Cleanup().Retry(ctx)
+	if err != nil || r.State != CleanupDeleted {
+		t.Fatalf("retry: %+v %v", r, err)
+	}
+	if n, d := ledger(k); n != 0 || d != 1 {
+		t.Fatalf("after retry: devices=%d DEL=%d", n, d)
+	}
+}

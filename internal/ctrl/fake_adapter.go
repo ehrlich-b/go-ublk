@@ -3,12 +3,13 @@ package ctrl
 import (
 	"github.com/ehrlich-b/go-ublk/internal/uring"
 	"golang.org/x/sys/unix"
+	"time"
 )
 
 // NewFakeController constructs a controller with an injected transport and
 // real command-owned scratch pages. It is intended for device-free tests.
-func NewFakeController(factory func() (uring.Ring, error), released func()) (*Controller, error) {
-	return newController(func() (*slot, error) {
+func NewFakeController(factory func() (uring.Ring, error), released func(), cleanupTimeout ...time.Duration) (*Controller, error) {
+	c, err := newController(func() (*slot, error) {
 		ring, err := factory()
 		if err != nil {
 			return nil, err
@@ -26,4 +27,8 @@ func NewFakeController(factory func() (uring.Ring, error), released func()) (*Co
 			return err
 		}}, nil
 	})
+	if err == nil && len(cleanupTimeout) > 0 {
+		c.cleanupTimeout = cleanupTimeout[0]
+	}
+	return c, err
 }

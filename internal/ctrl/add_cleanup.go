@@ -123,7 +123,7 @@ func (a *AddCleanup) attempt() {
 		// means no second DEL is sent. A timed-out privilege probe did not
 		// submit DEL, so its completion only makes a retry safe.
 		<-flight.Done()
-		if flight.unknown {
+		if flight.Op == "DEL_DEV" && flight.unknown {
 			a.set(CleanupPending, flight.Result())
 			return
 		}

@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"testing"
 	"time"
@@ -41,6 +42,9 @@ type cleanupLedger struct {
 	failSet                                bool
 	failDel                                int
 	params                                 []byte
+	probeEntered, probeRelease             chan struct{}
+	probeCount                             atomic.Int32
+	cleanupTimeout                         time.Duration
 }
 type cleanupRing struct {
 	uring.Ring
@@ -53,6 +57,11 @@ func (r *cleanupRing) SubmitCtrlCmdContext(_ context.Context, op uint32, cmd *ua
 }
 func (r *cleanupRing) SubmitCtrlCmd(op uint32, cmd *uapi.UblksrvCtrlCmd, _ uint64) (uring.Result, error) {
 	l := r.ledger
+	if op == uapi.UBLK_U_CMD_GET_DEV_INFO && l.probeEntered != nil && l.probeCount.Add(1) == 1 {
+		close(l.probeEntered)
+		<-l.probeRelease
+		return nil, uring.ErrCtrlTimeout
+	}
 	if op == l.blocked {
 		close(l.entered)
 		<-l.release
@@ -102,12 +111,16 @@ func (l *cleanupLedger) setup(t *testing.T) {
 	t.Helper()
 	old := createCreationController
 	createCreationController = func() (creationController, error) {
+		timeout := l.cleanupTimeout
+		if timeout == 0 {
+			timeout = 30 * time.Second
+		}
 		return ctrl.NewFakeController(func() (uring.Ring, error) {
 			l.mu.Lock()
 			l.created++
 			l.mu.Unlock()
 			return &cleanupRing{ledger: l}, nil
-		}, func() { l.mu.Lock(); l.released++; l.mu.Unlock() })
+		}, func() { l.mu.Lock(); l.released++; l.mu.Unlock() }, timeout)
 	}
 	t.Cleanup(func() { createCreationController = old })
 }
@@ -319,5 +332,37 @@ func TestCreateCleanupUnknownOutcome(t *testing.T) {
 				t.Fatalf("unresolved ledger %d/%d resources %d/%d", n, d, a, b)
 			}
 		})
+	}
+}
+
+// A delayed, unreaped privilege probe must not strand the public receipt.
+func TestCreateCleanupDelayedUnknownProbeCanRetry(t *testing.T) {
+	l := &cleanupLedger{blocked: uapi.UBLK_U_CMD_ADD_DEV, entered: make(chan struct{}), release: make(chan struct{}), probeEntered: make(chan struct{}), probeRelease: make(chan struct{}), cleanupTimeout: 20 * time.Millisecond}
+	l.setup(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	result := make(chan error, 1)
+	go func() { _, err := CreateContext(ctx, DefaultParams(NewMockBackend(1<<20)), nil); result <- err }()
+	awaitEvent(t, l.entered)
+	cancel()
+	c := receipt(t, <-result)
+	close(l.release)
+	awaitEvent(t, l.probeEntered)
+	time.Sleep(50 * time.Millisecond)
+	close(l.probeRelease)
+	r := awaitReceipt(t, c)
+	if r.State != CreationCleanupFailed || !errors.Is(r.Err, context.DeadlineExceeded) {
+		t.Fatalf("probe: %+v", r)
+	}
+	if n, d, _, _, _ := l.snapshot(); n != 1 || d != 0 {
+		t.Fatalf("before retry: devices=%d DEL=%d", n, d)
+	}
+	retryCtx, stop := context.WithTimeout(context.Background(), 3*time.Second)
+	defer stop()
+	r, err := c.Retry(retryCtx)
+	if err != nil || r.State != CreationCleanupDeleted {
+		t.Fatalf("retry: %+v %v", r, err)
+	}
+	if n, d, _, a, b := l.snapshot(); n != 0 || d != 1 || a != b+1 {
+		t.Fatalf("after retry: devices=%d DEL=%d resources=%d/%d (one unreaped probe retained)", n, d, a, b)
 	}
 }
