@@ -44,6 +44,31 @@ def command(family):
             '-timeout=30s', '-json', '-run', '^' + family['test'] + '$', family['package']]
 
 
+def input_digest(contracts, path):
+    migrated = contracts.get('module_path_migration', {}).get('files', {})
+    return migrated.get(path, contracts['frozen_files'][path])
+
+
+def validate_frozen_files(contracts, blobs, retained):
+    migration = contracts.get('module_path_migration')
+    migrated = {}
+    if migration is not None:
+        require(migration['from'] == 'github.com/ehrlich-b/go-ublk' and
+                migration['to'] == 'ublk.ehrlich.dev/go-ublk', 'changed module migration')
+        migrated = migration['files']
+        require(set(migrated) <= set(contracts['frozen_files']), 'unknown migrated input')
+    for path, digest in contracts['frozen_files'].items():
+        original = retained[path]
+        require(sha(original) == digest, 'changed frozen registry')
+        if path in migrated:
+            require(path.endswith('.go'), 'migration requires Go input')
+            expected = original.replace(migration['from'].encode(), migration['to'].encode())
+            require(expected != original and sha(expected) == migrated[path],
+                    'changed migration registry')
+        if path != 'test/oracles/check.py':
+            require(sha(blobs[path]) == input_digest(contracts, path), 'changed frozen input ' + path)
+
+
 def validate_manifest(manifest, contracts, blobs):
     families = manifest.get('families', [])
     expected = {f['id']: f for f in contracts['families']}
@@ -65,8 +90,8 @@ def validate_manifest(manifest, contracts, blobs):
             require(f[key] == c[key], 'changed contract ' + key)
         source = c['independent_source'] if independent else c['source']
         require(f['source'] == source, 'changed contract source')
-        require(sha(blobs[source]) == contracts['frozen_files'][source], 'stale source hash')
-        require(sha(blobs[f['fixture']]) == contracts['frozen_files'][f['fixture']], 'stale oracle hash')
+        require(sha(blobs[source]) == input_digest(contracts, source), 'stale source hash')
+        require(sha(blobs[f['fixture']]) == input_digest(contracts, f['fixture']), 'stale oracle hash')
         if independent:
             require(f.get('source_sha256') == sha(blobs[source]), 'stale source hash')
             require(f.get('oracle_sha256') == sha(blobs[f['fixture']]), 'stale oracle hash')
@@ -172,11 +197,9 @@ def context(repo, manifest_path):
             require(c[key] == frozen_families[c['id']][key], 'changed frozen consumer')
         oracle = git(repo, 'show', PARENT + ':' + c['fixture']).decode()
         require(all(a in oracle for a in c['assertions']), 'unfrozen assertion')
-    for path, digest in contracts['frozen_files'].items():
-        require(sha(git(repo, 'show', contracts['source_commit'] + ':' + path)) == digest,
-                'changed frozen registry')
-        if path != 'test/oracles/check.py':
-            require(sha(blobs[path]) == digest, 'changed frozen input ' + path)
+    retained_blobs = {path: git(repo, 'show', contracts['source_commit'] + ':' + path)
+                      for path in contracts['frozen_files']}
+    validate_frozen_files(contracts, blobs, retained_blobs)
     manifest = json.loads(blobs[relative])
     independent = validate_manifest(manifest, contracts, blobs)
     binding = {'head': head, 'source_commit': contracts['source_commit'], 'base': contracts['base'],

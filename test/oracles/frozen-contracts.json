@@ -127,5 +127,16 @@
       "original_assertion": "oracle: stale CQE ",
       "independent_source": "internal/queue/engine.go"
     }
-  ]
+  ],
+  "module_path_migration": {
+    "from": "github.com/ehrlich-b/go-ublk",
+    "to": "ublk.ehrlich.dev/go-ublk",
+    "files": {
+      "internal/queue/oracle_traces_test.go": "f73a4b3f1e85e33797a3313a373983167c5f9c94c2fcbe4f7ef28b9d857b3ff5",
+      "examples/ublk-snapshot/backend.go": "f017fe34a548dca9443172e54a46a7e104aa16e641bd2c43848df4616338bf39",
+      "internal/queue/adapter.go": "5b0b12ee852754128f08d41e1c591e3718dbdbc2c8dd1bce09b2cc5df226c2d1",
+      "internal/queue/engine.go": "af169b6017834eebe150d31c131587b1e1e68f86e76fa2c39d05c1ddd33a34f5",
+      "internal/queue/request.go": "b596c23d1ae72196fc84078c76547ed2a98af2053b5b67d15b381b5eb8cd0ba5"
+    }
+  }
 }

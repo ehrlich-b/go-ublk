@@ -36,7 +36,10 @@ provider, kernel, release or performance claim follows from these checks.
 `independent-mutants.json` supplies eight separately derived semantic faults and
 one equivalent benign transformation per family. `frozen-contracts.json` pins the
 retained source commit, trace bytes, original manifest and original adapter hash.
-The production implementation and both trace files are unchanged. For each
+The original hashes remain historical provenance. The module path migration
+records separate current hashes for affected Go inputs; the adapter derives
+each from the retained bytes using only the declared import path substitution.
+It rejects semantic changes even if the current hash is updated to match. For each
 family the adapter runs the original, benign transformation and violating
 transformation in separate archived trees; only the declared assertion in the
 named fixture may kill the fault. Every attempted execution and failed result

@@ -26,7 +26,7 @@
         "before": "child := &snapshotBackend{store: v.store, pages: v.pages, frozen: frozen}",
         "after": "inherited := v.pages\n\tchild := &snapshotBackend{store: v.store, pages: inherited, frozen: frozen}"
       },
-      "source_sha256": "f06b1d052670a96a13c7e3d7f91b8d9e61bd33c9d35d7427fdf62261a36c1ad3",
+      "source_sha256": "f017fe34a548dca9443172e54a46a7e104aa16e641bd2c43848df4616338bf39",
       "oracle_sha256": "1f5e2706cfb453f2838175d3a93e5a400e47dbfbf14c5138a70eb131ec9f52d9"
     },
     {
@@ -46,7 +46,7 @@
         "before": "clear(next[within : within+n])",
         "after": "clear(next[within:][:n])"
       },
-      "source_sha256": "f06b1d052670a96a13c7e3d7f91b8d9e61bd33c9d35d7427fdf62261a36c1ad3",
+      "source_sha256": "f017fe34a548dca9443172e54a46a7e104aa16e641bd2c43848df4616338bf39",
       "oracle_sha256": "1f5e2706cfb453f2838175d3a93e5a400e47dbfbf14c5138a70eb131ec9f52d9"
     },
     {
@@ -66,7 +66,7 @@
         "before": "length <= diskSize-offset",
         "after": "offset <= diskSize-length"
       },
-      "source_sha256": "f06b1d052670a96a13c7e3d7f91b8d9e61bd33c9d35d7427fdf62261a36c1ad3",
+      "source_sha256": "f017fe34a548dca9443172e54a46a7e104aa16e641bd2c43848df4616338bf39",
       "oracle_sha256": "1f5e2706cfb453f2838175d3a93e5a400e47dbfbf14c5138a70eb131ec9f52d9"
     },
     {
@@ -86,8 +86,8 @@
         "before": "writeResultError(n, len(r.Data), werr)",
         "after": "writeResultError(n, len(r.Data[:]), werr)"
       },
-      "source_sha256": "3f75b7798df160e694950462d0f3fce742ac33bd897188a0f5ce04d6e6991539",
-      "oracle_sha256": "1222e1b5e049d69e6a0880caa214af58b8cdff407a13ce6e6396be78cd55b3b0"
+      "source_sha256": "5b0b12ee852754128f08d41e1c591e3718dbdbc2c8dd1bce09b2cc5df226c2d1",
+      "oracle_sha256": "f73a4b3f1e85e33797a3313a373983167c5f9c94c2fcbe4f7ef28b9d857b3ff5"
     },
     {
       "id": "completion-counts",
@@ -106,8 +106,8 @@
         "before": "n < 0 || int64(n) > r.Length",
         "after": "n < 0 || r.Length < int64(n)"
       },
-      "source_sha256": "af762f89b1af4c64e254a6b82a6e3c19a5b03c7efa25f7a490506a97bfb52141",
-      "oracle_sha256": "1222e1b5e049d69e6a0880caa214af58b8cdff407a13ce6e6396be78cd55b3b0"
+      "source_sha256": "b596c23d1ae72196fc84078c76547ed2a98af2053b5b67d15b381b5eb8cd0ba5",
+      "oracle_sha256": "f73a4b3f1e85e33797a3313a373983167c5f9c94c2fcbe4f7ef28b9d857b3ff5"
     },
     {
       "id": "cancellation",
@@ -126,8 +126,8 @@
         "before": "e.tags[i] = tagAborted\n\t\te.live--",
         "after": "e.tags[i] = tagAborted\n\t\te.live -= 1"
       },
-      "source_sha256": "1d97a87378fc59ffe0a0ae45313f43e04aa00afc4642fb1297b659c4588f34a0",
-      "oracle_sha256": "1222e1b5e049d69e6a0880caa214af58b8cdff407a13ce6e6396be78cd55b3b0"
+      "source_sha256": "af169b6017834eebe150d31c131587b1e1e68f86e76fa2c39d05c1ddd33a34f5",
+      "oracle_sha256": "f73a4b3f1e85e33797a3313a373983167c5f9c94c2fcbe4f7ef28b9d857b3ff5"
     },
     {
       "id": "request-ownership",
@@ -146,8 +146,8 @@
         "before": "d := e.descriptor(tag)",
         "after": "descriptorTag := tag\n\td := e.descriptor(descriptorTag)"
       },
-      "source_sha256": "1d97a87378fc59ffe0a0ae45313f43e04aa00afc4642fb1297b659c4588f34a0",
-      "oracle_sha256": "1222e1b5e049d69e6a0880caa214af58b8cdff407a13ce6e6396be78cd55b3b0"
+      "source_sha256": "af169b6017834eebe150d31c131587b1e1e68f86e76fa2c39d05c1ddd33a34f5",
+      "oracle_sha256": "f73a4b3f1e85e33797a3313a373983167c5f9c94c2fcbe4f7ef28b9d857b3ff5"
     },
     {
       "id": "stale-completion",
@@ -166,8 +166,8 @@
         "before": "case st != tagFetching && st != tagGetData:",
         "after": "case !(st == tagFetching || st == tagGetData):"
       },
-      "source_sha256": "1d97a87378fc59ffe0a0ae45313f43e04aa00afc4642fb1297b659c4588f34a0",
-      "oracle_sha256": "1222e1b5e049d69e6a0880caa214af58b8cdff407a13ce6e6396be78cd55b3b0"
+      "source_sha256": "af169b6017834eebe150d31c131587b1e1e68f86e76fa2c39d05c1ddd33a34f5",
+      "oracle_sha256": "f73a4b3f1e85e33797a3313a373983167c5f9c94c2fcbe4f7ef28b9d857b3ff5"
     }
   ]
 }

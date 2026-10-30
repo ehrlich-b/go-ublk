@@ -8,7 +8,7 @@ import tarfile
 import time
 
 from check import (Rejected, classify, command, execute, json_bytes, require, sha,
-                   validate_manifest, validate_packet)
+                   validate_frozen_files, validate_manifest, validate_packet)
 
 
 IDS = ['snapshot-isolation', 'snapshot-offset', 'snapshot-bounds', 'backend-short',
@@ -129,6 +129,49 @@ def selftest(out):
             raise Rejected(name + ': invalid control accepted')
 
     accept('eight-family synthetic manifest', lambda: validate_manifest(manifest, contracts, blobs))
+    historical = dict(blobs)
+    historical['control/control.go'] = b'package control\n// github.com/ehrlich-b/go-ublk\nconst mode = 0\n'
+    migrated = dict(historical)
+    migrated['control/control.go'] = historical['control/control.go'].replace(
+        b'github.com/ehrlich-b/go-ublk', b'ublk.ehrlich.dev/go-ublk')
+    migrated_contracts = copy.deepcopy(contracts)
+    migrated_contracts['frozen_files'] = {p: sha(b) for p, b in historical.items()}
+    migrated_contracts['module_path_migration'] = {
+        'from': 'github.com/ehrlich-b/go-ublk', 'to': 'ublk.ehrlich.dev/go-ublk',
+        'files': {'control/control.go': sha(migrated['control/control.go'])}}
+    accept('historical frozen inputs', lambda: validate_frozen_files(
+        dict(contracts, frozen_files={p: sha(b) for p, b in historical.items()}), historical, historical))
+    accept('module migration preserves historical hashes', lambda: validate_frozen_files(
+        migrated_contracts, migrated, historical))
+    migrated_manifest = copy.deepcopy(manifest)
+    for family in migrated_manifest['families']:
+        family['source_sha256'] = sha(migrated['control/control.go'])
+    accept('manifest binds migrated inputs', lambda: validate_manifest(
+        migrated_manifest, migrated_contracts, migrated))
+
+    def rewrite_semantics(c, b):
+        b['control/control.go'] = b['control/control.go'].replace(b'mode = 0', b'mode = 1')
+        c['module_path_migration']['files']['control/control.go'] = sha(b['control/control.go'])
+
+    for name, change, reason in [
+        ('rewritten-history', lambda c, b: c['frozen_files'].update(
+            {'control/control.go': sha(migrated['control/control.go'])}), 'changed frozen registry'),
+        ('unbound-migration', lambda c, b: c.pop('module_path_migration'), 'changed frozen input'),
+        ('wrong-module-path', lambda c, b: c['module_path_migration'].update(
+            to='example.com/other'), 'changed module migration'),
+        ('unknown-migration-file', lambda c, b: c['module_path_migration']['files'].update(
+            {'unknown.go': sha(SOURCE)}), 'unknown migrated input'),
+        ('stale-migration-hash', lambda c, b: c['module_path_migration']['files'].update(
+            {'control/control.go': '0' * 64}), 'changed migration registry'),
+        ('semantic-change', lambda c, b: b.update(
+            {'control/control.go': b['control/control.go'].replace(b'mode = 0', b'mode = 1')}),
+         'changed frozen input'),
+        ('self-consistent-semantic-change', rewrite_semantics,
+         'changed migration registry'),
+    ]:
+        invalid_contracts, invalid_blobs = copy.deepcopy(migrated_contracts), dict(migrated)
+        change(invalid_contracts, invalid_blobs)
+        reject(name, reason, lambda: validate_frozen_files(invalid_contracts, invalid_blobs, historical))
     for name, change, reason in [
         ('missing-family', lambda m: m['families'].pop(), 'missing or unexpected family'),
         ('duplicate-family', lambda m: m['families'].append(copy.deepcopy(m['families'][0])), 'duplicate family'),
