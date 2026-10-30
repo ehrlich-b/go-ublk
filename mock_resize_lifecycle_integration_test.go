@@ -2,8 +2,8 @@ package ublk_test
 
 import (
 	"bytes"
-	ublk "ublk.ehrlich.dev/go-ublk"
 	"testing"
+	ublk "ublk.ehrlich.dev/go-ublk"
 )
 
 func TestMockResizeLifecycleContractConsumer(t *testing.T) {

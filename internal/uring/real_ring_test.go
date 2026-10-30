@@ -11,8 +11,8 @@ import (
 	"time"
 	"unsafe"
 
-	"ublk.ehrlich.dev/go-ublk/internal/uapi"
 	"golang.org/x/sys/unix"
+	"ublk.ehrlich.dev/go-ublk/internal/uapi"
 )
 
 const realRingCtrlTimeout = 15 * time.Second

@@ -2,9 +2,9 @@ package ublk_test
 
 import (
 	"bytes"
-	ublk "ublk.ehrlich.dev/go-ublk"
 	"sync"
 	"testing"
+	ublk "ublk.ehrlich.dev/go-ublk"
 )
 
 func TestMockIoRangesContractConsumer(t *testing.T) {

@@ -8,8 +8,8 @@ import (
 	"time"
 	"unsafe"
 
-	"ublk.ehrlich.dev/go-ublk/internal/uapi"
 	"golang.org/x/sys/unix"
+	"ublk.ehrlich.dev/go-ublk/internal/uapi"
 )
 
 func iovecOf(b []byte) unix.Iovec {

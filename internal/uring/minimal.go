@@ -10,9 +10,9 @@ import (
 	"time"
 	"unsafe"
 
+	"golang.org/x/sys/unix"
 	"ublk.ehrlich.dev/go-ublk/internal/logging"
 	"ublk.ehrlich.dev/go-ublk/internal/uapi"
-	"golang.org/x/sys/unix"
 )
 
 // The ublk command payloads are copied into the SQE command area verbatim.

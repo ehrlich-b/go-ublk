@@ -1,10 +1,10 @@
 package ublk
 
 import (
-	"ublk.ehrlich.dev/go-ublk/internal/uapi"
 	"math"
 	"reflect"
 	"testing"
+	"ublk.ehrlich.dev/go-ublk/internal/uapi"
 )
 
 func TestNegotiationAtomicContract(t *testing.T) {

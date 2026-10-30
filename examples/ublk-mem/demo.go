@@ -18,8 +18,8 @@ import (
 	"syscall"
 	"time"
 
-	"ublk.ehrlich.dev/go-ublk"
 	"golang.org/x/sys/unix"
+	"ublk.ehrlich.dev/go-ublk"
 )
 
 const (

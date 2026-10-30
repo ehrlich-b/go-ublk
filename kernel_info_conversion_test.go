@@ -1,8 +1,8 @@
 package ublk
 
 import (
-	"ublk.ehrlich.dev/go-ublk/internal/uapi"
 	"testing"
+	"ublk.ehrlich.dev/go-ublk/internal/uapi"
 )
 
 func TestKernelDeviceInfoConversion(t *testing.T) {

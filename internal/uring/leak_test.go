@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"ublk.ehrlich.dev/go-ublk/internal/logging"
 	"golang.org/x/sys/unix"
+	"ublk.ehrlich.dev/go-ublk/internal/logging"
 )
 
 // Leak tests for Critical Bug #17: every ring a device lifecycle (or a
