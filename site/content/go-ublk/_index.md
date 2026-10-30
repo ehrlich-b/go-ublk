@@ -7,6 +7,8 @@ weight: 20
 
 go-ublk is a library for serving Linux block devices from Go. You implement a `Backend`, an interface shaped like `io.ReaderAt` and `io.WriterAt` plus `Size`, `Flush` and `Close` — or a raw request `Handler` — and the library does the rest: it negotiates features and speaks the ublk control protocol on `/dev/ublk-control`, runs an I/O thread with its own io_uring per hardware queue on `/dev/ublkcN`, runs your backend concurrently, keeps the device alive across server restarts if you ask, and tears it down in the order the kernel needs.
 
+Try the device-free [snapshot quick start](https://gitlab.com/ehrlich-b/go-ublk#quick-start) and read the [comparison](https://gitlab.com/ehrlich-b/go-ublk/-/blob/main/docs/COMPARISON.md). Benchmark methodology and evidence requirements are on the [performance page](/go-ublk/performance/).
+
 ## Install
 
 From your application's Go module directory, add the public dependency:
