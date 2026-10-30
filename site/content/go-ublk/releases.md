@@ -5,7 +5,13 @@ description: "Tagged releases of go-ublk, what changed, and the versioning polic
 weight: 90
 ---
 
-go-ublk is pre-1.0. Releases are git tags on [GitLab](https://gitlab.com/ehrlich-b/go-ublk/-/tags); `go get github.com/ehrlich-b/go-ublk@v0.1.0` pins one, and `@main` follows development.
+go-ublk is pre-1.0. Source and release tags are on
+[GitLab](https://gitlab.com/ehrlich-b/go-ublk/-/tags). Current source uses the
+module path `ublk.ehrlich.dev/go-ublk`; its first planned tag is **v0.3.0**.
+That install becomes available after the vanity metadata and tag are published.
+v0.1.0 and v0.2.0 retain their original GitHub module path; they are not
+releases of the new vanity module. A module-path change requires updating
+application imports together, rather than using `replace` to mix both paths.
 
 ## Versioning
 

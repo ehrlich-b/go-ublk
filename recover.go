@@ -11,8 +11,8 @@ import (
 	"time"
 	"unsafe"
 
-	"github.com/ehrlich-b/go-ublk/internal/ctrl"
-	"github.com/ehrlich-b/go-ublk/internal/uapi"
+	"ublk.ehrlich.dev/go-ublk/internal/ctrl"
+	"ublk.ehrlich.dev/go-ublk/internal/uapi"
 )
 
 // Features is a set of kernel ublk features (UBLK_F_* bits).

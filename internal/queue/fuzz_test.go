@@ -7,7 +7,7 @@ import (
 	"time"
 	"unsafe"
 
-	"github.com/ehrlich-b/go-ublk/internal/uapi"
+	"ublk.ehrlich.dev/go-ublk/internal/uapi"
 )
 
 // FuzzEngine drives the real engine against the fake kernel with a script

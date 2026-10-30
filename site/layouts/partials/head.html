@@ -6,6 +6,9 @@
 {{- end -}}
 {{- $desc := .Description | default site.Params.description -}}
 <meta charset="utf-8">
+{{- if eq .Section "go-ublk" }}
+<meta name="go-import" content="ublk.ehrlich.dev/go-ublk git https://gitlab.com/ehrlich-b/go-ublk.git">
+{{- end }}
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{ $title }}</title>
 <meta name="description" content="{{ $desc }}">

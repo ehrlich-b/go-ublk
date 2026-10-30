@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ehrlich-b/go-ublk/internal/uapi"
-	"github.com/ehrlich-b/go-ublk/internal/uring"
+	"ublk.ehrlich.dev/go-ublk/internal/uapi"
+	"ublk.ehrlich.dev/go-ublk/internal/uring"
 )
 
 func addTestDev(t *testing.T, c *Controller, flags uint64) *uapi.UblksrvCtrlDevInfo {

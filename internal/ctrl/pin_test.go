@@ -5,8 +5,8 @@ import (
 	"testing"
 	"unsafe"
 
-	"github.com/ehrlich-b/go-ublk/internal/uapi"
-	"github.com/ehrlich-b/go-ublk/internal/uring"
+	"ublk.ehrlich.dev/go-ublk/internal/uapi"
+	"ublk.ehrlich.dev/go-ublk/internal/uring"
 )
 
 // growStack forces the calling goroutine's stack to be copied to a bigger one,

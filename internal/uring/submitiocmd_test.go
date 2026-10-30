@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ehrlich-b/go-ublk/internal/uapi"
+	"ublk.ehrlich.dev/go-ublk/internal/uapi"
 )
 
 // This file pins, precisely, the fact that minimalRing.SubmitIOCmd fabricates

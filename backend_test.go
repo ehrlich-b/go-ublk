@@ -7,7 +7,7 @@ import (
 	"runtime"
 	"testing"
 
-	"github.com/ehrlich-b/go-ublk/internal/uapi"
+	"ublk.ehrlich.dev/go-ublk/internal/uapi"
 )
 
 // Tests now use the public MockBackend from testing.go

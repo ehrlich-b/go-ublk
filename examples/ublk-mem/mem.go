@@ -5,7 +5,7 @@ import (
 	"sync"
 	"syscall"
 
-	"github.com/ehrlich-b/go-ublk"
+	"ublk.ehrlich.dev/go-ublk"
 )
 
 // shardSize is the size of each memory shard (64KB).

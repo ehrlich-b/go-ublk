@@ -1,6 +1,6 @@
 package ublk
 
-import "github.com/ehrlich-b/go-ublk/internal/constants"
+import "ublk.ehrlich.dev/go-ublk/internal/constants"
 
 // Re-export constants for public API
 const (

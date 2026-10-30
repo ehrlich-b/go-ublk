@@ -7,7 +7,7 @@ import (
 	"io"
 	"sync"
 
-	"github.com/ehrlich-b/go-ublk"
+	"ublk.ehrlich.dev/go-ublk"
 )
 
 // zipChunkSize is the compression unit. I/O is decompressed and recompressed a

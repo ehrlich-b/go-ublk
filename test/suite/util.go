@@ -20,7 +20,7 @@ import (
 
 	"golang.org/x/sys/unix"
 
-	"github.com/ehrlich-b/go-ublk"
+	"ublk.ehrlich.dev/go-ublk"
 )
 
 // Block-layer ioctls (include/uapi/linux/fs.h).

@@ -9,7 +9,7 @@ import (
 
 	"golang.org/x/sys/unix"
 
-	"github.com/ehrlich-b/go-ublk"
+	"ublk.ehrlich.dev/go-ublk"
 )
 
 // loopBlockSize is the logical block size the device advertises. A block

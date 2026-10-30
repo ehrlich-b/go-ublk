@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ehrlich-b/go-ublk/internal/uapi"
+	"ublk.ehrlich.dev/go-ublk/internal/uapi"
 )
 
 // TestReportZonesWireFormat drives ReportZones through the engine and checks

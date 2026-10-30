@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ehrlich-b/go-ublk/internal/uapi"
+	"ublk.ehrlich.dev/go-ublk/internal/uapi"
 )
 
 // The submission and completion paths must not allocate: they run once per

@@ -3,8 +3,8 @@ package ctrl
 import (
 	"testing"
 
-	"github.com/ehrlich-b/go-ublk/internal/constants"
-	"github.com/ehrlich-b/go-ublk/internal/uapi"
+	"ublk.ehrlich.dev/go-ublk/internal/constants"
+	"ublk.ehrlich.dev/go-ublk/internal/uapi"
 )
 
 // sizeToShift computes the log2 shift SetParams applies to LogicalBlockSize

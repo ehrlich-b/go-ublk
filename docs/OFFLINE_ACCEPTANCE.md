@@ -66,7 +66,7 @@ The recorded commands execute these supported steps:
    io_uring setup or ublk kernel command is part of this mode.
 3. Create a separate `offline-consumer` Go module, copy
    [`test/offline/consumer/main.go`](../test/offline/consumer/main.go), and replace
-   `github.com/ehrlich-b/go-ublk` with the fresh source directory. `go run -p 2
+   `ublk.ehrlich.dev/go-ublk` with the fresh source directory. `go run -p 2
    -mod=mod .` verifies a public backend round trip and default parameters. The
    generated module inputs are retained in `consumer-inputs/` for inspection.
 4. Run the existing snapshot demo (`go run -p 2 ./examples/ublk-snapshot -out ...`)

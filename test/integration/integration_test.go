@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ehrlich-b/go-ublk"
+	"ublk.ehrlich.dev/go-ublk"
 )
 
 // requireRoot skips the test if not running as root

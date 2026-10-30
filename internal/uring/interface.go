@@ -6,8 +6,8 @@ import (
 	"errors"
 	"time"
 
-	"github.com/ehrlich-b/go-ublk/internal/logging"
-	"github.com/ehrlich-b/go-ublk/internal/uapi"
+	"ublk.ehrlich.dev/go-ublk/internal/logging"
+	"ublk.ehrlich.dev/go-ublk/internal/uapi"
 )
 
 // ErrRingFull is returned when the submission queue is full.

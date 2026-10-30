@@ -9,7 +9,7 @@ import (
 	"os"
 	"sync"
 
-	"github.com/ehrlich-b/go-ublk"
+	"ublk.ehrlich.dev/go-ublk"
 )
 
 const (

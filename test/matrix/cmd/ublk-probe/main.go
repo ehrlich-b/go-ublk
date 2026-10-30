@@ -21,9 +21,9 @@ import (
 	"syscall"
 	"unsafe"
 
-	ublk "github.com/ehrlich-b/go-ublk"
-	"github.com/ehrlich-b/go-ublk/internal/uapi"
-	"github.com/ehrlich-b/go-ublk/internal/uring"
+	ublk "ublk.ehrlich.dev/go-ublk"
+	"ublk.ehrlich.dev/go-ublk/internal/uapi"
+	"ublk.ehrlich.dev/go-ublk/internal/uring"
 )
 
 const (

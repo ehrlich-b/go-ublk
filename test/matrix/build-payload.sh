@@ -28,7 +28,7 @@ go build -o "$out/bin/verify" ./test/verify
 go build -o "$out/bin/ublk-probe" ./test/matrix/cmd/ublk-probe
 go build -o "$out/bin/ublk-suite" ./test/suite
 for pkg in $(go list -f '{{if or .TestGoFiles .XTestGoFiles}}{{.ImportPath}}{{end}}' ./...); do
-	name=${pkg#github.com/ehrlich-b/go-ublk}
+	name=${pkg#ublk.ehrlich.dev/go-ublk}
 	name=${name#/}
 	name=${name:-root}
 	go test -c -o "$out/tests/${name//\//_}.test" "$pkg"

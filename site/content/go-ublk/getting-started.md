@@ -34,10 +34,10 @@ If `modprobe` cannot find the module, the kernel may ship it in a separate packa
 
 From your application's Go module directory, add the public dependency:
 
-**Unrun network example.** Public module resolution is not exercised by the offline check.
+**Planned v0.3.0 install.** Available after the vanity metadata and tag are published; public module resolution is not exercised by the offline check.
 
 ```sh
-go get github.com/ehrlich-b/go-ublk
+go get ublk.ehrlich.dev/go-ublk@v0.3.0
 ```
 
 ### Offline import lesson
@@ -55,9 +55,9 @@ mkdir -p "$out"
 client=$(mktemp -d "$out/client.XXXXXX")
 cd "$client"
 go mod init example.com/offline-client
-go mod edit -replace="github.com/ehrlich-b/go-ublk=$source_root"
-go get github.com/ehrlich-b/go-ublk@v0.0.0
-printf '%s\n' 'package main' 'import("fmt"; ublk "github.com/ehrlich-b/go-ublk")' 'func main(){fmt.Println("offline import:", ublk.OpFlush)}' > main.go
+go mod edit -replace="ublk.ehrlich.dev/go-ublk=$source_root"
+go get ublk.ehrlich.dev/go-ublk@v0.0.0
+printf '%s\n' 'package main' 'import("fmt"; ublk "ublk.ehrlich.dev/go-ublk")' 'func main(){fmt.Println("offline import:", ublk.OpFlush)}' > main.go
 go run -p 2 .
 ```
 
@@ -82,7 +82,7 @@ import (
 	"sync"
 	"syscall"
 
-	"github.com/ehrlich-b/go-ublk"
+	"ublk.ehrlich.dev/go-ublk"
 )
 
 type ramDisk struct {

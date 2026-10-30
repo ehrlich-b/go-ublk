@@ -3,8 +3,8 @@ package ctrl
 import (
 	"context"
 
-	"github.com/ehrlich-b/go-ublk/internal/interfaces"
-	"github.com/ehrlich-b/go-ublk/internal/uapi"
+	"ublk.ehrlich.dev/go-ublk/internal/interfaces"
+	"ublk.ehrlich.dev/go-ublk/internal/uapi"
 )
 
 // This file maps the library's DeviceParams onto the typed commands.

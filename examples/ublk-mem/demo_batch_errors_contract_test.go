@@ -2,7 +2,7 @@ package main
 
 import (
 	"errors"
-	"github.com/ehrlich-b/go-ublk"
+	"ublk.ehrlich.dev/go-ublk"
 	"io"
 	"reflect"
 	"strings"

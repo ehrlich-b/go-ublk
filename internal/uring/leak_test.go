@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ehrlich-b/go-ublk/internal/logging"
+	"ublk.ehrlich.dev/go-ublk/internal/logging"
 	"golang.org/x/sys/unix"
 )
 

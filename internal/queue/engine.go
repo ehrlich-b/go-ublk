@@ -12,9 +12,9 @@ import (
 
 	"golang.org/x/sys/unix"
 
-	"github.com/ehrlich-b/go-ublk/internal/interfaces"
-	"github.com/ehrlich-b/go-ublk/internal/uapi"
-	"github.com/ehrlich-b/go-ublk/internal/uring"
+	"ublk.ehrlich.dev/go-ublk/internal/interfaces"
+	"ublk.ehrlich.dev/go-ublk/internal/uapi"
+	"ublk.ehrlich.dev/go-ublk/internal/uring"
 )
 
 // ring is the part of uring.IoUring the engine uses, so tests can substitute

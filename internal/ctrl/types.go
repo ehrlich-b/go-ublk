@@ -1,8 +1,8 @@
 package ctrl
 
 import (
-	"github.com/ehrlich-b/go-ublk/internal/interfaces"
-	"github.com/ehrlich-b/go-ublk/internal/uapi"
+	"ublk.ehrlich.dev/go-ublk/internal/interfaces"
+	"ublk.ehrlich.dev/go-ublk/internal/uapi"
 )
 
 type DeviceParams struct {

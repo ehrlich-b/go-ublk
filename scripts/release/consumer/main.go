@@ -6,7 +6,7 @@ import (
 	"errors"
 	"fmt"
 
-	ublk "github.com/ehrlich-b/go-ublk"
+	ublk "ublk.ehrlich.dev/go-ublk"
 )
 
 var (

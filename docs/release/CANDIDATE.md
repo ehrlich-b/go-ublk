@@ -1,8 +1,9 @@
 # Private distribution candidate
 
 `dl-ublk` stages a commit as a private compatibility-proxy tree and an artifact
-archive. It has no publication operation. The module remains
-`github.com/ehrlich-b/go-ublk`; changing its source host does not change imports.
+archive. It has no publication operation. The module is now
+`ublk.ehrlich.dev/go-ublk`, with GitLab as its source host. Applications must
+update imports from the former GitHub module path; see [migration](../MODULE_PATH.md).
 The existing v0.2.0 release is immutable. A candidate uses a commit-derived
 pseudo-version, never overwrites that release, and creates no tag.
 
@@ -41,8 +42,8 @@ provide its own trust, retention, access and dependency provenance policy.
 Every Go subprocess uses `GOTOOLCHAIN=local`, `GOWORK=off`, `GOPRIVATE=` and
 `GONOPROXY=none`. Its only proxy is a local `file://` URL, without a comma,
 pipe or `direct` fallback. Builds use fresh module and build caches. The
-original GitHub-shaped module path appears in proxy paths and import strings;
-it does not authorize a GitHub network request. No binaries are run except
+vanity module path appears in proxy paths and import strings;
+it does not authorize a source-host network request. No binaries are run except
 Go tooling; the external consumer is compiled and installed, never served.
 
 ## External consumer installation
@@ -61,7 +62,7 @@ export GOPRIVATE= GONOPROXY=none GONOSUMDB=none GOFLAGS=-p=2
 export GOMODCACHE=/absolute/path/to/new-empty-module-cache
 export GOCACHE=/absolute/path/to/new-empty-build-cache
 export GOPATH=/absolute/path/to/new-empty-gopath
-# In a separate module, require github.com/ehrlich-b/go-ublk at packet.version.
+# In a separate module, require ublk.ehrlich.dev/go-ublk at packet.version.
 nice -n 10 go mod tidy
 nice -n 10 go mod verify
 nice -n 10 go build ./...

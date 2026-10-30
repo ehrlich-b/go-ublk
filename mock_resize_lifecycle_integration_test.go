@@ -2,7 +2,7 @@ package ublk_test
 
 import (
 	"bytes"
-	ublk "github.com/ehrlich-b/go-ublk"
+	ublk "ublk.ehrlich.dev/go-ublk"
 	"testing"
 )
 

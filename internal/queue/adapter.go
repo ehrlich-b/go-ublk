@@ -6,7 +6,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/ehrlich-b/go-ublk/internal/interfaces"
+	"ublk.ehrlich.dev/go-ublk/internal/interfaces"
 )
 
 // backendHandler serves requests with a synchronous Backend.

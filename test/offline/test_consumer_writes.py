@@ -48,8 +48,8 @@ class ConsumerWriteTests(AcceptanceFixture):
         expected = {
             "main.go": b"fake fixture\n", "go.sum": b"fake fixture\n",
             "go.mod": ("module offline-consumer\n\ngo 1.25\n\n"
-                       "require github.com/ehrlich-b/go-ublk v0.0.0\n\n"
-                       f"replace github.com/ehrlich-b/go-ublk => {json.dumps(str(source))}\n").encode()}
+                       "require ublk.ehrlich.dev/go-ublk v0.0.0\n\n"
+                       f"replace ublk.ehrlich.dev/go-ublk => {json.dumps(str(source))}\n").encode()}
         for name, data in expected.items():
             self.assertEqual((output / "consumer-inputs" / name).read_bytes(), data)
             self.assertEqual(session.receipt["artifacts"]["consumer-inputs/" + name],

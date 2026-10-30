@@ -1,4 +1,4 @@
-module github.com/ehrlich-b/go-ublk
+module ublk.ehrlich.dev/go-ublk
 
 go 1.25
 

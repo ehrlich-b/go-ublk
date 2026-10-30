@@ -8,7 +8,7 @@ import (
 	"syscall"
 	"testing"
 
-	"github.com/ehrlich-b/go-ublk/internal/ctrl"
+	"ublk.ehrlich.dev/go-ublk/internal/ctrl"
 )
 
 // These tests must remain sequential: only they replace the private controller

@@ -14,7 +14,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/ehrlich-b/go-ublk"
+	"ublk.ehrlich.dev/go-ublk"
 )
 
 // memLogger is a minimal structured logger for this example. It also satisfies

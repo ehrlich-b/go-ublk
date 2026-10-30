@@ -9,6 +9,8 @@ heroLinks:
     primary: true
   - label: "Get started with go-ublk"
     url: "/go-ublk/getting-started/"
+  - label: "Source on GitLab"
+    url: "https://gitlab.com/ehrlich-b/go-ublk"
   - label: "UAPI reference"
     url: "/reference/uapi/"
 ---
@@ -48,7 +50,7 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/ehrlich-b/go-ublk"
+	"ublk.ehrlich.dev/go-ublk"
 )
 
 type null struct{ size int64 }

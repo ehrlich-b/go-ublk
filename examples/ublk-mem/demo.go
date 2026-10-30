@@ -18,7 +18,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/ehrlich-b/go-ublk"
+	"ublk.ehrlich.dev/go-ublk"
 	"golang.org/x/sys/unix"
 )
 

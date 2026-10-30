@@ -10,8 +10,8 @@ import (
 	"time"
 	"unsafe"
 
-	"github.com/ehrlich-b/go-ublk/internal/logging"
-	"github.com/ehrlich-b/go-ublk/internal/uapi"
+	"ublk.ehrlich.dev/go-ublk/internal/logging"
+	"ublk.ehrlich.dev/go-ublk/internal/uapi"
 	"golang.org/x/sys/unix"
 )
 

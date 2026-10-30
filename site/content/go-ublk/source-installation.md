@@ -28,12 +28,13 @@ nice -n 10 env CGO_ENABLED=0 go build -p 2 ./...
 nice -n 10 go test -p 2 -count=1 ./examples/ublk-loop ./examples/ublk-mem ./examples/ublk-snapshot
 ```
 
-For an importing application, select the SHA as the module query, record the
-resulting pseudo-version and checksums in that application's go.mod/go.sum, and
-commit them. The module path remains `github.com/ehrlich-b/go-ublk` even though
-the canonical project is hosted on GitLab. If a module proxy cannot resolve the
-revision, use a checked-out copy with a local replace directive while diagnosing
-access; record that substitution and do not call it a public install test.
+The pinned historical SHA above predates the module-path move and declares
+`github.com/ehrlich-b/go-ublk`. Current source declares
+`ublk.ehrlich.dev/go-ublk`, served from [GitLab](https://gitlab.com/ehrlich-b/go-ublk).
+The planned first vanity release is v0.3.0; do not request an older tag under
+the new path. Update all application imports together when migrating, then
+record the resolved version and checksums in go.mod/go.sum. A local replacement
+can test a source checkout but does not prove public module installation.
 No public module-resolution success is asserted by this source-build lesson.
 
 ## Documentation toolchain

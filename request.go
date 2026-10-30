@@ -3,7 +3,7 @@ package ublk
 import (
 	"syscall"
 
-	"github.com/ehrlich-b/go-ublk/internal/queue"
+	"ublk.ehrlich.dev/go-ublk/internal/queue"
 )
 
 // Request is one block request from the kernel, handed to a Handler. Its

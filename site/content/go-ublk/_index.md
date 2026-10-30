@@ -11,10 +11,10 @@ go-ublk is a library for serving Linux block devices from Go. You implement a `B
 
 From your application's Go module directory, add the public dependency:
 
-**Unrun network example.** Public module resolution is not exercised by the offline check.
+**Planned v0.3.0 install.** Available after the vanity metadata and tag are published; public module resolution is not exercised by the offline check.
 
 ```sh
-go get github.com/ehrlich-b/go-ublk
+go get ublk.ehrlich.dev/go-ublk@v0.3.0
 ```
 
 ### Offline import lesson
@@ -32,16 +32,16 @@ mkdir -p "$out"
 client=$(mktemp -d "$out/client.XXXXXX")
 cd "$client"
 go mod init example.com/offline-client
-go mod edit -replace="github.com/ehrlich-b/go-ublk=$source_root"
-go get github.com/ehrlich-b/go-ublk@v0.0.0
-printf '%s\n' 'package main' 'import("fmt"; ublk "github.com/ehrlich-b/go-ublk")' 'func main(){fmt.Println("offline import:", ublk.OpFlush)}' > main.go
+go mod edit -replace="ublk.ehrlich.dev/go-ublk=$source_root"
+go get ublk.ehrlich.dev/go-ublk@v0.0.0
+printf '%s\n' 'package main' 'import("fmt"; ublk "ublk.ehrlich.dev/go-ublk")' 'func main(){fmt.Println("offline import:", ublk.OpFlush)}' > main.go
 go run -p 2 .
 ```
 
 Expected output ends with `offline import: FLUSH`. The dependency uses the current
 checkout through an explicit local replacement; this does not test public installation.
 
-It is written entirely in Go. The io_uring setup, the submission and completion rings, the memory barriers and the ublk UAPI structures are implemented in the module on top of `golang.org/x/sys/unix`, so a binary builds with `CGO_ENABLED=0` and cross-compiles like any other Go program. API documentation is on [pkg.go.dev](https://pkg.go.dev/github.com/ehrlich-b/go-ublk).
+It is written entirely in Go. The io_uring setup, the submission and completion rings, the memory barriers and the ublk UAPI structures are implemented in the module on top of `golang.org/x/sys/unix`, so a binary builds with `CGO_ENABLED=0` and cross-compiles like any other Go program. API documentation is on [pkg.go.dev](https://pkg.go.dev/ublk.ehrlich.dev/go-ublk).
 
 **It is a library.** The deliverable is the public API; storage backends belong to the program that imports it. The two programs in [`examples/`](https://gitlab.com/ehrlich-b/go-ublk/-/tree/main/examples), a RAM disk and a losetup-style file exporter, exist to prove that contract and use nothing outside the public API.
 

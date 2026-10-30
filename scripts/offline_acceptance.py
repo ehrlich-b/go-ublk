@@ -483,8 +483,8 @@ class Acceptance:
             shutil.copyfile(source / "go.sum", consumer / "go.sum")
             (consumer / "go.mod").write_text(
                 "module offline-consumer\n\ngo 1.25\n\n"
-                "require github.com/ehrlich-b/go-ublk v0.0.0\n\n"
-                f"replace github.com/ehrlich-b/go-ublk => {json.dumps(str(source))}\n")
+                "require ublk.ehrlich.dev/go-ublk v0.0.0\n\n"
+                f"replace ublk.ehrlich.dev/go-ublk => {json.dumps(str(source))}\n")
             # Keep the exact fresh-consumer inputs after workspace cleanup.
             self.evidence.mkdir("consumer-inputs")
             for name in ("main.go", "go.mod", "go.sum"):

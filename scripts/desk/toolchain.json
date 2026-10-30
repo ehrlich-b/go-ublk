@@ -3,7 +3,7 @@
   "python": "3.13.5",
   "hugo": "0.134.3",
   "hugo_archive_sha256": "067a2591eb54af7a1021bdda65a120fac72ed54e975a7368c2b661d762131ed7",
-  "module": "github.com/ehrlich-b/go-ublk",
+  "module": "ublk.ehrlich.dev/go-ublk",
   "x_sys": "v0.28.0",
   "source_baseline": "b04d520a3f0fb6e4ddd825d52d78776f594a43a1"
 }

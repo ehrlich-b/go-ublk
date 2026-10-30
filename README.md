@@ -25,7 +25,7 @@ import (
 	"sync"
 	"syscall"
 
-	"github.com/ehrlich-b/go-ublk"
+	"ublk.ehrlich.dev/go-ublk"
 )
 
 type ramDisk struct {

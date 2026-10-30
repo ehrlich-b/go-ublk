@@ -1,7 +1,7 @@
 package ublk
 
 import (
-	"github.com/ehrlich-b/go-ublk/internal/uapi"
+	"ublk.ehrlich.dev/go-ublk/internal/uapi"
 	"math"
 	"reflect"
 	"testing"

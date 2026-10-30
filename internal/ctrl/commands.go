@@ -9,7 +9,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/ehrlich-b/go-ublk/internal/uapi"
+	"ublk.ehrlich.dev/go-ublk/internal/uapi"
 )
 
 // Every method below sends exactly one ublk control command (plus, for

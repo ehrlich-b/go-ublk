@@ -15,7 +15,7 @@ import tempfile
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[2]
-MODULE = 'github.com/ehrlich-b/go-ublk'
+MODULE = 'ublk.ehrlich.dev/go-ublk'
 DOCS = ['docs/release/CANDIDATE.md', 'site/content/go-ublk/releases.md',
         'site/content/go-ublk/lifecycle.md', 'site/content/go-ublk/performance.md',
         'site/content/go-ublk/deployment.md', 'site/content/guide/kernel-bugs.md',

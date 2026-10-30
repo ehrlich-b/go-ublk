@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ehrlich-b/go-ublk/internal/uapi"
+	"ublk.ehrlich.dev/go-ublk/internal/uapi"
 )
 
 // Real-ring tests for WaitForCompletion. They open an actual io_uring against a
