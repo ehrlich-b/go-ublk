@@ -154,13 +154,13 @@ For the kernel's view of any device — including ones another process created �
 
 Unless you supply `Options.Observer`, every device records metrics, read with `device.Metrics()` (live atomic counters) or `device.MetricsSnapshot()`:
 
-- Operation, byte and error counts for reads, writes, discards and flushes. Write-zeroes are counted as writes.
+- Operation, byte and error counts for reads, data writes, write-zeroes, discards and flushes (flushes have no byte count). Write-zeroes use `WriteZeroesOps`, `WriteZeroesBytes` and `WriteZeroesErrors`, separate from data writes. Successful byte counts include the zeroed range in `TotalBytes`.
 - Average latency, and P50, P99 and P99.9 from a histogram with buckets at 1 µs, 10 µs, 100 µs, 1 ms, 10 ms, 100 ms, 1 s and 10 s. Percentiles are bucket upper bounds, so they are coarse.
 - IOPS and bandwidth over the device's uptime, and the error rate.
 
 Latency is measured around the backend call only. The queue-depth fields are always zero: nothing reports queue depth yet. With a `Handler` instead of a `Backend`, the library cannot see operations, so no metrics are recorded.
 
-An `Observer` receives the same events (`ObserveRead`, `ObserveWrite`, `ObserveDiscard`, `ObserveFlush`) on whichever goroutine ran the request, so it must be fast and safe for concurrent use. Supplying one replaces the built-in metrics.
+An `Observer` receives the same events (`ObserveRead`, `ObserveWrite`, `ObserveDiscard`, `ObserveFlush`) on whichever goroutine ran the request, so it must be fast and safe for concurrent use. An observer implementing `WriteZeroesObserver` receives `ObserveWriteZeroes`; otherwise write-zeroes are delivered to `ObserveWrite` for compatibility. Supplying an observer replaces the built-in metrics.
 
 ## Devices you do not own
 

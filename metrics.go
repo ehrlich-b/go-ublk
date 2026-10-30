@@ -31,21 +31,24 @@ func init() {
 // Metrics tracks performance and operational statistics for ublk devices
 type Metrics struct {
 	// I/O operation counters
-	ReadOps    atomic.Uint64 // Total read operations
-	WriteOps   atomic.Uint64 // Total write operations
-	DiscardOps atomic.Uint64 // Total discard operations
-	FlushOps   atomic.Uint64 // Total flush operations
+	ReadOps        atomic.Uint64 // Total read operations
+	WriteOps       atomic.Uint64 // Total data write operations
+	WriteZeroesOps atomic.Uint64 // Total write-zeroes operations
+	DiscardOps     atomic.Uint64 // Total discard operations
+	FlushOps       atomic.Uint64 // Total flush operations
 
 	// Byte counters
-	ReadBytes    atomic.Uint64 // Total bytes read
-	WriteBytes   atomic.Uint64 // Total bytes written
-	DiscardBytes atomic.Uint64 // Total bytes discarded
+	ReadBytes        atomic.Uint64 // Total bytes read
+	WriteBytes       atomic.Uint64 // Total bytes written through the data path
+	WriteZeroesBytes atomic.Uint64 // Total bytes successfully zeroed
+	DiscardBytes     atomic.Uint64 // Total bytes discarded
 
 	// Error counters
-	ReadErrors    atomic.Uint64 // Read operation errors
-	WriteErrors   atomic.Uint64 // Write operation errors
-	DiscardErrors atomic.Uint64 // Discard operation errors
-	FlushErrors   atomic.Uint64 // Flush operation errors
+	ReadErrors        atomic.Uint64 // Read operation errors
+	WriteErrors       atomic.Uint64 // Data write operation errors
+	WriteZeroesErrors atomic.Uint64 // Write-zeroes operation errors
+	DiscardErrors     atomic.Uint64 // Discard operation errors
+	FlushErrors       atomic.Uint64 // Flush operation errors
 
 	// Queue statistics
 	QueueDepthTotal atomic.Uint64 // Cumulative queue depth samples
@@ -90,6 +93,17 @@ func (m *Metrics) RecordWrite(bytes uint64, latencyNs uint64, success bool) {
 		m.WriteBytes.Add(bytes)
 	} else {
 		m.WriteErrors.Add(1)
+	}
+	m.recordLatency(latencyNs)
+}
+
+// RecordWriteZeroes records a write-zeroes operation. Bytes count successful requests only.
+func (m *Metrics) RecordWriteZeroes(bytes uint64, latencyNs uint64, success bool) {
+	m.WriteZeroesOps.Add(1)
+	if success {
+		m.WriteZeroesBytes.Add(bytes)
+	} else {
+		m.WriteZeroesErrors.Add(1)
 	}
 	m.recordLatency(latencyNs)
 }
@@ -149,24 +163,28 @@ func (m *Metrics) Stop() {
 	m.StopTime.CompareAndSwap(0, time.Now().UnixNano())
 }
 
-// Snapshot returns a point-in-time snapshot of metrics
+// MetricsSnapshot is a point-in-time view of metrics. WriteZeroesOps,
+// WriteZeroesBytes, and WriteZeroesErrors count zeroing separately from writes.
 type MetricsSnapshot struct {
 	// I/O operations
-	ReadOps    uint64
-	WriteOps   uint64
-	DiscardOps uint64
-	FlushOps   uint64
+	ReadOps        uint64
+	WriteOps       uint64
+	WriteZeroesOps uint64
+	DiscardOps     uint64
+	FlushOps       uint64
 
 	// Bytes transferred
-	ReadBytes    uint64
-	WriteBytes   uint64
-	DiscardBytes uint64
+	ReadBytes        uint64
+	WriteBytes       uint64
+	WriteZeroesBytes uint64
+	DiscardBytes     uint64
 
 	// Error counts
-	ReadErrors    uint64
-	WriteErrors   uint64
-	DiscardErrors uint64
-	FlushErrors   uint64
+	ReadErrors        uint64
+	WriteErrors       uint64
+	WriteZeroesErrors uint64
+	DiscardErrors     uint64
+	FlushErrors       uint64
 
 	// Queue statistics
 	AvgQueueDepth float64
@@ -209,23 +227,26 @@ func saturatingTotal(values ...uint64) uint64 {
 // Snapshot creates a point-in-time snapshot of metrics
 func (m *Metrics) Snapshot() MetricsSnapshot {
 	snap := MetricsSnapshot{
-		ReadOps:       m.ReadOps.Load(),
-		WriteOps:      m.WriteOps.Load(),
-		DiscardOps:    m.DiscardOps.Load(),
-		FlushOps:      m.FlushOps.Load(),
-		ReadBytes:     m.ReadBytes.Load(),
-		WriteBytes:    m.WriteBytes.Load(),
-		DiscardBytes:  m.DiscardBytes.Load(),
-		ReadErrors:    m.ReadErrors.Load(),
-		WriteErrors:   m.WriteErrors.Load(),
-		DiscardErrors: m.DiscardErrors.Load(),
-		FlushErrors:   m.FlushErrors.Load(),
-		MaxQueueDepth: m.MaxQueueDepth.Load(),
+		ReadOps:           m.ReadOps.Load(),
+		WriteOps:          m.WriteOps.Load(),
+		WriteZeroesOps:    m.WriteZeroesOps.Load(),
+		DiscardOps:        m.DiscardOps.Load(),
+		FlushOps:          m.FlushOps.Load(),
+		ReadBytes:         m.ReadBytes.Load(),
+		WriteBytes:        m.WriteBytes.Load(),
+		WriteZeroesBytes:  m.WriteZeroesBytes.Load(),
+		DiscardBytes:      m.DiscardBytes.Load(),
+		ReadErrors:        m.ReadErrors.Load(),
+		WriteErrors:       m.WriteErrors.Load(),
+		WriteZeroesErrors: m.WriteZeroesErrors.Load(),
+		DiscardErrors:     m.DiscardErrors.Load(),
+		FlushErrors:       m.FlushErrors.Load(),
+		MaxQueueDepth:     m.MaxQueueDepth.Load(),
 	}
 
 	// Calculate derived statistics
-	snap.TotalOps = saturatingTotal(snap.ReadOps, snap.WriteOps, snap.DiscardOps, snap.FlushOps)
-	snap.TotalBytes = saturatingTotal(snap.ReadBytes, snap.WriteBytes, snap.DiscardBytes)
+	snap.TotalOps = saturatingTotal(snap.ReadOps, snap.WriteOps, snap.WriteZeroesOps, snap.DiscardOps, snap.FlushOps)
+	snap.TotalBytes = saturatingTotal(snap.ReadBytes, snap.WriteBytes, snap.WriteZeroesBytes, snap.DiscardBytes)
 
 	// Calculate average queue depth
 	queueDepthTotal := m.QueueDepthTotal.Load()
@@ -265,8 +286,8 @@ func (m *Metrics) Snapshot() MetricsSnapshot {
 	// Loads can span records or Reset. Bound each locally observed error count
 	// by its operation count without changing the exported raw counters. Sum in
 	// floating point so totals across operation types cannot wrap uint64.
-	ops := [4]uint64{snap.ReadOps, snap.WriteOps, snap.DiscardOps, snap.FlushOps}
-	errors := [4]uint64{snap.ReadErrors, snap.WriteErrors, snap.DiscardErrors, snap.FlushErrors}
+	ops := [5]uint64{snap.ReadOps, snap.WriteOps, snap.WriteZeroesOps, snap.DiscardOps, snap.FlushOps}
+	errors := [5]uint64{snap.ReadErrors, snap.WriteErrors, snap.WriteZeroesErrors, snap.DiscardErrors, snap.FlushErrors}
 	var totalOps, totalErrors float64
 	for i, count := range ops {
 		totalOps += float64(count)
@@ -368,13 +389,16 @@ func percentileFromHistogram(histogram [numLatencyBuckets]uint64, totalOps uint6
 func (m *Metrics) Reset() {
 	m.ReadOps.Store(0)
 	m.WriteOps.Store(0)
+	m.WriteZeroesOps.Store(0)
 	m.DiscardOps.Store(0)
 	m.FlushOps.Store(0)
 	m.ReadBytes.Store(0)
 	m.WriteBytes.Store(0)
+	m.WriteZeroesBytes.Store(0)
 	m.DiscardBytes.Store(0)
 	m.ReadErrors.Store(0)
 	m.WriteErrors.Store(0)
+	m.WriteZeroesErrors.Store(0)
 	m.DiscardErrors.Store(0)
 	m.FlushErrors.Store(0)
 	m.QueueDepthTotal.Store(0)
@@ -394,7 +418,8 @@ type Observer interface {
 	// ObserveRead is called for each read operation
 	ObserveRead(bytes uint64, latencyNs uint64, success bool)
 
-	// ObserveWrite is called for each write operation
+	// ObserveWrite is called for each data write operation and, when the observer
+	// does not implement WriteZeroesObserver, for each write-zeroes operation.
 	ObserveWrite(bytes uint64, latencyNs uint64, success bool)
 
 	// ObserveDiscard is called for each discard operation
@@ -407,14 +432,21 @@ type Observer interface {
 	ObserveQueueDepth(depth uint32)
 }
 
+// WriteZeroesObserver optionally receives write-zeroes events from the Backend adapter.
+// Observers without this hook receive those events through ObserveWrite instead.
+type WriteZeroesObserver interface {
+	ObserveWriteZeroes(bytes uint64, latencyNs uint64, success bool)
+}
+
 // NoOpObserver is a no-op implementation of Observer
 type NoOpObserver struct{}
 
-func (NoOpObserver) ObserveRead(uint64, uint64, bool)    {}
-func (NoOpObserver) ObserveWrite(uint64, uint64, bool)   {}
-func (NoOpObserver) ObserveDiscard(uint64, uint64, bool) {}
-func (NoOpObserver) ObserveFlush(uint64, bool)           {}
-func (NoOpObserver) ObserveQueueDepth(uint32)            {}
+func (NoOpObserver) ObserveRead(uint64, uint64, bool)        {}
+func (NoOpObserver) ObserveWrite(uint64, uint64, bool)       {}
+func (NoOpObserver) ObserveWriteZeroes(uint64, uint64, bool) {}
+func (NoOpObserver) ObserveDiscard(uint64, uint64, bool)     {}
+func (NoOpObserver) ObserveFlush(uint64, bool)               {}
+func (NoOpObserver) ObserveQueueDepth(uint32)                {}
 
 // MetricsObserver implements Observer using the built-in Metrics
 type MetricsObserver struct {
@@ -434,6 +466,10 @@ func (o *MetricsObserver) ObserveWrite(bytes uint64, latencyNs uint64, success b
 	o.metrics.RecordWrite(bytes, latencyNs, success)
 }
 
+func (o *MetricsObserver) ObserveWriteZeroes(bytes uint64, latencyNs uint64, success bool) {
+	o.metrics.RecordWriteZeroes(bytes, latencyNs, success)
+}
+
 func (o *MetricsObserver) ObserveDiscard(bytes uint64, latencyNs uint64, success bool) {
 	o.metrics.RecordDiscard(bytes, latencyNs, success)
 }
@@ -449,3 +485,6 @@ func (o *MetricsObserver) ObserveQueueDepth(depth uint32) {
 // Compile-time interface check
 var _ Observer = (*MetricsObserver)(nil)
 var _ Observer = (*NoOpObserver)(nil)
+
+var _ WriteZeroesObserver = (*MetricsObserver)(nil)
+var _ WriteZeroesObserver = (*NoOpObserver)(nil)

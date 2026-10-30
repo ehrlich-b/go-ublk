@@ -85,7 +85,12 @@ func (h *backendHandler) HandleRequest(r *Request) {
 			err = syscall.EOPNOTSUPP
 		}
 		if h.obs != nil {
-			h.obs.ObserveWrite(uint64(r.Length), uint64(time.Since(start)), err == nil)
+			latency := uint64(time.Since(start))
+			if observer, ok := h.obs.(interfaces.WriteZeroesObserver); ok {
+				observer.ObserveWriteZeroes(uint64(r.Length), latency, err == nil)
+			} else {
+				h.obs.ObserveWrite(uint64(r.Length), latency, err == nil)
+			}
 		}
 	default:
 		err = fmt.Errorf("%s: %w", r.Op, syscall.EOPNOTSUPP)

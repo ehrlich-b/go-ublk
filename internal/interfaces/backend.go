@@ -62,3 +62,8 @@ type Observer interface {
 	ObserveFlush(latencyNs uint64, success bool)
 	ObserveQueueDepth(depth uint32)
 }
+
+// WriteZeroesObserver optionally receives write-zeroes events.
+type WriteZeroesObserver interface {
+	ObserveWriteZeroes(bytes uint64, latencyNs uint64, success bool)
+}
