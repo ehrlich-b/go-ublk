@@ -27,6 +27,103 @@ With Go 1.25 on Linux, try the offline snapshot playground from a checkout:
 This exercises ephemeral RAM snapshots, not a kernel block device. For actual
 servers and device prerequisites, see [getting started](https://ublk.ehrlich.dev/go-ublk/getting-started/).
 
+## Serving a RAM device
+
+These examples require a Linux host with ublk support and appropriate privileges.
+
+```go
+package main
+
+import (
+	"context"
+	"log"
+	"os/signal"
+	"sync"
+	"syscall"
+
+	"ublk.ehrlich.dev/go-ublk"
+)
+
+type ramDisk struct {
+	mu   sync.RWMutex
+	data []byte
+}
+
+func (r *ramDisk) ReadAt(p []byte, off int64) (int, error) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	return copy(p, r.data[off:]), nil
+}
+
+func (r *ramDisk) WriteAt(p []byte, off int64) (int, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return copy(r.data[off:], p), nil
+}
+
+func (r *ramDisk) Size() int64  { return int64(len(r.data)) }
+func (r *ramDisk) Flush() error { return nil }
+func (r *ramDisk) Close() error { return nil }
+
+func main() {
+	ctx, stop := signal.NotifyContext(context.Background(),
+		syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP)
+	defer stop()
+
+	params := ublk.DefaultParams(&ramDisk{data: make([]byte, 1<<30)})
+	params.VolatileCache = false // RAM: a completed write is as durable as it gets
+
+	// Cancellation requests a graceful stop; shutdown errors need attention.
+	dev, err := ublk.CreateAndServe(ctx, params, nil)
+	if err != nil {
+		log.Fatal(err)
+	}
+	log.Printf("serving %s", dev.Path)
+	select {
+	case <-dev.Done():
+		if err := dev.Err(); err != nil {
+			log.Printf("serving: %v", err)
+		}
+	case <-ctx.Done():
+		if err := dev.Stop(); err != nil {
+			log.Printf("stop device %d: %v", dev.ID, err)
+		}
+	}
+	if err := dev.Close(); err != nil {
+		log.Print(err)
+	}
+}
+```
+
+
+```sh
+sudo modprobe ublk_drv
+go build -o ramdisk . && sudo ./ramdisk
+# elsewhere: sudo mkfs.ext4 /dev/ublkb0 && sudo mount /dev/ublkb0 /mnt
+```
+
+Survive restarts with recovery:
+
+
+```go
+params.Recovery = ublk.RecoveryReissue // in-flight I/O is reissued to the next server
+params.Tag = myTag                     // find the device again after a restart
+// ... later, in the new process:
+ids, _ := ublk.FindDevices(myTag)
+dev, err := ublk.Recover(ctx, ids[0], ublk.DefaultParams(backend), nil)
+```
+
+The [examples](examples/) are complete servers on the public API: `ublk-mem` (RAM,
+optionally compressed) and `ublk-loop` (a file, with `-zero-copy` and
+`-recovery`), plus [systemd units](examples/systemd/) that keep the device and its
+mount across crashes and upgrades.
+
+For an offline playground, [time-travel RAM](examples/ublk-snapshot/) freezes a
+16 MiB disk, forks two writable histories and shows their colored block diffs
+and page-sharing counters. Run `make demo-snapshots`, then open
+`build/snapshots/diff.html`. It needs no ublk device or privileges; all disk
+contents are ephemeral.
+
 ## Status and limits
 
 go-ublk is pre-1.0 and its API may change. Real devices require Linux with ublk
@@ -170,4 +267,3 @@ recovery. Fake-adapter tests do not qualify real transport or kernel behavior.
 Check the snippet and compile and run a separate consumer offline with
 `python3 scripts/docs/check-create-context.py`. The consumer's preflight tests
 use no device; receipt cases use a fake controller in the public API tests.
-

@@ -7,9 +7,9 @@ import (
 	"syscall"
 	"testing"
 
-	"github.com/ehrlich-b/go-ublk/internal/uapi"
-	"github.com/ehrlich-b/go-ublk/internal/uring"
 	"golang.org/x/sys/unix"
+	"ublk.ehrlich.dev/go-ublk/internal/uapi"
+	"ublk.ehrlich.dev/go-ublk/internal/uring"
 )
 
 // Each case owns a real private fd and mmap but never opens a device or ring.

@@ -2,7 +2,8 @@ package ublk
 
 import (
 	"context"
-	"github.com/ehrlich-b/go-ublk/internal/ctrl"
+
+	"ublk.ehrlich.dev/go-ublk/internal/ctrl"
 )
 
 // CreationCleanupState describes the disposition of a device after creation fails.

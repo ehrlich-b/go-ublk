@@ -25,8 +25,8 @@ with tempfile.TemporaryDirectory(prefix="ublk-creation-consumer-") as tmp:
     shutil.copyfile(root / "go.sum", consumer / "go.sum")
     (consumer / "go.mod").write_text(
         "module example.com/creation-consumer\n\ngo 1.25\n\n"
-        "require github.com/ehrlich-b/go-ublk v0.0.0\n\n"
-        f"replace github.com/ehrlich-b/go-ublk => {root}\n"
+        "require ublk.ehrlich.dev/go-ublk v0.0.0\n\n"
+        f"replace ublk.ehrlich.dev/go-ublk => {root}\n"
     )
     env = os.environ.copy()
     env.update(GOPROXY="off", GOSUMDB="off", GOWORK="off", GOTOOLCHAIN="local")

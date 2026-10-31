@@ -11,8 +11,8 @@ import (
 	"syscall"
 	"testing"
 
-	"github.com/ehrlich-b/go-ublk/internal/queue"
-	"github.com/ehrlich-b/go-ublk/internal/uapi"
+	"ublk.ehrlich.dev/go-ublk/internal/queue"
+	"ublk.ehrlich.dev/go-ublk/internal/uapi"
 )
 
 type recoveryIntegrityBackend struct{ *recoveryBackend }

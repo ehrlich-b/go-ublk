@@ -35,7 +35,7 @@ class ModulePathTests(unittest.TestCase):
         return {"go-ublk/index.html": page(), "go-ublk/guide/index.html": page()}
 
     def test_root_and_descendant(self):
-        self.check(self.pages(), True, "2 module pages")
+        self.check(self.pages(), True, "2 pages with discovery metadata")
 
     def test_source_metadata_rejections(self):
         for name in self.pages():
@@ -50,12 +50,13 @@ class ModulePathTests(unittest.TestCase):
                     pages[name] = transform(pages[name])
                     self.check(pages, False, diagnostic)
 
-    def test_non_module_page_has_no_discovery_metadata(self):
+    def test_non_module_page_requires_discovery_metadata(self):
         pages = self.pages()
-        pages["index.html"] = f'<a href="{checker.REPO}">GitLab</a>'
-        self.check(pages, True)
         pages["index.html"] = page()
+        self.check(pages, True)
+        pages["index.html"] = f'<a href="{checker.REPO}">GitLab</a>'
         self.check(pages, False, "wrong go-import")
+
 
 
 if __name__ == "__main__":

@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ehrlich-b/go-ublk/internal/ctrl"
+	"ublk.ehrlich.dev/go-ublk/internal/ctrl"
 )
 
 func TestCreateAndServeCancelled(t *testing.T) {

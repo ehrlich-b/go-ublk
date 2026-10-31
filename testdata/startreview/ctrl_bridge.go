@@ -1,6 +1,6 @@
 package ctrl
 
-import "github.com/ehrlich-b/go-ublk/internal/uring"
+import "ublk.ehrlich.dev/go-ublk/internal/uring"
 
 // ReviewController uses the production controller and slot lifetime code with
 // an in-memory transport. It opens no control fd and creates no real ring.

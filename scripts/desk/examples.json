@@ -7,7 +7,7 @@
       "^Building ublk-mem",
       "^Building ublk-loop",
       "^Building ublk-chown",
-      "^ok[ \\t]+github.com/ehrlich-b/go-ublk(?:[ \\t]|$)"
+      "^ok[ \\t]+ublk.ehrlich.dev/go-ublk(?:[ \\t]|$)"
     ],
     "language": "bash",
     "sha256": "e842c55a0bcb2472f2941dbb99cf34b55e19a797c63afbdaf861c7fa89c52c83"
@@ -38,7 +38,7 @@
   },
   "STYLE.md:2": {
     "language": "go",
-    "sha256": "51aee523ad00ba0aa5e107bdc43ce2606392011049f9ce9e641086636a0441fa",
+    "sha256": "0f9d42a260610ff4f3c92cd09220b836ac1aaabb690ed3aec1ce9b03765f695e",
     "role": "illustration",
     "reason": "Contributor style illustration, including intentionally invalid BAD code; formatting recipes would modify the source."
   },
@@ -185,7 +185,7 @@
   },
   "examples/README.md:1": {
     "language": "go",
-    "sha256": "d343391a3f325824ae42568b63795a7bba0e406e5ee2d83e32439f04138077d1",
+    "sha256": "5812e8958bf5a0c9587c62639261bd4dbeea2a843292bad08d2f6178253d5a95",
     "role": "kernel",
     "reason": "Complete server creates a kernel device; compile only, main is UNRUN.",
     "compile": true
@@ -237,7 +237,7 @@
   },
   "site/content/_index.md:1": {
     "language": "go",
-    "sha256": "8eea295b879ef7a4348d38e51d01ebef3dab6f7d28e3ebf5af31f7de4a449824",
+    "sha256": "d02d5a6ababbcee59c2c0fcbb1e34528065e856e0b3b96ef68b9caad7aacfe3e",
     "role": "kernel",
     "reason": "Complete server creates a kernel device; compile only, main is UNRUN.",
     "compile": true
@@ -252,11 +252,11 @@
     "role": "network",
     "reason": "Public network installation/source acquisition; UNRUN by the offline check.",
     "language": "sh",
-    "sha256": "4d3df9448a5e447175b0a3403aa835cf1b5928c39136431dfdd794df75a271f2"
+    "sha256": "85c95df7500839ea2446aac708ea67b6515833145f1f63ce49d25de0cda2b942"
   },
   "site/content/go-ublk/_index.md:2": {
     "language": "sh",
-    "sha256": "37e39d178683cd940ef44b1127f1d2a0345ccba66e2c883744aa74a718406401",
+    "sha256": "d48f39ed9a4ecbb2d1eab285674ab31e67036d674dfc7de300e2fca7a0745400",
     "role": "run-shell",
     "reason": "Device-free shell example with explicit stdout and/or artifact oracle.",
     "stdout_patterns": [
@@ -347,11 +347,11 @@
     "role": "network",
     "reason": "Public network installation/source acquisition; UNRUN by the offline check.",
     "language": "sh",
-    "sha256": "4d3df9448a5e447175b0a3403aa835cf1b5928c39136431dfdd794df75a271f2"
+    "sha256": "85c95df7500839ea2446aac708ea67b6515833145f1f63ce49d25de0cda2b942"
   },
   "site/content/go-ublk/getting-started.md:3": {
     "language": "sh",
-    "sha256": "37e39d178683cd940ef44b1127f1d2a0345ccba66e2c883744aa74a718406401",
+    "sha256": "d48f39ed9a4ecbb2d1eab285674ab31e67036d674dfc7de300e2fca7a0745400",
     "role": "run-shell",
     "reason": "Device-free shell example with explicit stdout and/or artifact oracle.",
     "stdout_patterns": [
@@ -360,7 +360,7 @@
   },
   "site/content/go-ublk/getting-started.md:4": {
     "language": "go",
-    "sha256": "2946dd3adab98212d2f7c1a42e7da7bd7a48d9b13d0f0bbf7e775924e65485a7",
+    "sha256": "9736ed5d72ad9d1d674dd696215b2d51134f2f38223d8f483bd084b8e434bc42",
     "role": "kernel",
     "reason": "Complete server creates a kernel device; compile only, main is UNRUN.",
     "compile": true
@@ -443,16 +443,16 @@
       "^[a-f0-9]{40}$",
       "go version go1.27.3",
       "all modules verified",
-      "ok\\s+github.com/ehrlich-b/go-ublk/examples/ublk-loop",
-      "ok\\s+github.com/ehrlich-b/go-ublk/examples/ublk-mem",
-      "ok\\s+github.com/ehrlich-b/go-ublk/examples/ublk-snapshot"
+      "ok\\s+ublk.ehrlich.dev/go-ublk/examples/ublk-loop",
+      "ok\\s+ublk.ehrlich.dev/go-ublk/examples/ublk-mem",
+      "ok\\s+ublk.ehrlich.dev/go-ublk/examples/ublk-snapshot"
     ]
   },
   "site/content/go-ublk/testing.md:1": {
     "role": "run-shell",
     "reason": "Device-free Linux unit tests with independent package success oracle.",
     "stdout_patterns": [
-      "^ok[ \\t]+github.com/ehrlich-b/go-ublk(?:[ \\t]|$)"
+      "^ok[ \\t]+ublk.ehrlich.dev/go-ublk(?:[ \\t]|$)"
     ],
     "language": "sh",
     "sha256": "09ad2639a1450cc8749446325a8bb55d151b9d76d27207785bd8fcbaf46ecd3d"
@@ -736,7 +736,7 @@
     "artifacts": "compression",
     "stdout_patterns": [
       "mismatches=0",
-      "ok\\s+github.com/ehrlich-b/go-ublk/examples/ublk-mem"
+      "ok\\s+ublk.ehrlich.dev/go-ublk/examples/ublk-mem"
     ]
   },
   "site/content/learn/walkthrough.md:3": {
@@ -748,7 +748,7 @@
     "stdout_patterns": [
       "4 changed blocks",
       "3 changed blocks",
-      "ok\\s+github.com/ehrlich-b/go-ublk/examples/ublk-snapshot"
+      "ok\\s+ublk.ehrlich.dev/go-ublk/examples/ublk-snapshot"
     ]
   },
   "site/content/learn/walkthrough.md:4": {
@@ -963,7 +963,7 @@
   },
   "docs/release/CANDIDATE.md:2": {
     "language": "sh",
-    "sha256": "66ec98030ad8457fe7fc1c5b766ffc1e06efb4817cbbc3b662a9a01e515abe0f",
+    "sha256": "60efb623691fdfe05ba651559a230ecaa5563064b6b461b37ebd5eb70daf9cb2",
     "role": "maintenance",
     "reason": "Consumer recipe requires a previously staged private packet, separate consumer module and fresh absolute cache paths; no public fallback is permitted."
   },
@@ -986,7 +986,7 @@
     "reason": "Ordinary-file backend tests use isolated regular files without kernel devices.",
     "stdout_patterns": [
       "^PASS$",
-      "^ok\\s+github.com/ehrlich-b/go-ublk/examples/ublk-loop"
+      "^ok\\s+ublk.ehrlich.dev/go-ublk/examples/ublk-loop"
     ]
   },
   "test/durability/README.md:1": {
@@ -1033,7 +1033,7 @@
   },
   "docs/PREVIOUS_README.md:1": {
     "language": "go",
-    "sha256": "389b8b49479f653c851c9817b78805fcb3ca03e746408489a5f248a70247a58e",
+    "sha256": "e3c4683bbb9e5c7095c042197cd8486b99c8325d465cb9930fccf1bda9bfffaa",
     "role": "kernel",
     "reason": "Complete server creates a kernel device; compile only, main is UNRUN.",
     "compile": true
@@ -1055,5 +1055,30 @@
     "sha256": "bca4f1a7a54fc265ca29aae78563ba575fe34801b367d31c7069fb3663da0fd4",
     "role": "network",
     "reason": "Quick start begins with public network source acquisition; UNRUN by the offline check. The snapshot playground is checked separately."
+  },
+  "README.md:2": {
+    "language": "go",
+    "sha256": "2b0e0795cc314ae9dc4c7fa064bec54a2982101963682d3c0e2cee609cd2df52",
+    "role": "kernel",
+    "reason": "Complete server creates a kernel device; compile only, main is UNRUN.",
+    "compile": true
+  },
+  "README.md:3": {
+    "language": "sh",
+    "sha256": "dd68948df790c17155f771a13352c0c66a5bfbca08d7a19d665b1fd1a583e0ad",
+    "role": "guest",
+    "reason": "Guest/kernel operational recipe (may mix build and VM commands); UNRUN, no syntax check counts as execution."
+  },
+  "README.md:4": {
+    "language": "go",
+    "sha256": "91fa815353cd54a14d95b21584867282bb45b03ee049f9918cdf065e86c32b97",
+    "role": "kernel",
+    "reason": "Device lifecycle/recovery excerpt requires a kernel device and application context. UNRUN."
+  },
+  "README.md:5": {
+    "role": "illustration",
+    "reason": "Creation and cleanup excerpt is verified by the external consumer; device serving is unrun.",
+    "sha256": "fde431b13533c84bc87050f05c62360f45efe3ac653a30a6a496416217fa08cf",
+    "language": "go"
   }
 }

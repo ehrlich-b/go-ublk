@@ -11,10 +11,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ehrlich-b/go-ublk/internal/ctrl"
-	"github.com/ehrlich-b/go-ublk/internal/queue"
-	"github.com/ehrlich-b/go-ublk/internal/uapi"
-	"github.com/ehrlich-b/go-ublk/internal/uring"
+	"ublk.ehrlich.dev/go-ublk/internal/ctrl"
+	"ublk.ehrlich.dev/go-ublk/internal/queue"
+	"ublk.ehrlich.dev/go-ublk/internal/uapi"
+	"ublk.ehrlich.dev/go-ublk/internal/uring"
 )
 
 type reviewResult int32

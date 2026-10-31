@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	ublk "github.com/ehrlich-b/go-ublk"
-	consumer "github.com/ehrlich-b/go-ublk/examples/create-context"
+	ublk "ublk.ehrlich.dev/go-ublk"
+	consumer "ublk.ehrlich.dev/go-ublk/examples/create-context"
 )
 
 func TestConsumerCreationReceipts(t *testing.T) {

@@ -53,14 +53,14 @@ def main():
         page = Page()
         page.feed(path.read_text())
         relative = path.relative_to(root)
-        expected = [f"{MODULE} git {REPO}.git"] if relative.parts[0] == "go-ublk" else []
+        expected = [f"{MODULE} git {REPO}.git"]
         assert page.imports == expected, f"{relative}: wrong go-import metadata {page.imports}"
-        expected_sources = [SOURCE] if expected else []
+        expected_sources = [SOURCE]
         assert page.sources == expected_sources, f"{relative}: wrong go-source metadata {page.sources}"
         assert page.gitlab_visible, f"{relative}: no visible GitLab source link"
         checked += bool(expected)
     assert checked > 1, "missing descendant discovery coverage"
-    print(f"PASS: {checked} module pages, {len(paths)} pages with visible GitLab source links")
+    print(f"PASS: {checked} pages with discovery metadata and visible GitLab source links")
 
 
 if __name__ == "__main__":

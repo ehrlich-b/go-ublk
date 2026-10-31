@@ -2,7 +2,8 @@ package ublk_test
 
 import (
 	"context"
-	ublk "github.com/ehrlich-b/go-ublk"
+
+	ublk "ublk.ehrlich.dev/go-ublk"
 )
 
 func ExampleCreateContext() {

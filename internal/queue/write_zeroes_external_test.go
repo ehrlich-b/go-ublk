@@ -4,8 +4,8 @@ import (
 	"syscall"
 	"testing"
 
-	ublk "github.com/ehrlich-b/go-ublk"
-	"github.com/ehrlich-b/go-ublk/internal/queue"
+	ublk "ublk.ehrlich.dev/go-ublk"
+	"ublk.ehrlich.dev/go-ublk/internal/queue"
 )
 
 type zeroBackend struct{ err error }

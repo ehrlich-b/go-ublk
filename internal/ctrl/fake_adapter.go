@@ -1,9 +1,10 @@
 package ctrl
 
 import (
-	"github.com/ehrlich-b/go-ublk/internal/uring"
-	"golang.org/x/sys/unix"
 	"time"
+
+	"golang.org/x/sys/unix"
+	"ublk.ehrlich.dev/go-ublk/internal/uring"
 )
 
 // NewFakeController constructs a controller with an injected transport and

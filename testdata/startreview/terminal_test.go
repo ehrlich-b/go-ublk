@@ -8,9 +8,9 @@ import (
 	"syscall"
 	"testing"
 
-	"github.com/ehrlich-b/go-ublk/internal/ctrl"
-	"github.com/ehrlich-b/go-ublk/internal/queue"
-	"github.com/ehrlich-b/go-ublk/internal/uring"
+	"ublk.ehrlich.dev/go-ublk/internal/ctrl"
+	"ublk.ehrlich.dev/go-ublk/internal/queue"
+	"ublk.ehrlich.dev/go-ublk/internal/uring"
 )
 
 func TestReviewTerminalResultAndDuplicateCompletion(t *testing.T) {

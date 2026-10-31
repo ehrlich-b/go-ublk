@@ -1,6 +1,6 @@
 package ublk_test
 
-import ublk "github.com/ehrlich-b/go-ublk"
+import ublk "ublk.ehrlich.dev/go-ublk"
 
 type integrityFUAConsumer struct{ *ublk.MockBackend }
 

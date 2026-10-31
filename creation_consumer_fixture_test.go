@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/ehrlich-b/go-ublk/internal/uapi"
+	"ublk.ehrlich.dev/go-ublk/internal/uapi"
 )
 
 // ConsumerFixture exposes the existing private fake only to external tests.

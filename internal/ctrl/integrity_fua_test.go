@@ -2,8 +2,9 @@ package ctrl
 
 import (
 	"encoding/binary"
-	"github.com/ehrlich-b/go-ublk/internal/uapi"
 	"testing"
+
+	"ublk.ehrlich.dev/go-ublk/internal/uapi"
 )
 
 func TestIntegrityFUAAttributePayload(t *testing.T) {

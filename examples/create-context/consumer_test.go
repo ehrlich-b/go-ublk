@@ -5,8 +5,8 @@ import (
 	"errors"
 	"testing"
 
-	ublk "github.com/ehrlich-b/go-ublk"
-	"github.com/ehrlich-b/go-ublk/examples/create-context"
+	ublk "ublk.ehrlich.dev/go-ublk"
+	consumer "ublk.ehrlich.dev/go-ublk/examples/create-context"
 )
 
 // These prevalidation paths never open a device.

@@ -2,9 +2,10 @@ package ctrl
 
 import (
 	"fmt"
-	"github.com/ehrlich-b/go-ublk/internal/uring"
-	"golang.org/x/sys/unix"
 	"syscall"
+
+	"golang.org/x/sys/unix"
+	"ublk.ehrlich.dev/go-ublk/internal/uring"
 )
 
 // IndependentReviewController replaces only slot allocation, leaving all command,
