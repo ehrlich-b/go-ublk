@@ -138,5 +138,10 @@
       "internal/queue/engine.go": "af169b6017834eebe150d31c131587b1e1e68f86e76fa2c39d05c1ddd33a34f5",
       "internal/queue/request.go": "b596c23d1ae72196fc84078c76547ed2a98af2053b5b67d15b381b5eb8cd0ba5"
     }
+  },
+  "release_input": {
+    "commit": "905f3d4976163df413079806f141b2a3edf21e16",
+    "path": "internal/queue/adapter.go",
+    "sha256": "5c3549d0c77768f593d7c9111c13d96dfafb03831e28fb40ba09a3c805f5661d"
   }
 }

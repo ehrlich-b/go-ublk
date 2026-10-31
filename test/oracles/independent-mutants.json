@@ -78,15 +78,15 @@
       "source": "internal/queue/adapter.go",
       "bound": "two short 512-byte operations and one full EOF",
       "mutant": "trust-short-write-as-buffer-size",
-      "before": "writeResultError(n, len(r.Data), werr)",
-      "after": "writeResultError(n, n, werr)",
+      "before": "n, werr = h.b.WriteAt(r.Data, r.Offset)\n\t\t\t}\n\t\t\terr = writeResultError(n, len(r.Data), werr)",
+      "after": "n, werr = h.b.WriteAt(r.Data, r.Offset)\n\t\t\t}\n\t\t\terr = writeResultError(n, n, werr)",
       "assertion": "oracle: backend short ",
       "rationale": "A backend short write with nil error must produce EIO, using the requested buffer size rather than the returned count.",
       "benign": {
-        "before": "writeResultError(n, len(r.Data), werr)",
-        "after": "writeResultError(n, len(r.Data[:]), werr)"
+        "before": "n, werr = h.b.WriteAt(r.Data, r.Offset)\n\t\t\t}\n\t\t\terr = writeResultError(n, len(r.Data), werr)",
+        "after": "n, werr = h.b.WriteAt(r.Data, r.Offset)\n\t\t\t}\n\t\t\terr = writeResultError(n, len(r.Data[:]), werr)"
       },
-      "source_sha256": "5b0b12ee852754128f08d41e1c591e3718dbdbc2c8dd1bce09b2cc5df226c2d1",
+      "source_sha256": "5c3549d0c77768f593d7c9111c13d96dfafb03831e28fb40ba09a3c805f5661d",
       "oracle_sha256": "f73a4b3f1e85e33797a3313a373983167c5f9c94c2fcbe4f7ef28b9d857b3ff5"
     },
     {

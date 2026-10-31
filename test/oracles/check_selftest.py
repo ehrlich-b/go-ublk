@@ -7,7 +7,7 @@ from pathlib import Path
 import tarfile
 import time
 
-from check import (Rejected, classify, command, execute, json_bytes, require, sha,
+from check import (RELEASE_BASE, RELEASE_INPUT, Rejected, classify, command, execute, json_bytes, require, sha,
                    validate_frozen_files, validate_manifest, validate_packet)
 
 
@@ -143,6 +143,24 @@ def selftest(out):
         dict(contracts, frozen_files={p: sha(b) for p, b in historical.items()}), historical, historical))
     accept('module migration preserves historical hashes', lambda: validate_frozen_files(
         migrated_contracts, migrated, historical))
+    release_original = historical['control/control.go']
+    release_base = release_original.replace(b'mode = 0', b'mode = 2')
+    release_current = release_base.replace(b'github.com/ehrlich-b/go-ublk', b'ublk.ehrlich.dev/go-ublk')
+    release_historical = {RELEASE_INPUT: release_original}
+    release_blobs = {RELEASE_INPUT: release_current}
+    release_contracts = {'frozen_files': {RELEASE_INPUT: sha(release_original)},
+        'module_path_migration': {'from': 'github.com/ehrlich-b/go-ublk',
+            'to': 'ublk.ehrlich.dev/go-ublk',
+            'files': {RELEASE_INPUT: sha(migrated['control/control.go'])}},
+        'release_input': {'commit': RELEASE_BASE, 'path': RELEASE_INPUT,
+                          'sha256': sha(release_current)}}
+    accept('release input preserves historical registry', lambda: validate_frozen_files(
+        release_contracts, release_blobs, release_historical, release_base))
+    altered = release_current.replace(b'mode = 2', b'mode = 3')
+    bad_release = copy.deepcopy(release_contracts)
+    bad_release['release_input']['sha256'] = sha(altered)
+    reject('rewritten release input', 'changed release input registry', lambda: validate_frozen_files(
+        bad_release, {RELEASE_INPUT: altered}, release_historical, release_base))
     migrated_manifest = copy.deepcopy(manifest)
     for family in migrated_manifest['families']:
         family['source_sha256'] = sha(migrated['control/control.go'])

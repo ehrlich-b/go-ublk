@@ -16,6 +16,8 @@ import time
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 PARENT = '9aa7c389c0357716148886c1631030e256a8021d'
+RELEASE_BASE = '905f3d4976163df413079806f141b2a3edf21e16'
+RELEASE_INPUT = 'internal/queue/adapter.go'
 
 
 class Rejected(ValueError):
@@ -45,11 +47,13 @@ def command(family):
 
 
 def input_digest(contracts, path):
+    if path == RELEASE_INPUT and 'release_input' in contracts:
+        return contracts['release_input']['sha256']
     migrated = contracts.get('module_path_migration', {}).get('files', {})
     return migrated.get(path, contracts['frozen_files'][path])
 
 
-def validate_frozen_files(contracts, blobs, retained):
+def validate_frozen_files(contracts, blobs, retained, release_base=None):
     migration = contracts.get('module_path_migration')
     migrated = {}
     if migration is not None:
@@ -57,6 +61,12 @@ def validate_frozen_files(contracts, blobs, retained):
                 migration['to'] == 'ublk.ehrlich.dev/go-ublk', 'changed module migration')
         migrated = migration['files']
         require(set(migrated) <= set(contracts['frozen_files']), 'unknown migrated input')
+    release = contracts.get('release_input')
+    if release is not None:
+        require(release_base is not None and release['commit'] == RELEASE_BASE and
+                release['path'] == RELEASE_INPUT, 'changed release input provenance')
+        expected = release_base.replace(migration['from'].encode(), migration['to'].encode())
+        require(sha(expected) == release['sha256'], 'changed release input registry')
     for path, digest in contracts['frozen_files'].items():
         original = retained[path]
         require(sha(original) == digest, 'changed frozen registry')
@@ -199,7 +209,8 @@ def context(repo, manifest_path):
         require(all(a in oracle for a in c['assertions']), 'unfrozen assertion')
     retained_blobs = {path: git(repo, 'show', contracts['source_commit'] + ':' + path)
                       for path in contracts['frozen_files']}
-    validate_frozen_files(contracts, blobs, retained_blobs)
+    release_base = git(repo, 'show', RELEASE_BASE + ':' + RELEASE_INPUT)
+    validate_frozen_files(contracts, blobs, retained_blobs, release_base)
     manifest = json.loads(blobs[relative])
     independent = validate_manifest(manifest, contracts, blobs)
     binding = {'head': head, 'source_commit': contracts['source_commit'], 'base': contracts['base'],
