@@ -5,6 +5,8 @@ backend using [ublk](https://docs.kernel.org/block/ublk.html) and io_uring.
 Implement a backend or request handler to supply storage; no cgo or liburing is
 needed. Source: [GitLab](https://gitlab.com/ehrlich-b/go-ublk).
 
+[lib-ublk](https://gitlab.com/ehrlich-b/lib-ublk) is the universal ublk library: one stable C ABI in `ublk.h` callable from any language, with bindings for C++, Rust, Go (cgo), Python and Zig.
+
 **Benchmarks:** [method and evidence requirements](https://ublk.ehrlich.dev/go-ublk/performance/); reproducible comparative results are not yet available in this checkout.
 
 ## Quick start

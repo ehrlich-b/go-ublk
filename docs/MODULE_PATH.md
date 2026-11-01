@@ -12,7 +12,7 @@ cache with the public Go proxy and checksum database enabled. Also check
 public installation as unavailable.
 
 For an application, replace every import prefix
-`github.com/ehrlich-b/go-ublk` with `ublk.ehrlich.dev/go-ublk`, then, after
+the previous GitHub module path with `ublk.ehrlich.dev/go-ublk`, then, after
 publication, run `go get ublk.ehrlich.dev/go-ublk@v0.3.0`, `go mod tidy` and
 the application's tests. Commit go.mod and go.sum. Go types from the two
 module paths are distinct: update dependencies that expose those types

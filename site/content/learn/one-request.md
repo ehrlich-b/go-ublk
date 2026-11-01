@@ -203,4 +203,4 @@ sufficient to enable the feature?
 must all support it. A reserved or rejected bit is not a working capability.
 
 Continue with [the walkthrough](/learn/walkthrough/), then the
-[go-ublk pitch](/go-ublk/pitch/) or [lib-ublk source status](/lib-ublk/).
+[go-ublk pitch](/go-ublk/pitch/) or [lib-ublk](/lib-ublk/).

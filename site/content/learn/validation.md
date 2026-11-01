@@ -12,7 +12,7 @@ entry points `desk-docs-check` and `desk-tutorial-check`.
 Run `make desk-docs-check DOCS_SCOPE=go-ublk HUGO=/absolute/path/to/hugo` from
 the repository root. `DESK_OUT` selects an output directory outside the checkout.
 The equivalent script flag is `--scope go-ublk`. The default full scope remains
-INCOMPLETE because canonical lib-ublk source, guest execution and an independent
+INCOMPLETE because pinned lib-ublk source, guest execution and an independent
 receipt are absent. The separate guest command also remains nonzero.
 
 The check uses the exact Go/Python/Hugo versions in toolchain.json, verifies module
@@ -59,7 +59,7 @@ for bad Go, incorrect output, broken internal links and unclassified fences.
 
 | Item | Missing evidence | Current behavior |
 |---|---|---|
-| lib-ublk pitch and deep API guide | Canonical source, revision, public interface and compiled client | Explicit unknowns on every library page |
+| lib-ublk pitch and deep API guide | Pinned revision and compiled client | See the library source |
 | Kernel and reference excerpts | Device execution or complete containing implementation | Explicit UNRUN entries; excluded from the offline runnable set |
 | Real-device walkthrough | Existing disposable guest identity, owned scratch device, observed read/write/flush and teardown transcript | desk-tutorial-check exits nonzero |
 | Independent assessment | Normal assessment receipt of source and walkthrough evidence | No receipt asserted |

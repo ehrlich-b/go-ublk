@@ -1,8 +1,8 @@
 ---
 title: "ublk"
 description: "How Linux ublk userspace block devices work, from the control plane to zero copy, and the documentation for go-ublk, a pure-Go ublk library."
-heroTitle: "Userspace block devices, explained and implemented in Go"
-heroLede: "**ublk** is the Linux framework for serving a block device from a userspace process: think *FUSE for block devices*, built on io_uring and in mainline since Linux 6.0. This site is a guide to how it works, for anyone writing a ublk server in any language, and the home of **go-ublk**, a ublk library in pure Go with no cgo and no liburing."
+heroTitle: "Userspace block devices, with a Go library and a universal ublk library"
+heroLede: "**go-ublk** is a pure Go ublk library with no cgo. **lib-ublk** is the universal ublk library, with one stable C ABI callable from any language."
 heroLinks:
   - label: "Learn how ublk works"
     url: "/guide/"
@@ -23,6 +23,10 @@ heroLinks:
 <a class="card" href="/go-ublk/">
 <p class="card-title">go-ublk</p>
 <p>Implement a small <code>Backend</code> interface shaped like <code>io.ReaderAt</code> and <code>io.WriterAt</code> — or a raw request <code>Handler</code> — and get a <code>/dev/ublkbN</code>. The library handles io_uring, the kernel protocol, recovery and the device lifecycle.</p>
+</a>
+<a class="card" href="/lib-ublk/">
+<p class="card-title">lib-ublk</p>
+<p>The universal ublk library offers one stable C ABI through ublk.h, with bindings for C++, Rust, Go (cgo), Python and Zig.</p>
 </a>
 <a class="card" href="/reference/">
 <p class="card-title">Reference</p>

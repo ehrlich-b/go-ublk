@@ -37,6 +37,13 @@ class ModulePathTests(unittest.TestCase):
     def test_root_and_descendant(self):
         self.check(self.pages(), True, "2 pages with discovery metadata")
 
+    def test_module_index_rejects_missing_metadata(self):
+        for tag in ("go-import", "go-source"):
+            with self.subTest(tag=tag):
+                pages = self.pages()
+                pages["go-ublk/index.html"] = pages["go-ublk/index.html"].replace(f'name="{tag}"', 'name="absent"')
+                self.check(pages, False, f"wrong {tag}")
+
     def test_source_metadata_rejections(self):
         for name in self.pages():
             for mutation, transform, diagnostic in [
