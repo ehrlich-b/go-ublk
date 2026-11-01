@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ehrlich-b/go-ublk"
+	"ublk.ehrlich.dev/go-ublk"
 )
 
 // captureLog runs fn with the standard logger redirected to a buffer and
