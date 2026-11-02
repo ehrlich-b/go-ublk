@@ -6,7 +6,7 @@ weight: 60
 Edition **2026-10-23**, source baseline **b04d520**. **No throughput or latency
 result is asserted here.** Previous summary figures lacked a matched source SHA,
 full configuration and raw output in this checkout, so they cannot support a
-reproducible comparison. Documentation checks run correctness experiments only.
+reproducible comparison. Documentation checks run correctness experiments only. The [October 10 measurement](/reference/benchmarks/) is a historical, pre-v0.3.0 run.
 
 ## Define the question before timing
 

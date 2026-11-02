@@ -6,13 +6,15 @@ weight: 30
 wide: true
 ---
 
+Measured Oct 10, 2026 on go-ublk f148e8e (before v0.3.0) in a KVM guest; no winner declared.
+
 The overhead ladder separates the kernel floor, userspace transport, and RAM data work. This completed run used [Linux 6.12.111 in a KVM guest on 4 dedicated physical cores](/evidence/2026-10-10/ladder-report.md) of a [Ryzen 9 6900HX](/evidence/2026-10-10/ladder-report.md). Fio ran on [vCPUs 0-3, and the server on 4-7](/evidence/2026-10-10/ladder-manifest.json), with disjoint CPU sets. There are [3 interleaved rounds per target and workload, with 264/264 valid observations](/evidence/2026-10-10/ladder-report.md).
 
 ## Measured transport cost
 
 - ublksrv, libublk-rs, and inline go-ublk add about [13 µs of completion latency at qd1](/evidence/2026-10-10/ladder-report.md) over the kernel null_blk floor. At depth, random reads cost about [1,100 extra CPU-ns/IO, or 40%](/evidence/2026-10-10/ladder-report.md) over that floor.
 - go-ublk with `DeviceParams.Inline` ties the C and Rust reference servers on transport cost in this run: [13.89 µs qd1 p50 and 4,027.94 CPU-ns/IO for random reads](/evidence/2026-10-10/ladder-report.md). Its default goroutine mode adds about [35 µs over the kernel floor](/evidence/2026-10-10/ladder-report.md).
-- lib-ublk's serving path is currently the slowest at depth, with about [20 µs qd1 p50 and a 300k IOPS ceiling](/evidence/2026-10-10/ladder-report.md). Work on the serving path is ongoing.
+- lib-ublk, the universal ublk library, had a serving path is currently the slowest at depth, with about [20 µs qd1 p50 and a 300k IOPS ceiling](/evidence/2026-10-10/ladder-report.md). Work on the serving path is ongoing.
 - At depth, the C, Rust, and inline Go null targets reach the kernel rate: about [751k-757k IOPS for random reads, against null_blk's 698k](/evidence/2026-10-10/ladder-report.md). Fio limits throughput there; CPU-ns/IO separates their transport costs.
 
 **No winner claims.** The [report's qualification gates](/evidence/2026-10-10/ladder-report.md) still lack quiet-window attestation and complete peer controls. These are VM measurements; cross-CPU wakeups cost more here than on bare metal. Null targets discard writes. lib-ublk's null example also zero-fills reads, and ublksrv's RAM target includes loop/tmpfs backend I/O. Kernel workers can run outside the userspace CPU sets. Rust's RAM geometry is unmatched.
@@ -89,7 +91,7 @@ The earlier [retaining-RAM baseline](/evidence/2026-10-10/bench-baseline-report.
 
 ## Go dispatch experiment
 
-A separate [interleaved A/B run](/go-ublk/performance/#dispatch-measurements) on the same VM compares go-ublk's default goroutine-per-request dispatch with `DeviceParams.Inline`. At queue depth one, RAM throughput changed from [20.3k to 43.5k IOPS](/evidence/2026-10-10/go-dispatch-ab-results.tsv). Those are medians from a separate experiment; the ladder tables report their own measured means.
+A separate [interleaved A/B run](/evidence/2026-10-10/go-dispatch-ab-metadata.txt) on the same VM compares go-ublk's default goroutine-per-request dispatch with `DeviceParams.Inline`. At queue depth one, RAM throughput changed from [20.3k to 43.5k IOPS](/evidence/2026-10-10/go-dispatch-ab-results.tsv). Those are medians from a separate experiment; the ladder tables report their own measured means.
 
 ## Evidence files
 
