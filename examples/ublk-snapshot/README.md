@@ -55,3 +55,32 @@ concurrent read/write/snapshot/drop tests, boundary/error cases, allocation
 reclamation and exact diff/HTML/JSON checks. `make test-snapshots-race` repeats
 these under the race detector. The example also runs in `make test-unit` and
 `make test-race`.
+
+## A small memory accounting reference
+
+Each view has 16,777,216 logical bytes and pages are 4,096 bytes. Reproduce
+this device-free example with:
+
+```sh
+nice -n 10 go test -p 2 -count=1 -v -run '^TestMemoryReference$' ./examples/ublk-snapshot
+```
+
+1. Write one nonzero byte to a new sparse disk, freeze it with `snapshot()`,
+   and close the original. Only one page has payload; the other pages are holes.
+2. Create a writable `fork()` of the frozen view. Both mappings share that page.
+3. Change that byte in the fork, then close the frozen view. Copy-on-write makes
+   a whole new page; closing the frozen view removes the old page's last reference.
+
+| State | Logical bytes | Distinct payload bytes | Referenced payload bytes | Shared pages |
+| --- | ---: | ---: | ---: | ---: |
+| Sparse and freeze | 16,777,216 | 4,096 | 4,096 | 0 |
+| Fork | 33,554,432 | 4,096 | 8,192 | 1 |
+| One-byte copy-on-write | 33,554,432 | 8,192 | 8,192 | 0 |
+| Drop frozen view | 16,777,216 | 4,096 | 4,096 | 0 |
+
+Logical bytes sum the addressable size of live views; they are not resident
+memory. Distinct payload counts each reachable page allocation once; referenced
+payload counts it once per mapping. A shared page is a distinct allocation with
+more than one mapping. Payload counts exclude page maps, allocator overhead and
+process RSS, and say nothing about when Go returns memory to the OS. The test
+checks these rows and rejects a fixture that substitutes logical size for payload.

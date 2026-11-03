@@ -1,0 +1,6 @@
+[
+  {"step":"sparse and freeze", "logical_bytes":16777216, "distinct_allocated_page_payload_bytes":4096, "referenced_page_payload_bytes":4096, "shared_pages":0, "live_views":1},
+  {"step":"fork", "logical_bytes":33554432, "distinct_allocated_page_payload_bytes":4096, "referenced_page_payload_bytes":8192, "shared_pages":1, "live_views":2},
+  {"step":"one-byte copy-on-write", "logical_bytes":33554432, "distinct_allocated_page_payload_bytes":8192, "referenced_page_payload_bytes":8192, "shared_pages":0, "live_views":2},
+  {"step":"drop frozen view", "logical_bytes":16777216, "distinct_allocated_page_payload_bytes":4096, "referenced_page_payload_bytes":4096, "shared_pages":0, "live_views":1}
+]
