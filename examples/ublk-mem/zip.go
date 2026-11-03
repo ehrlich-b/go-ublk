@@ -83,6 +83,20 @@ func (z *zipBackend) loadLocked(idx int, dst []byte) error {
 	if _, err := io.ReadFull(r, dst); err != nil {
 		return fmt.Errorf("decompress: %w", err)
 	}
+	// io.ReadFull only proves the stream held at least len(dst) bytes. The
+	// chunk geometry is authoritative, so probe for one more decoded byte and
+	// reject a stream that would spill into the next chunk.
+	var extra [1]byte
+	n, err := r.Read(extra[:])
+	if n != 0 {
+		return fmt.Errorf("decompress: decoded chunk exceeds %d bytes: %w", len(dst), io.ErrShortBuffer)
+	}
+	if err != io.EOF {
+		if err == nil {
+			err = io.ErrNoProgress
+		}
+		return fmt.Errorf("decompress: %w", err)
+	}
 	return nil
 }
 
