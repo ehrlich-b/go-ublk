@@ -4,6 +4,9 @@
 
 go-ublk is a **pure Go** implementation of Linux ublk (userspace block device).
 
+**Historical observations (dated below; source: this roadmap at 3c0028c2).**
+These are past results, not qualification of the current release.
+
 **Works (single- AND multi-queue):**
 - Device lifecycle: ADD_DEV, SET_PARAMS, START_DEV, STOP_DEV, DEL_DEV
 - **Every control command in the v7.3-rc5 UAPI** (2026-10-04): `internal/ctrl` has one typed
@@ -88,8 +91,11 @@ timings from that run mean nothing.
 **Still unverified / open (see roadmap):**
 - Host power cut, as opposed to a guest reset: `sysrq-b` drops the guest page cache but not
   macOS's cache of the VM's disk, so the last link in the durability chain is untested.
-- Teardown and lifecycle defects #18-#21 below (found 2026-10-03 by code audit; #17 fixed
-  2026-10-04, #21's io_uring side too).
+- Current release qualification on real devices remains outstanding; see the
+  [release checklist](site/content/go-ublk/releases.md) and
+  [offline acceptance limits](docs/OFFLINE_ACCEPTANCE.md#release-handoff).
+- Teardown, recovery, and ring ownership have source and regression coverage below;
+  those tests do not replace device qualification.
 
 **Host kernel caveats (rechecked 2026-08-22) — these are KERNEL bugs, not go-ublk bugs:**
 - **UPSTREAM MOVED, 2026-08-22 — the fix is now GA and a new HWE track landed.**
@@ -547,13 +553,19 @@ performance last.** Nothing holding customer data ships before Phase 2 closes.
       ordered systemd unit, both go to zero. Full numbers, mechanism and the one remaining
       unexplained piece (why the daemon coredumps) are in Critical Bugs #15.
       `make vm-shutdown-storm` (`STORM_ARM=arm-unit` for the supervised control).
-- [ ] **Ship a systemd unit + document the ordering** — the direct consequence of #15. The
-      mount must declare `Requires=`/`After=` the daemon's service so shutdown unmounts
-      before it stops the daemon. Belongs with the examples, since it is the difference
-      between "loses data and hangs the host on reboot" and "clean".
+- [x] Example [systemd service](examples/systemd/ublk-loop@.service) and
+      [mount ordering](examples/systemd/srv-ublk0.mount) are checked in; the mount
+      requires and follows the service. Qualify deployment-specific shutdown on a real host.
 - [ ] Root-cause the teardown coredump behind #15 (fatal signal in the daemon during
       shutdown; the console-capture path is now in place to catch it)
-- [ ] `UBLK_F_USER_RECOVERY` — recover a device across a daemon restart (not implemented)
+- [x] Recovery APIs `Recover`, `RecoverContext`, and `Detach` are documented in the
+      [README](README.md#serving-a-ram-device); [recovery regressions](recovery_context_test.go)
+      cover fake control outcomes. Real-device recovery qualification remains outstanding.
+- [ ] Qualify recovery and ordered systemd shutdown on the release kernel matrix.
+- [ ] Qualify teardown on real devices; [stop regressions](start_context_test.go)
+      cover pending and failed operations without proving kernel behavior.
+- [ ] Qualify io_uring ownership on release kernels; [ring regression tests](internal/uring/leak_test.go)
+      and [control slot tests](internal/ctrl/slot_ownership_test.go) cover local ownership.
 - [ ] Daemon supervision + host fencing: a wedged daemon must not require a host reboot;
       auto-detect and clean up stuck devices (D-state currently needs a reboot). #15 shows
       the stronger form of this is real: a wedged daemon can prevent a reboot outright.
@@ -582,7 +594,8 @@ performance last.** Nothing holding customer data ships before Phase 2 closes.
       Multi-queue scales ~1.7x read / ~1.2x write over single-queue here; more CPUs + real
       backends should widen that. Point: the ublk path is not the bottleneck. The old
       "~100k IOPS" figures were buffered and/or different hardware — superseded.
-- [ ] Fix verbose-logging mutex stall (#4) and shared-global barrier contention (#5)
+- [x] Historical logging and barrier concerns #4 and #5 were marked obsolete on 2026-10-04;
+      retain profiling and real-device performance qualification below.
 - [ ] Registered buffers / zero-copy; io_uring SQPOLL; hot-path profiling
 - [ ] Async backend interface; NBD backend (a file backend now exists as `examples/ublk-loop`)
 - [ ] NEED_GET_DATA path (older kernels); Discard/TRIM verification; Flush/FUA batching
