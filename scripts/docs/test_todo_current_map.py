@@ -33,6 +33,16 @@ class CurrentMapTest(unittest.TestCase):
         phase3 = todo.split('### Phase 3 —', 1)[1].split('### Phase 4 —', 1)[0]
         self.assertGreaterEqual(check_links(current + phase3, ROOT), 8)
 
+    def test_recovery_apis_exist(self):
+        todo = (ROOT / 'TODO.md').read_text()
+        phase3 = todo.split('### Phase 3 —', 1)[1].split('### Phase 4 —', 1)[0]
+        source = (ROOT / 'recover.go').read_text()
+        self.assertIn('[`Recover`](recover.go)', phase3)
+        self.assertIn('[`Device.Detach`](recover.go)', phase3)
+        self.assertNotIn('`RecoverContext`', phase3)
+        self.assertRegex(source, r'(?m)^func Recover\(')
+        self.assertRegex(source, r'(?m)^func \(d \*Device\) Detach\(')
+
     def test_broken_reference_rejected(self):
         with self.assertRaisesRegex(ValueError, 'missing anchor'):
             check_links('[broken](README.md#no-such-anchor)', ROOT)

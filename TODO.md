@@ -558,8 +558,8 @@ performance last.** Nothing holding customer data ships before Phase 2 closes.
       requires and follows the service. Qualify deployment-specific shutdown on a real host.
 - [ ] Root-cause the teardown coredump behind #15 (fatal signal in the daemon during
       shutdown; the console-capture path is now in place to catch it)
-- [x] Recovery APIs `Recover`, `RecoverContext`, and `Detach` are documented in the
-      [README](README.md#serving-a-ram-device); [recovery regressions](recovery_context_test.go)
+- [x] Recovery APIs [`Recover`](recover.go) and [`Device.Detach`](recover.go) are
+      documented at their definitions; [recovery regressions](recovery_context_test.go)
       cover fake control outcomes. Real-device recovery qualification remains outstanding.
 - [ ] Qualify recovery and ordered systemd shutdown on the release kernel matrix.
 - [ ] Qualify teardown on real devices; [stop regressions](start_context_test.go)
