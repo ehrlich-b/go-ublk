@@ -17,6 +17,14 @@ import (
 // file's size is rounded down to a multiple of this.
 const loopBlockSize = 512
 
+type loopFile interface {
+	ReadAt([]byte, int64) (int, error)
+	WriteAt([]byte, int64) (int, error)
+	Sync() error
+	Close() error
+	Fd() uintptr
+}
+
 // loopBackend exports a regular file as a block device, the way losetup does.
 //
 // This is the example where durability is a real question. RAM has no
@@ -25,7 +33,7 @@ const loopBlockSize = 512
 // the backend sits on is exactly what the device's write-cache attribute tells
 // the kernel. See the -sync flag in main.go for the two honest configurations.
 type loopBackend struct {
-	f    *os.File
+	f    loopFile
 	size int64
 
 	// noPunch latches once the filesystem says it cannot punch holes, so a
