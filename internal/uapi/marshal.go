@@ -21,7 +21,13 @@ func init() {
 // Marshal converts a UAPI struct to bytes on the supported little-endian hosts.
 // Explicit command fields use little-endian order; parameter blocks and the
 // direct-copy fallback use native order. Big-endian hosts are not supported.
+// It refuses invalid input by returning nil before any unsafe access; this
+// includes nil interfaces, nil pointers, non-struct pointers, and types with
+// pointer-bearing fields.
 func Marshal(v interface{}) []byte {
+	if !TestUapiMarshalTypesContractValid(v) {
+		return nil
+	}
 	switch val := v.(type) {
 	case *UblksrvCtrlCmd:
 		return marshalCtrlCmd(val)
