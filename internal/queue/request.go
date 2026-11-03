@@ -171,6 +171,10 @@ func (r *Request) CompleteZoneAppend(sector uint64, err error) {
 		r.finish(-Errno(err))
 		return
 	}
+	if r.Op != OpZoneAppend {
+		r.finish(-int32(syscall.EINVAL))
+		return
+	}
 	r.lba = sector
 	r.finish(int32(r.Length))
 }
