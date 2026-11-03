@@ -90,13 +90,31 @@ func capture(views []namedView) (receipt, error) {
 	if len(views) == 0 {
 		return result, fmt.Errorf("no views to capture")
 	}
+	names := make(map[string]struct{}, len(views))
+	for index, named := range views {
+		if named.view == nil {
+			return result, fmt.Errorf("view %d is nil", index)
+		}
+		if named.view.store == nil {
+			return result, fmt.Errorf("view %d has no page store", index)
+		}
+		if named.name == "" {
+			return result, fmt.Errorf("view %d has an empty name", index)
+		}
+		if _, exists := names[named.name]; exists {
+			return result, fmt.Errorf("view %d repeats name %q", index, named.name)
+		}
+		names[named.name] = struct{}{}
+	}
 	store := views[0].view.store
-	store.mu.Lock()
-	defer store.mu.Unlock()
 	for _, named := range views {
 		if named.view.store != store {
 			return result, fmt.Errorf("views must share a page store")
 		}
+	}
+	store.mu.Lock()
+	defer store.mu.Unlock()
+	for _, named := range views {
 		if named.view.closed {
 			return result, os.ErrClosed
 		}
