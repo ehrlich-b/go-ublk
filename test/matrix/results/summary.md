@@ -1,6 +1,6 @@
 # go-ublk kernel matrix
 
-Generated 2026-11-04T12:40:17+00:00 against go-ublk `a1db7e6f01e1`. 8 kernels: 7 pass, 1 timeout.
+Generated 2026-11-04T12:40:58+00:00 against go-ublk `a1db7e6f01e1`. 8 kernels: 7 pass, 1 timeout.
 
 Rows by the commit they ran: `0c7b156fccdf` 5, `a1db7e6f01e1` 3.
 
@@ -29,12 +29,12 @@ Rows by the commit they ran: `0c7b156fccdf` 5, `a1db7e6f01e1` 3.
 - `kernel-log` fail:
   ```
   2 oops/hang line(s); first: [    5.247796] BUG: kernel NULL pointer dereference, address: 0000000000000000
-  [   
+  [
    5.248564] #PF: supervisor read access in kernel mode
   [    5.252533] #PF: error_code(0x0000) - not-present page
-  [    5.252533] PGD b393067 P4D b393067 PUD 3094067 PMD 0 
+  [    5.252533] PGD b393067 P4D b393067 PUD 3094067 PMD 0
   [    5.252533] Oops: Oops: 0000 [#1] SMP NOPTI
-  [    5.252533] CPU: 0 UID: 0 PID: 183 Comm: iou-wrk-176 Not tainted 6.17.0-40-generic #40~24.04.1-Ubuntu PREEMPT(voluntary) 
+  [    5.252533] CPU: 0 UID: 0 PID: 183 Comm: iou-wrk-176 Not tainted 6.17.0-40-generic #40~24.04.1-Ubuntu PREEMPT(voluntary)
   [    5.252533] Hardware name: QEMU Standard PC (i440FX + PIIX, 1996), BIOS 1.16.3-debian-1.16.3-2 04/01/2014
   [    5.252533] RIP: 0010:ublk_init_queues+0x4e/0x1f0 [ublk_drv]
   [    5.252533] Code: 48 c7 c0 40 bc 3c 84 31 db 48 89 45 d0 45 0f b7 6f 0a 8b 35 c4 cb 87 c3 31 c0 45 8d 65 01 41 c1 e4 06 eb 12 49 8b 4f 50 89 c2 <3b> 1c 91 0f 84 25 01 00 00 83 c0 01 89 c2 48 c7 c7 60 b5 23 83 e8
@@ -43,6 +43,6 @@ Rows by the commit they ran: `0c7b156fccdf` 5, `a1db7e6f01e1` 3.
   [    5.252533] RDX: 0000000000000000 RSI: 0000000000000002 RDI: 0000000000000000
   [    5.252533] RBP: ffffd319002bbc08 R08: 0000000000000000 R09: 0000000000000000
   [    5.252533] R10: 0000000000000000 R11: 0000000000000000 R12: 0000000000000080
-  [  
+  [
   ```
 

@@ -360,7 +360,7 @@ def markdown(matrix, runs):
                 else:
                     out.append(f"- `{x['test']}` {x['status']}: {d[:600]}")
             out.append("")
-    return "\n".join(out) + "\n"
+    return "\n".join(line.rstrip() for line in out) + "\n"
 
 
 def main():
