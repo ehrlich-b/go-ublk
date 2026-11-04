@@ -1,0 +1,9 @@
+{"size":8,"operations":[
+ {"op":"write","offset":1,"data":"01020304","n":4,"want":"0001020304000000"},
+ {"op":"write","offset":3,"data":"aabbcc","n":3,"want":"000102aabbcc0000"},
+ {"op":"read","offset":6,"length":4,"n":2,"want":"000102aabbcc0000"},
+ {"op":"write","offset":7,"data":"112233","n":1,"want":"000102aabbcc0011"},
+ {"op":"read","offset":8,"length":2,"n":0,"want":"000102aabbcc0011"},
+ {"op":"write","offset":8,"data":"ff","error":"invalid","want":"000102aabbcc0011"},
+ {"op":"read","offset":-1,"length":1,"error":"invalid","want":"000102aabbcc0011"}
+]}

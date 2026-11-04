@@ -1,0 +1,8 @@
+{"size":8,"operations":[
+ {"op":"write","offset":0,"data":"0102030405060708","n":8,"want":"0102030405060708"},
+ {"op":"discard","offset":2,"length":3,"want":"0102000000060708"},
+ {"op":"zero","offset":6,"length":8,"want":"0102000000060000"},
+ {"op":"discard","offset":8,"length":3,"want":"0102000000060000"},
+ {"op":"zero","offset":-1,"length":1,"error":"invalid","want":"0102000000060000"},
+ {"op":"read","offset":0,"length":8,"n":8,"want":"0102000000060000"}
+]}
