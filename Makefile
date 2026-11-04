@@ -664,6 +664,8 @@ KERNELS ?=
 # mainline to the newest N series (0 = every series from v6.0).
 DISTROS ?= *
 MAINLINE_LATEST ?= 0
+# Optional comma-separated exact mainline versions.
+MAINLINE_VERSIONS ?=
 ACCEL ?= tcg
 JOBS ?= 4
 MATRIX_RUNS ?= $(lastword $(sort $(wildcard $(MATRIX_HOME)/runs/*)))
@@ -683,7 +685,7 @@ matrix-payload:
 	@MATRIX_HOME=$(MATRIX_HOME) bash test/matrix/build-payload.sh
 
 matrix-fetch:
-	MATRIX_HOME=$(MATRIX_HOME) python3 test/matrix/fetch.py mainline --latest $(MAINLINE_LATEST)
+	MATRIX_HOME=$(MATRIX_HOME) python3 test/matrix/fetch.py mainline $(if $(MAINLINE_VERSIONS),--versions $(MAINLINE_VERSIONS),--latest $(MAINLINE_LATEST))
 	MATRIX_HOME=$(MATRIX_HOME) python3 test/matrix/fetch.py distro "$(DISTROS)"
 
 matrix-extract:
