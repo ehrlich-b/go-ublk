@@ -1,4 +1,4 @@
-package consumer_test
+package consumer
 
 import (
 	"context"
@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	ublk "ublk.ehrlich.dev/go-ublk"
-	consumer "ublk.ehrlich.dev/go-ublk/examples/create-context"
 )
 
 // These prevalidation paths never open a device.
@@ -15,7 +14,7 @@ func TestPreflight(t *testing.T) {
 	cancel()
 	valid := ublk.DefaultParams(ublk.NewMockBackend(1 << 20))
 	dev, err := ublk.CreateContext(ctx, valid, nil)
-	if dev != nil || !errors.Is(consumer.CreationFailure(context.Background(), err), context.Canceled) {
+	if dev != nil || !errors.Is(CreationFailure(context.Background(), err), context.Canceled) {
 		t.Fatalf("cancelled: device=%v error=%v", dev, err)
 	}
 	dev, err = ublk.CreateContext(ctx, ublk.DefaultParams(nil), nil)
