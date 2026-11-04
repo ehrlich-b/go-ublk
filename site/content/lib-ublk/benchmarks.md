@@ -1,8 +1,8 @@
 ---
-title: "Benchmark method"
+title: "Benchmarks and evidence"
 weight: 60
 ---
 
-[lib-ublk](https://gitlab.com/ehrlich-b/lib-ublk) is the universal ublk library: one stable C ABI in `ublk.h` callable from any language, with bindings for C++, Rust, Go (cgo), Python and Zig.
+The only measured lib-ublk speed evidence presented here is the [October 10, 2026 report](/evidence/2026-10-10/ladder-report.md). It is a historical workload on a specific host and revision, not a prediction for your application. Read its setup, caveats and raw evidence before comparing results.
 
-No throughput or latency results are claimed here. Use the [go-ublk benchmark method](/go-ublk/performance/) to plan comparable workloads, preserve raw results and validate correctness before measuring.
+A fair comparison matches device semantics, read zeroing, cache and durability policy, queue depth, block size, CPU budget and kernel. Null drops writes; RAM retains them only while running. Neither proves persistent storage performance. Preserve errors and raw runs, report latency distributions and CPU as well as throughput, and verify correctness before measurement. The [benchmark reference](/reference/benchmarks/) describes the published ladder and its limitations. No zero-copy performance is implied by the copy-only ABI 0.2.

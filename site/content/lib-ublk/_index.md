@@ -3,8 +3,8 @@ title: "lib-ublk"
 weight: 25
 ---
 
-[lib-ublk](https://gitlab.com/ehrlich-b/lib-ublk) is the universal ublk library: one stable C ABI in `ublk.h` callable from any language, with bindings for C++, Rust, Go (cgo), Python and Zig.
+The universal ublk library gives applications a common C ABI and language bindings for userspace block devices. **ABI 0.2 is experimental** and can change; the current engine is copy-only. It is not a promise of stable binary compatibility or durable storage.
 
-Explore the [adoption case](/lib-ublk/pitch/), [installation](/lib-ublk/installation/), [contracts](/lib-ublk/contracts/), [compatibility](/lib-ublk/compatibility/), [diagnostics](/lib-ublk/diagnostics/), [migration](/lib-ublk/migration/) and [benchmark method](/lib-ublk/benchmarks/).
+Start with the [adoption case](/lib-ublk/pitch/) and [installation and RAM example](/lib-ublk/installation/). Before integrating, read the [ownership contracts](/lib-ublk/contracts/), [compatibility](/lib-ublk/compatibility/), [diagnostics](/lib-ublk/diagnostics/), [migration](/lib-ublk/migration/) and [benchmark evidence](/lib-ublk/benchmarks/).
 
-For contributors: the core is written in Zig 0.15.2.
+The [source repository](https://gitlab.com/ehrlich-b/lib-ublk) includes C, C++, Rust, Go, Python and Zig examples. The Go binding uses cgo; for a pure Go implementation see [go-ublk](/go-ublk/pitch/).

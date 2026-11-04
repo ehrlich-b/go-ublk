@@ -729,6 +729,7 @@ site-serve:
 # Build, then check every internal link and #fragment in the generated HTML.
 site-check: site
 	@python3 $(SITE_DIR)/check-links.py "$(SITE_DEST)"
+	@python3 $(SITE_DIR)/check-lib-ublk-commands.py
 
 #==============================================================================
 # Help

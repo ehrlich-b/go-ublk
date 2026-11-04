@@ -1,8 +1,10 @@
 ---
-title: "lib-ublk: adoption case"
+title: "The universal ublk library"
 weight: 5
 ---
 
-[lib-ublk](https://gitlab.com/ehrlich-b/lib-ublk) is the universal ublk library: one stable C ABI in `ublk.h` callable from any language, with bindings for C++, Rust, Go (cgo), Python and Zig.
+Use lib-ublk when one block-device engine must be called from more than one language. Its C ABI keeps the protocol engine in one place while thin bindings expose it to C++, Rust, Go, Python and Zig. Callers own their threads and event loops; the library does not start a hidden worker pool.
 
-Use the C ABI to integrate a userspace block device with an application in your language. Evaluate the public interface, ownership rules and supported kernels against your storage and durability requirements. See the [source](https://gitlab.com/ehrlich-b/lib-ublk) for current examples and releases.
+The tradeoff is a native library and an experimental ABI. ABI 0.2 can break, and the current engine supports privileged copy mode, not zero copy. Feature negotiation and qualification are narrower than the kernel's full UAPI. If a pure Go deployment matters more, choose [go-ublk](/go-ublk/pitch/); compare alternatives in [choose a tool](/learn/choose/).
+
+The RAM example stores data only in memory. The null example returns zeros and discards writes. Neither is persistent. Begin with [installation](/lib-ublk/installation/) and review [contracts](/lib-ublk/contracts/) before using real data. Source: [README](https://gitlab.com/ehrlich-b/lib-ublk/-/blob/6979ffb90f22aaf16d6d52b93adfdc48e5512d41/README.md), documentation baseline 2026-11-04.

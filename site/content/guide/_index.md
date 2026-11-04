@@ -14,3 +14,5 @@ Kernel facts here are taken from the upstream header as of Linux 7.3-rc5, the dr
 Read the first three chapters in order. After that, each chapter stands alone.
 
 New to block devices? Begin with [one request, end to end](/learn/one-request/), then use these chapters as the protocol reference.
+
+After the guide, [choose a tool](/learn/choose/) and continue to its pitch and example.

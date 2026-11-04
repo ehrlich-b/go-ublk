@@ -2,7 +2,7 @@
 title: "ublk"
 description: "How Linux ublk userspace block devices work, from the control plane to zero copy, and the documentation for go-ublk, a pure-Go ublk library."
 heroTitle: "Userspace block devices, with a Go library and a universal ublk library"
-heroLede: "**go-ublk** is a pure Go ublk library with no cgo. **lib-ublk** is the universal ublk library, with one stable C ABI callable from any language."
+heroLede: "**go-ublk** is a pure Go ublk library with no cgo. **lib-ublk** is the universal ublk library, with one experimental C ABI callable from any language."
 heroLinks:
   - label: "Learn how ublk works"
     url: "/guide/"
@@ -26,7 +26,7 @@ heroLinks:
 </a>
 <a class="card" href="/lib-ublk/">
 <p class="card-title">lib-ublk</p>
-<p>The universal ublk library offers one stable C ABI through ublk.h, with bindings for C++, Rust, Go (cgo), Python and Zig.</p>
+<p>The universal ublk library offers one experimental C ABI through ublk.h, with bindings for C++, Rust, Go (cgo), Python and Zig.</p>
 </a>
 <a class="card" href="/reference/benchmarks/">
 <p class="card-title">Benchmarks</p>

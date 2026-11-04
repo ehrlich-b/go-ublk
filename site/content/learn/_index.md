@@ -16,3 +16,5 @@ Documentation edition: **2026-10-23**, source baseline **b04d520**. Installation
 instructions distinguish the module's Go 1.25 minimum from the exact Go 1.27.3
 compiler used by the reproducible documentation checks. Kernel protocol examples
 in this lesson use Linux **v6.12**, without implying newer features are absent.
+
+Continue to the [technical guide](/guide/), then [choose a tool](/learn/choose/) and follow its example.
