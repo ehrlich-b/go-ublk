@@ -6,6 +6,18 @@ import (
 	"unsafe"
 )
 
+// requireLittleEndian rejects native layouts that cannot match the UAPI encoding.
+func requireLittleEndian(firstByte byte) {
+	if firstByte != 1 {
+		panic("uapi: big-endian native layouts are unsupported")
+	}
+}
+
+func init() {
+	one := uint16(1)
+	requireLittleEndian(*(*byte)(unsafe.Pointer(&one)))
+}
+
 // Marshal converts a UAPI struct to bytes on the supported little-endian hosts.
 // Explicit command fields use little-endian order; parameter blocks and the
 // direct-copy fallback use native order. Big-endian hosts are not supported.
@@ -25,7 +37,7 @@ func Marshal(v interface{}) []byte {
 	}
 }
 
-// Unmarshal converts bytes back to a struct
+// Unmarshal converts bytes back to a struct on supported little-endian hosts.
 func Unmarshal(data []byte, v interface{}) error {
 	if !TestUapiUnmarshalTypesContractValid(v) {
 		return ErrInvalidType
@@ -46,7 +58,7 @@ func Unmarshal(data []byte, v interface{}) error {
 }
 
 // MarshalInto marshals v into the caller-provided buffer buf without
-// allocating. It writes the same bytes as Marshal and returns the number of
+// allocating on supported little-endian hosts. It writes the same bytes as Marshal and returns the number of
 // bytes written. buf must be large enough (see the compile-time struct sizes);
 // otherwise ErrBufferTooSmall is returned and buf is left untouched.
 func MarshalInto(v interface{}, buf []byte) (int, error) {
@@ -237,7 +249,7 @@ func unmarshalParams(data []byte, params *UblkParams) error {
 	return decodeParams(data, params, false)
 }
 
-// UnmarshalParamsResponse decodes a GET_PARAMS buffer. Linux retains the length
+// UnmarshalParamsResponse decodes a GET_PARAMS buffer on supported little-endian hosts. Linux retains the length
 // supplied to SET_PARAMS (or zero before SET_PARAMS), even when it adds DEVT to
 // GET_PARAMS. Thus response Len is metadata, not a bound on populated fields.
 // The caller must pass the buffer capacity supplied to GET_PARAMS; known blocks
@@ -460,12 +472,12 @@ func unmarshalCtrlDevInfo(data []byte, info *UblksrvCtrlDevInfo) error {
 	return nil
 }
 
-// MarshalCtrlDevInfo is a convenience function for external use
+// MarshalCtrlDevInfo encodes device information on supported little-endian hosts.
 func MarshalCtrlDevInfo(info *UblksrvCtrlDevInfo) []byte {
 	return marshalCtrlDevInfo(info)
 }
 
-// UnmarshalCtrlDevInfo is a convenience function for external use
+// UnmarshalCtrlDevInfo decodes device information on supported little-endian hosts.
 func UnmarshalCtrlDevInfo(data []byte) *UblksrvCtrlDevInfo {
 	info := &UblksrvCtrlDevInfo{}
 	_ = unmarshalCtrlDevInfo(data, info)
