@@ -7,6 +7,22 @@
 # matches what the backend really does.
 #
 # Run from the directory holding ./ublk-loop, ./ublk-mem and ./verify.
+# A process briefly in D state is not a stuck task. Compare PID and command
+# across samples, matching the matrix payload's hygiene check.
+dstate_snapshot() { ps -eo pid=,stat=,comm= | awk '$2 ~ /^D/ {print $1 ":" $3}' | sort; }
+stuck_dstate() {
+    local state i
+    state=$(dstate_snapshot)
+    for i in 1 2 3; do
+        [ -n "$state" ] || break
+        sleep 1
+        state=$(comm -12 <(printf '%s\n' "$state") <(dstate_snapshot))
+    done
+    printf '%s' "$state"
+}
+
+# Allow the sampling helper to be tested without running device tests.
+if [[ ${BASH_SOURCE[0]} != "$0" ]]; then return; fi
 set -u
 IMG=/var/tmp/loop-test.img
 pass=0; fail=0
@@ -132,7 +148,7 @@ if grep -q 'compressed backend usage' zip.log; then ok "ratio reported"; else ba
 echo "=== 8. no leaked devices ==="
 left=$(ls /dev/ublkb* 2>/dev/null | wc -l)
 chk "leaked block devices" "$left" "0"
-dstate=$(ps -eo stat,comm | awk '$1 ~ /^D/ {print $2}' | tr '\n' ' ')
+dstate=$(stuck_dstate)
 chk "D-state processes" "${dstate:-none}" "none"
 
 echo
