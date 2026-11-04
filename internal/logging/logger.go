@@ -116,9 +116,10 @@ func (l *Logger) log(level LogLevel, prefix, msg string, args ...any) {
 	if level < l.level {
 		return
 	}
+	formatted := formatArgs(args)
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	l.logger.Printf("%s %s%s", prefix, msg, formatArgs(args))
+	l.logger.Printf("%s %s%s", prefix, msg, formatted)
 }
 
 func (l *Logger) Debug(msg string, args ...any) {
