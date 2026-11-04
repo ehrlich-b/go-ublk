@@ -1,0 +1,269 @@
+[
+ {
+  "id": "mainline-6.12.115",
+  "family": "mainline",
+  "distro": "Ubuntu mainline build",
+  "version": "6.12.115",
+  "upstream": "6.12",
+  "source": "https://kernel.ubuntu.com/mainline/v6.12.115/",
+  "status": "ok",
+  "notes": [],
+  "packages": [
+   {
+    "file": "linux-image-unsigned-6.12.115-0612115-generic_6.12.115-0612115.202610301315_amd64.deb",
+    "url": "https://kernel.ubuntu.com/mainline/v6.12.115/amd64/linux-image-unsigned-6.12.115-0612115-generic_6.12.115-0612115.202610301315_amd64.deb",
+    "sha256": "7a74cdbb7b83048ca596c26a52e2110585b9445e65c52357e5eac87515e68984"
+   },
+   {
+    "file": "linux-modules-6.12.115-0612115-generic_6.12.115-0612115.202610301315_amd64.deb",
+    "url": "https://kernel.ubuntu.com/mainline/v6.12.115/amd64/linux-modules-6.12.115-0612115-generic_6.12.115-0612115.202610301315_amd64.deb",
+    "sha256": "d2aaf8accf478ce898e7b136578b47f605f5c7e7b7331f9ce62801b08216559a"
+   }
+  ],
+  "kver": "6.12.115-0612115-generic",
+  "ublk_drv": "module",
+  "config": {
+   "CONFIG_IO_URING": "y",
+   "CONFIG_MODULE_SIG_FORCE": "n",
+   "CONFIG_BLK_DEV_UBLK": "m",
+   "CONFIG_BLKDEV_UBLK_LEGACY_OPCODES": "n",
+   "CONFIG_HW_RANDOM_VIRTIO": "m",
+   "CONFIG_EXT4_FS": "y",
+   "CONFIG_XFS_FS": "m"
+  }
+ },
+ {
+  "id": "mainline-6.18.60",
+  "family": "mainline",
+  "distro": "Ubuntu mainline build",
+  "version": "6.18.60",
+  "upstream": "6.18",
+  "source": "https://kernel.ubuntu.com/mainline/v6.18.60/",
+  "status": "ok",
+  "notes": [],
+  "packages": [
+   {
+    "file": "linux-image-unsigned-6.18.60-061860-generic_6.18.60-061860.202610301311_amd64.deb",
+    "url": "https://kernel.ubuntu.com/mainline/v6.18.60/amd64/linux-image-unsigned-6.18.60-061860-generic_6.18.60-061860.202610301311_amd64.deb",
+    "sha256": "8669b26be03a6df46a5a0a669b437f36b73e38dc3d58ffaaa92ff57b4aae8d94"
+   },
+   {
+    "file": "linux-modules-6.18.60-061860-generic_6.18.60-061860.202610301311_amd64.deb",
+    "url": "https://kernel.ubuntu.com/mainline/v6.18.60/amd64/linux-modules-6.18.60-061860-generic_6.18.60-061860.202610301311_amd64.deb",
+    "sha256": "d30c013389130a1bfbbda0effbed8ef4c9901d5aec0d0d34e50629db089bc00e"
+   }
+  ],
+  "kver": "6.18.60-061860-generic",
+  "ublk_drv": "module",
+  "config": {
+   "CONFIG_IO_URING": "y",
+   "CONFIG_MODULE_SIG_FORCE": "n",
+   "CONFIG_BLK_DEV_UBLK": "m",
+   "CONFIG_BLKDEV_UBLK_LEGACY_OPCODES": "n",
+   "CONFIG_HW_RANDOM_VIRTIO": "m",
+   "CONFIG_EXT4_FS": "y",
+   "CONFIG_XFS_FS": "m"
+  }
+ },
+ {
+  "id": "mainline-7.0.14",
+  "family": "mainline",
+  "distro": "Ubuntu mainline build",
+  "version": "7.0.14",
+  "upstream": "7.0",
+  "source": "https://kernel.ubuntu.com/mainline/v7.0.14/",
+  "status": "ok",
+  "notes": [],
+  "packages": [
+   {
+    "file": "linux-image-unsigned-7.0.14-070014-generic_7.0.14-070014.202606271041_amd64.deb",
+    "url": "https://kernel.ubuntu.com/mainline/v7.0.14/amd64/linux-image-unsigned-7.0.14-070014-generic_7.0.14-070014.202606271041_amd64.deb",
+    "sha256": "fb5e54e270e5aa40da7a404cbf448da176e26aba9c0deffb72639d1bc85b6ca9"
+   },
+   {
+    "file": "linux-modules-7.0.14-070014-generic_7.0.14-070014.202606271041_amd64.deb",
+    "url": "https://kernel.ubuntu.com/mainline/v7.0.14/amd64/linux-modules-7.0.14-070014-generic_7.0.14-070014.202606271041_amd64.deb",
+    "sha256": "1a2f03d00d24f2f2fcd1e8b1b9b3e5b3754310383f08cf7a0600f2924ddff29c"
+   }
+  ],
+  "kver": "7.0.14-070014-generic",
+  "ublk_drv": "module",
+  "config": {
+   "CONFIG_IO_URING": "y",
+   "CONFIG_MODULE_SIG_FORCE": "n",
+   "CONFIG_BLK_DEV_UBLK": "m",
+   "CONFIG_BLKDEV_UBLK_LEGACY_OPCODES": "n",
+   "CONFIG_HW_RANDOM_VIRTIO": "m",
+   "CONFIG_EXT4_FS": "y",
+   "CONFIG_XFS_FS": "m"
+  }
+ },
+ {
+  "id": "mainline-7.1.13",
+  "family": "mainline",
+  "distro": "Ubuntu mainline build",
+  "version": "7.1.13",
+  "upstream": "7.1",
+  "source": "https://kernel.ubuntu.com/mainline/v7.1.13/",
+  "status": "ok",
+  "notes": [],
+  "packages": [
+   {
+    "file": "linux-image-unsigned-7.1.13-070113-generic_7.1.13-070113.202609032040_amd64.deb",
+    "url": "https://kernel.ubuntu.com/mainline/v7.1.13/amd64/linux-image-unsigned-7.1.13-070113-generic_7.1.13-070113.202609032040_amd64.deb",
+    "sha256": "9fbf0b2b9331dfe2d4f1226b711b863fc2ea5e1a77ce2a1bfa277827f6fb9a46"
+   },
+   {
+    "file": "linux-modules-7.1.13-070113-generic_7.1.13-070113.202609032040_amd64.deb",
+    "url": "https://kernel.ubuntu.com/mainline/v7.1.13/amd64/linux-modules-7.1.13-070113-generic_7.1.13-070113.202609032040_amd64.deb",
+    "sha256": "1737e4686fa8b72421cdf095ee3d26a537b7e334f77d2d36bba3bc653e947cfa"
+   }
+  ],
+  "kver": "7.1.13-070113-generic",
+  "ublk_drv": "module",
+  "config": {
+   "CONFIG_IO_URING": "y",
+   "CONFIG_MODULE_SIG_FORCE": "n",
+   "CONFIG_BLK_DEV_UBLK": "m",
+   "CONFIG_BLKDEV_UBLK_LEGACY_OPCODES": "n",
+   "CONFIG_HW_RANDOM_VIRTIO": "m",
+   "CONFIG_EXT4_FS": "y",
+   "CONFIG_XFS_FS": "m"
+  }
+ },
+ {
+  "id": "mainline-7.2.15",
+  "family": "mainline",
+  "distro": "Ubuntu mainline build",
+  "version": "7.2.15",
+  "upstream": "7.2",
+  "source": "https://kernel.ubuntu.com/mainline/v7.2.15/",
+  "status": "ok",
+  "notes": [],
+  "packages": [
+   {
+    "file": "linux-image-unsigned-7.2.15-070215-generic_7.2.15-070215.202611011338_amd64.deb",
+    "url": "https://kernel.ubuntu.com/mainline/v7.2.15/amd64/linux-image-unsigned-7.2.15-070215-generic_7.2.15-070215.202611011338_amd64.deb",
+    "sha256": "9f645e3f7396b6f6bd10262b051ade9ad6b9dc538da356dc4baf4779d4328e11"
+   },
+   {
+    "file": "linux-modules-7.2.15-070215-generic_7.2.15-070215.202611011338_amd64.deb",
+    "url": "https://kernel.ubuntu.com/mainline/v7.2.15/amd64/linux-modules-7.2.15-070215-generic_7.2.15-070215.202611011338_amd64.deb",
+    "sha256": "cd9caf20ae4d4965475abe14fd934fbec696f8dc125521c449c5b2cb655bd8a5"
+   }
+  ],
+  "kver": "7.2.15-070215-generic",
+  "ublk_drv": "module",
+  "config": {
+   "CONFIG_IO_URING": "y",
+   "CONFIG_MODULE_SIG_FORCE": "n",
+   "CONFIG_BLK_DEV_UBLK": "m",
+   "CONFIG_BLKDEV_UBLK_LEGACY_OPCODES": "n",
+   "CONFIG_HW_RANDOM_VIRTIO": "m",
+   "CONFIG_EXT4_FS": "y",
+   "CONFIG_XFS_FS": "m"
+  }
+ },
+ {
+  "id": "mainline-7.3.1",
+  "family": "mainline",
+  "distro": "Ubuntu mainline build",
+  "version": "7.3.1",
+  "upstream": "7.3",
+  "source": "https://kernel.ubuntu.com/mainline/v7.3.1/",
+  "status": "ok",
+  "notes": [],
+  "packages": [
+   {
+    "file": "linux-image-unsigned-7.3.1-070301-generic_7.3.1-070301.202610301300_amd64.deb",
+    "url": "https://kernel.ubuntu.com/mainline/v7.3.1/amd64/linux-image-unsigned-7.3.1-070301-generic_7.3.1-070301.202610301300_amd64.deb",
+    "sha256": "93c7c059e51cd81d7aa817f0cb0d2a7e94c5b04642a8e20de8b4ab4628b6a357"
+   },
+   {
+    "file": "linux-modules-7.3.1-070301-generic_7.3.1-070301.202610301300_amd64.deb",
+    "url": "https://kernel.ubuntu.com/mainline/v7.3.1/amd64/linux-modules-7.3.1-070301-generic_7.3.1-070301.202610301300_amd64.deb",
+    "sha256": "7f9a44175036fd63b01ec317ccace29e184261a794d39046902439458fb18c2f"
+   }
+  ],
+  "kver": "7.3.1-070301-generic",
+  "ublk_drv": "module",
+  "config": {
+   "CONFIG_IO_URING": "y",
+   "CONFIG_MODULE_SIG_FORCE": "n",
+   "CONFIG_BLK_DEV_UBLK": "m",
+   "CONFIG_BLKDEV_UBLK_LEGACY_OPCODES": "n",
+   "CONFIG_HW_RANDOM_VIRTIO": "m",
+   "CONFIG_EXT4_FS": "y",
+   "CONFIG_XFS_FS": "m"
+  }
+ },
+ {
+  "id": "ubuntu-24.04-hwe-6.17.0-40",
+  "family": "ubuntu",
+  "distro": "Ubuntu 24.04 HWE 6.17.0-40 (known-bad control)",
+  "version": "6.17.0-40-generic",
+  "upstream": "6.17",
+  "source": "launchpad.net (librarian)",
+  "status": "ok",
+  "packages": [
+   {
+    "file": "linux-image-unsigned-6.17.0-40-generic_6.17.0-40.40~24.04.1_amd64.deb",
+    "url": "https://launchpad.net/ubuntu/+archive/primary/+files/linux-image-unsigned-6.17.0-40-generic_6.17.0-40.40~24.04.1_amd64.deb",
+    "sha256": "16f716b96ab958dcac3b06878a6055552754bd678380ac0c35cc3b4928e59d10"
+   },
+   {
+    "file": "linux-modules-6.17.0-40-generic_6.17.0-40.40~24.04.1_amd64.deb",
+    "url": "https://launchpad.net/ubuntu/+archive/primary/+files/linux-modules-6.17.0-40-generic_6.17.0-40.40~24.04.1_amd64.deb",
+    "sha256": "dea9da4074a6e3af5f743f223b972e8df30f69343b8711cfa0303db991e14869"
+   },
+   {
+    "file": "linux-modules-extra-6.17.0-40-generic_6.17.0-40.40~24.04.1_amd64.deb",
+    "url": "https://launchpad.net/ubuntu/+archive/primary/+files/linux-modules-extra-6.17.0-40-generic_6.17.0-40.40~24.04.1_amd64.deb",
+    "sha256": "5b2c9f03a8dcec78708da5f002e8146a94fea9ad4bdf44a97933cca4d7fafbdd"
+   }
+  ],
+  "kver": "6.17.0-40-generic",
+  "ublk_drv": "module",
+  "config": {
+   "CONFIG_IO_URING": "y",
+   "CONFIG_MODULE_SIG_FORCE": "n",
+   "CONFIG_BLK_DEV_UBLK": "m",
+   "CONFIG_BLKDEV_UBLK_LEGACY_OPCODES": "n",
+   "CONFIG_HW_RANDOM_VIRTIO": "m",
+   "CONFIG_EXT4_FS": "y",
+   "CONFIG_XFS_FS": "m"
+  }
+ },
+ {
+  "id": "ubuntu-24.04-hwe-7.0.0-38",
+  "family": "ubuntu",
+  "distro": "Ubuntu 24.04 HWE 7.0.0-38 (Slide-tested)",
+  "version": "7.0.0-38-generic",
+  "upstream": "7.0",
+  "source": "launchpad.net (librarian)",
+  "status": "ok",
+  "packages": [
+   {
+    "file": "linux-image-unsigned-7.0.0-38-generic_7.0.0-38.38~24.04.4_amd64.deb",
+    "url": "https://launchpad.net/ubuntu/+archive/primary/+files/linux-image-unsigned-7.0.0-38-generic_7.0.0-38.38~24.04.4_amd64.deb",
+    "sha256": "387f7fcf5f930e7916214bc54c104117e41c9595c25bf9333ab9793a4deac60d"
+   },
+   {
+    "file": "linux-modules-7.0.0-38-generic_7.0.0-38.38~24.04.4_amd64.deb",
+    "url": "https://launchpad.net/ubuntu/+archive/primary/+files/linux-modules-7.0.0-38-generic_7.0.0-38.38~24.04.4_amd64.deb",
+    "sha256": "99536f44ce1802e63ed79a90d386bb1025ec12bf7a2f5af43287dbb4af247202"
+   }
+  ],
+  "kver": "7.0.0-38-generic",
+  "ublk_drv": "module",
+  "config": {
+   "CONFIG_IO_URING": "y",
+   "CONFIG_MODULE_SIG_FORCE": "n",
+   "CONFIG_BLK_DEV_UBLK": "m",
+   "CONFIG_BLKDEV_UBLK_LEGACY_OPCODES": "n",
+   "CONFIG_HW_RANDOM_VIRTIO": "m",
+   "CONFIG_EXT4_FS": "y",
+   "CONFIG_XFS_FS": "m"
+  }
+ }
+]
