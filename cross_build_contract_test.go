@@ -52,6 +52,23 @@ func TestCrossBuildContract(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// The contract hashes its source tree, so keep it separate from packages
+	// that create temporary files in the checkout during parallel test runs.
+	checkout := root
+	root = filepath.Join(t.TempDir(), "source")
+	clone := exec.Command("git", "clone", "--quiet", "--no-hardlinks", checkout, root)
+	if output, err := clone.CombinedOutput(); err != nil {
+		t.Fatalf("clone source: %v: %s", err, output)
+	}
+	// Exercise the working script, including changes not yet committed.
+	scriptPath := filepath.Join("scripts", "check-cross-build.sh")
+	scriptData, err := os.ReadFile(filepath.Join(checkout, scriptPath))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, scriptPath), scriptData, 0755); err != nil {
+		t.Fatal(err)
+	}
 	fake := t.TempDir()
 	log := filepath.Join(fake, "calls")
 	goPath := filepath.Join(fake, "go")
