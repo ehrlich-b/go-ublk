@@ -48,7 +48,8 @@ The shapes match `io.ReaderAt` and `io.WriterAt`, and so do the rules, with one 
 
 - `off` and `len(p)` are multiples of `LogicalBlockSize`, `len(p)` is at most `MaxIOSize` (1 MiB by default), and `[off, off+len(p))` lies within `[0, Size())`. The kernel guarantees this; a backend may still check it.
 - Success is `n == len(p)` with a nil error. For reads, `n == len(p)` with `io.EOF` also counts as success, as `io.ReaderAt` allows.
-- Anything else fails the request: a non-nil error, or `n < len(p)` even with a nil error. There are no partial completions.
+- Counts outside `0..len(p)` fail with `EIO` even if an error is also returned. For a valid count, a non-nil error takes precedence over a short count and is mapped as described below; a short count with nil error fails with `EIO`. There are no partial Backend completions.
+- The full-read exception requires literal `io.EOF`; a wrapped EOF is an error. A full write with any non-nil error fails.
 - A read must fill all of `p`. Space that was never written reads as zeros on a block device; if your storage is shorter than the device (a sparse file, an object that does not exist yet), zero the rest of `p` and return `len(p)`.
 
 **The buffer is borrowed.** `p` is a slice of a per-request buffer that go-ublk maps once per queue and the kernel copies request data into and out of. It is valid only until the method returns: the next request on the same slot reuses it. Copy what you need to keep. Do not retain `p`, hand it to a goroutine that outlives the call, or write to it after returning.
@@ -124,7 +125,7 @@ A failed call completes the request with an errno the application sees:
 
 - An error that is (or wraps) a `syscall.Errno` passes through: return `syscall.ENOSPC` from a thin-provisioned backend that is full and the application gets `ENOSPC`, not a generic I/O error. Kernels whose ublk driver translates errnos to block statuses (`errno_to_blk_status`) pass the common ones (`ENOSPC`, `ETIMEDOUT`, `EOPNOTSUPP`, ...) through to userspace; older kernels report every failure as `EIO`.
 - `context.DeadlineExceeded` and `os.ErrDeadlineExceeded` become `ETIMEDOUT`; `errors.ErrUnsupported` becomes `EOPNOTSUPP`.
-- Anything else, including a short read or write count, becomes `EIO`. `ublk.Errno(err)` shows the mapping.
+- Anything else becomes `EIO`. A short count with nil error also becomes `EIO`; an invalid count becomes `EIO` even when accompanied by an errno. `ublk.Errno(err)` shows the error mapping.
 
 There are no retries in the library. An I/O error fails only that request; the queue keeps serving.
 
@@ -192,6 +193,27 @@ A `Request` carries the operation (`OpRead`, `OpWrite`, `OpFlush`, `OpDiscard`, 
 - Only a read can complete partially (the kernel resubmits the rest). A short write must be reported as an error, because the kernel treats any non-negative result for a write as complete success; `CompleteN` enforces this.
 - Discard and write-zeroes are only sent if you set `HandlerDiscard` / `HandlerWriteZeroes`; FUA only if you set `EnableFUA`.
 - For a zoned device (`EnableZoned`), the handler also gets the zone operations: answer `OpReportZones` with `r.ReportZones(zones)` (a short list ends the report), and `OpZoneAppend` with `r.CompleteZoneAppend(sector, err)` giving where the data landed. The conformance suite's `zonedMem` (`test/suite/tests_v1.go`) is a complete host-managed example in about eighty lines.
+
+A device-free, compile-checked adapter example (imports `syscall` and `ublk`):
+
+```go
+backend := ublk.NewMockBackend(4096)
+var handler ublk.Handler = ublk.HandlerFunc(func(r *ublk.Request) {
+    switch r.Op {
+    case ublk.OpRead:
+        n, err := backend.ReadAt(r.Data, r.Offset)
+        r.CompleteN(n, err)
+    case ublk.OpWrite:
+        n, err := backend.WriteAt(r.Data, r.Offset)
+        r.CompleteN(n, err)
+    default:
+        r.Complete(syscall.EOPNOTSUPP)
+    }
+})
+_ = handler
+```
+
+A raw Handler can complete a read partially; unlike the Backend adapter, `CompleteN` gives a non-nil error precedence over an invalid count. The request and its buffers may be reused after completion, so a handler must copy any data it needs to retain before completing.
 
 ## Memory
 

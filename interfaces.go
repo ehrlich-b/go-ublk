@@ -3,7 +3,15 @@ package ublk
 // Backend defines the interface that all ublk backends must implement.
 // This interface is intentionally similar to standard Go interfaces like
 // io.ReaderAt and io.WriterAt for familiarity and composability.
-// Different hardware queues may call a backend concurrently.
+// Different hardware queues may call a backend concurrently. Request buffers are
+// borrowed until the method returns and may then be reused. Copy data to retain it.
+//
+// For read and write completions, an invalid count (outside 0..len(p))
+// takes precedence over any error and fails with EIO. Otherwise a non-nil
+// error takes precedence over a short count and is mapped by Errno. A short
+// count with nil error fails with EIO; there are no partial Backend completions.
+// A full read with literal io.EOF is successful, but a wrapped io.EOF is an
+// error. A full write with any non-nil error fails.
 type Backend interface {
 	// ReadAt reads len(p) bytes into p starting at offset off.
 	// It returns the number of bytes read (0 <= n <= len(p)) and any error encountered.
