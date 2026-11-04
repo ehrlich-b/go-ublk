@@ -730,6 +730,7 @@ site-serve:
 site-check: site
 	@python3 $(SITE_DIR)/check-links.py "$(SITE_DEST)"
 	@python3 $(SITE_DIR)/check-lib-ublk-commands.py
+	@python3 $(SITE_DIR)/test-lib-ublk-commands.py
 
 #==============================================================================
 # Help

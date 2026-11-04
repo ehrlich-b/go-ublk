@@ -85,7 +85,7 @@ records the evidence still missing for this edition.
 
 The kernel's [ublk overview](https://docs.kernel.org/6.12/block/ublk.html)
 provides the framework context. Upstream libublksrv and libublk-rs are distinct
-projects; [lib-ublk](https://gitlab.com/ehrlich-b/lib-ublk) is the universal ublk library with a stable C ABI.
+projects; [lib-ublk](https://gitlab.com/ehrlich-b/lib-ublk) is the universal ublk library with an experimental ABI 0.2.
 
 ## Limits you should decide on early
 
