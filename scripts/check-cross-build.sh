@@ -10,6 +10,12 @@ out=$(realpath -m -- "$1")
 case "$out/" in "$root/"*) echo "output directory must be outside the source tree" >&2; exit 2;; esac
 mkdir -p -- "$out"
 out=$(cd -- "$out" && pwd -P)
+for arch in amd64 arm64; do
+  for artifact in go-ublk.a create-context.a ublk-chown ublk-loop ublk-mem ublk-snapshot; do
+    destination=$(realpath -m -- "$out/$arch/$artifact")
+    case "$destination" in "$root"|"$root/"*) echo "output destination must be outside the source tree: $destination" >&2; exit 2;; esac
+  done
+done
 cd "$root"
 printf 'source commit: %s\n' "$(git rev-parse HEAD)"
 printf 'source status:\n'
