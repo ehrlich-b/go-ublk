@@ -1080,5 +1080,47 @@
     "reason": "Creation and cleanup excerpt is verified by the external consumer; device serving is unrun.",
     "sha256": "fde431b13533c84bc87050f05c62360f45efe3ac653a30a6a496416217fa08cf",
     "language": "go"
+  },
+  "site/content/lib-ublk/installation.md:1": {
+    "language": "sh",
+    "sha256": "84fa3a24aacb0bb0a68aa8a79181cdd79bf693c359985db1c5c630c53af817e7",
+    "role": "maintenance",
+    "reason": "Build requires the separate pinned lib-ublk checkout and Zig 0.15.2; checked against that source, not executed by this Go repository check."
+  },
+  "site/content/lib-ublk/installation.md:2": {
+    "language": "sh",
+    "sha256": "b580817e57c42410e200b42ebbcad522dd102b1a811538f6c6507958f431520f",
+    "role": "maintenance",
+    "reason": "Sanitizer script requires the separate pinned lib-ublk checkout and its toolchain; checked against that source, not executed by this Go repository check."
+  },
+  "site/content/lib-ublk/installation.md:3": {
+    "language": "sh",
+    "sha256": "ae09397656c5057b3c3ee9da6caa7ee557a344c5aef1b81b06b6490cc7397866",
+    "role": "guest",
+    "reason": "Creates a ublk device and requires a suitable disposable Linux guest; source-matched but UNRUN."
+  },
+  "site/static/evidence/2026-10-10/bench-baseline-report.md:1": {
+    "language": "json",
+    "sha256": "cc0b5ec10fcb9f3c426769c774ba2562237c0b953c8effc44eb3cff6f78d2536",
+    "role": "illustration",
+    "reason": "Historical benchmark metadata or kernel diagnostic output, retained as evidence; UNRUN."
+  },
+  "site/static/evidence/2026-10-10/kernel-zero-copy-ubsan.md:1": {
+    "language": "text",
+    "sha256": "941cd555c6d518dca3babe60bcc25ed6bbef472b576ec1bf64537c90a0455365",
+    "role": "illustration",
+    "reason": "Historical benchmark metadata or kernel diagnostic output, retained as evidence; UNRUN."
+  },
+  "site/static/evidence/2026-10-10/kernel-zero-copy-ubsan.md:2": {
+    "language": "sh",
+    "sha256": "8d306b9e48173333e25cd1bdc1aaddcbb006131d90d3b091ec9107c892013bc4",
+    "role": "guest",
+    "reason": "Recorded kernel qualification command requires a disposable guest and devices; UNRUN."
+  },
+  "site/static/evidence/2026-10-10/ladder-report.md:1": {
+    "language": "json",
+    "sha256": "5715f4c6e8a6b015dae8cf124a487de572f13b9ac95ba67662b15ef707b71cf1",
+    "role": "illustration",
+    "reason": "Historical benchmark metadata or kernel diagnostic output, retained as evidence; UNRUN."
   }
 }
