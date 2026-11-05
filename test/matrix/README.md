@@ -168,3 +168,10 @@ console logs stay under `$MATRIX_HOME/runs/<run-id>/<kernel-id>/`.
 
 See `full-distro/README.md`: a cloud image booting its own systemd, for the
 systemd/udev integration tests that an initramfs cannot exercise.
+
+## Crash and durability payload
+
+The opt-in [guest reset witness](durability/README.md) attaches a persistent
+ext4 virtio disk, drives both ublk-loop durability modes, captures receipts
+outside the guest, kills QEMU and replays the recovered bytes after reboot.
+It includes lost-write/torn-write controls and a device-free evidence audit.

@@ -1,0 +1,20 @@
+#!/bin/busybox sh
+set -eu
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+mount -t proc proc /proc
+grep -qw 'goublk.durability=1' /proc/cmdline || exec /bin/busybox poweroff -f
+mount -t sysfs sysfs /sys
+mount -t devtmpfs devtmpfs /dev
+exec </dev/console >/dev/console 2>&1
+mkdir -p /tmp /run /dev/shm /mnt/data
+mount -t tmpfs tmpfs /tmp
+hostname matrix-durability
+ln -s /proc/self/fd /dev/fd
+stty -F /dev/ttyS1 raw -echo 115200
+command -v modprobe >/proc/sys/kernel/modprobe
+modprobe virtio_pci
+modprobe virtio_blk
+modprobe ext4
+modprobe ublk_drv
+python3 /payload/durability/guest.py
+poweroff -f

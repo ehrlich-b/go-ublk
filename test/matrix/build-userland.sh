@@ -10,7 +10,7 @@ set -euo pipefail
 
 ALPINE_IMAGE=${ALPINE_IMAGE:-alpine:3.22}
 PKGS="alpine-baselayout busybox bash coreutils util-linux procps-ng e2fsprogs xfsprogs fio kmod
-      grep findutils diffutils gawk sed"
+      grep findutils diffutils gawk sed ${MATRIX_EXTRA_PKGS:-}"
 mkdir -p "$BUILD"
 
 log "building userland from $ALPINE_IMAGE"

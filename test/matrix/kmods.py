@@ -25,7 +25,7 @@ import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-WANT = ["ublk_drv", "ext4", "xfs", "jbd2", "mbcache", "crc16", "crc32c_generic", "crc32c_intel",
+WANT = ["ublk_drv", "virtio_pci", "virtio_blk", "ext4", "xfs", "jbd2", "mbcache", "crc16", "crc32c_generic", "crc32c_intel",
         "crc32_generic", "crc32_pclmul", "libcrc32c", "crc64", "crc64_rocksoft", "crc64_rocksoft_generic",
         "crct10dif_generic", "crct10dif_pclmul", "crc_t10dif", "xxhash_generic"]
 CONFIGS = ["CONFIG_BLK_DEV_UBLK", "CONFIG_BLKDEV_UBLK_LEGACY_OPCODES", "CONFIG_IO_URING",
