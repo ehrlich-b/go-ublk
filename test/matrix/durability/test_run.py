@@ -18,7 +18,9 @@ class ReceiptTests(unittest.TestCase):
                        cwd=REPO, check=True)
 
     def fixture(self, body, timeout=3):
-        work = Path(tempfile.mkdtemp(prefix='d-', dir=os.environ['TMPDIR']))
+        temporary = tempfile.TemporaryDirectory(prefix='d-')
+        self.addCleanup(temporary.cleanup)
+        work = Path(temporary.name)
         (work/'build').mkdir()
         (work/'build/userland.cpio').write_bytes(b'')
         (work/'payload.cpio').write_bytes(b'')
