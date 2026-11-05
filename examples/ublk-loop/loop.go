@@ -139,8 +139,9 @@ func (l *loopBackend) Close() error {
 	return l.f.Close()
 }
 
-// Discard deallocates the range, returning the space to the filesystem and
-// making the region sparse again.
+// Discard requests hole punching where supported. It is advisory: success can
+// leave the bytes unchanged when noPunch is latched. Use WriteZeroes when
+// subsequent reads must return zeros; neither operation implies a Flush.
 func (l *loopBackend) Discard(offset, length int64) error {
 	if offset >= l.size {
 		return nil
@@ -181,8 +182,8 @@ func (l *loopBackend) WriteZeroes(offset, length int64) error {
 	}
 
 	if !l.noPunch.Load() {
-		// A punched hole reads back as zeros, which is what was asked for, and
-		// costs no space.
+		// A punched hole reads back as zeros, which is what was asked for.
+		// Space reclamation depends on the filesystem's allocation granularity.
 		err := unix.Fallocate(int(l.f.Fd()),
 			unix.FALLOC_FL_PUNCH_HOLE|unix.FALLOC_FL_KEEP_SIZE, offset, length)
 		if err == nil {
