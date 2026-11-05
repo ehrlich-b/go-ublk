@@ -11,6 +11,14 @@ spec.loader.exec_module(checker)
 
 
 class CommandChecks(unittest.TestCase):
+    def test_fixture_rejects_modified_contents(self):
+        with tempfile.TemporaryDirectory() as directory:
+            fixture = Path(directory) / 'examples.md'
+            fixture.write_text('modified\n')
+            with self.assertRaisesRegex(ValueError, 'digest mismatch'):
+                checker.load_examples(fixture)
+        self.assertTrue(checker.load_examples(checker.FIXTURE))
+
     def test_shell_fences_require_complete_source_lines(self):
         source = '```sh\nrun --seconds 10\nsecond command\n```\n'
         with tempfile.TemporaryDirectory() as directory:

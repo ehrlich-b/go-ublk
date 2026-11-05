@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Check shell examples against complete lines in the pinned example source."""
 from pathlib import Path
+import hashlib
 import re
-import subprocess
 
 ROOT = Path(__file__).resolve().parent.parent
 SHELL_FENCE = re.compile(r'^```(?:sh|bash|shell)\s*\n(.*?)^```\s*$', re.M | re.S)
@@ -17,12 +17,24 @@ def check_examples(page, examples):
             raise ValueError(f'{page}: command not found in pinned examples: {block.strip()}')
 
 
+# examples/README.md from lib-ublk revision 6979ffb90f22aaf16d6d52b93adfdc48e5512d41.
+# Refresh from that revision (and update the digest) when the site's source pin changes.
+FIXTURE = ROOT / 'site/fixtures/lib-ublk-examples-6979ffb.md'
+FIXTURE_SHA256 = '74483192b58db45a5adc0763e98f38096fbfdb46f0232c87c8b1ad98cc19b9cd'
+
+
+def load_examples(path):
+    data = path.read_bytes()
+    if hashlib.sha256(data).hexdigest() != FIXTURE_SHA256:
+        raise ValueError(f'{path}: pinned examples digest mismatch')
+    return data.decode('utf-8')
+
+
 def main():
-    source = ROOT / 'sources/lib-ublk'
-    revision = subprocess.check_output(['git', '-C', str(source), 'rev-parse', 'HEAD'], text=True).strip()
-    if revision != '6979ffb90f22aaf16d6d52b93adfdc48e5512d41':
-        raise SystemExit(f'Unexpected lib-ublk revision: {revision}')
-    examples = (source / 'examples/README.md').read_text()
+    try:
+        examples = load_examples(FIXTURE)
+    except ValueError as error:
+        raise SystemExit(str(error)) from error
     for page in (ROOT / 'site/content/lib-ublk').glob('*.md'):
         try:
             check_examples(page, examples)
