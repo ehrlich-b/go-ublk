@@ -171,16 +171,21 @@ def markdown(runs):
     lines = ['# Advanced mode measurements', '',
         'Measured in disposable x86_64 KVM guests, two vCPUs and 2 GiB RAM, with fio 3.39,',
         'a 256 MiB tmpfs file, one queue, depth 64 and 1 MiB maximum I/O. Each timed fio',
-        'job uses O_DIRECT, QD32, one job, a one-second ramp and three measured seconds.',
-        'Two ordered ABBA blocks compare each mode with a separate copy-mode device',
+        'job uses O_DIRECT, QD32, one job and a one-second ramp.',
+        'Ordered ABBA blocks compare each mode with a separate copy-mode device',
         'over the same backing file. The copy row is the independent A/A control.',
-        'Ratios are geometric means of the two block B/A mean-throughput ratios.',
-        'The floor is the largest symmetric deviation from one in either A/A block.',
+        'Ratios are geometric means of the per-block B/A mean-throughput ratios.',
+        'The floor is the largest symmetric deviation from one across the A/A blocks.',
         'It is an observed noise floor, not a confidence bound. Raw samples retain',
-        'commands, fio JSON, kernel feature readback, function profiles and backend counters.', '',
+        'commands, fio JSON, kernel feature readback, function profiles and backend counters.', '']
+    for run in runs:
+        meta = run['meta']
+        lines.append(f"Kernel {meta['kernel']}: {meta['seconds']} measured seconds per sample and "
+                     f"{meta['blocks']} ordered ABBA blocks per mode/workload.")
+    lines += ['',
         'Host contention and short samples limit interpretation: these are observations',
         'of this guest, not portable throughput claims. The interval column is the range',
-        'of the two block ratios, not a statistical confidence interval. File I/O and',
+        'of the block ratios, not a statistical confidence interval. File I/O and',
         'the Go handler cost still apply to shared memory: it skips the ublk/kernel',
         'transfer copy, but the file backend still reads/writes the tmpfs file.', '',
         '| Mode | Kernel | Workload | IOPS or MB/s | Paired copy | Ratio to copy | Block ratio range | A/A floor | Verify |',
@@ -191,10 +196,21 @@ def markdown(runs):
             control = f"{r['copy_iops']:.0f} IOPS" if r['workload']=='randread' else f"{r['copy_mb_s']:.1f} MB/s"
             interval = f"{min(r['block_ratios']):.3f}–{max(r['block_ratios']):.3f}"
             lines.append(f"| {r['mode']} | {run['meta']['kernel']} | {'4 KiB randread' if r['workload']=='randread' else '1 MiB read'} | {value} | {control} | {r['ratio']:.3f} | {interval} | {r['floor']:.1%} | {r['verify']} |")
-    lines += ['', '## Path evidence and limits', '',
-        'The 7.3.1 A/A floor reached 30.7% for random reads and 43.4% for sequential',
-        'reads. Its file-zero-copy random-read block ratios ranged from 0.639 to 2.945.',
-        'This run establishes data-path execution and measured observations; it does',
+    lines += ['', '## Path evidence and limits', '']
+    for run in runs:
+        rows = {(r['mode'], r['workload']): r for r in run['rows']}
+        lines.append(f"Kernel {run['meta']['kernel']}: A/A floors reached "
+                     f"{rows['copy', 'randread']['floor']:.1%} for random reads and "
+                     f"{rows['copy', 'read']['floor']:.1%} for sequential reads.")
+        for mode in dict.fromkeys(r['mode'] for r in run['rows'] if 'zero-copy' in r['mode']):
+            random = rows[mode, 'randread']['block_ratios']
+            sequential = rows[mode, 'read']['block_ratios']
+            lines.append(f"{mode} block ratios ranged from {min(random):.3f} to {max(random):.3f} "
+                         f"for random reads and {min(sequential):.3f} to {max(sequential):.3f} "
+                         'for sequential reads.')
+        lines.append('')
+    lines += [
+        'These runs establish data-path execution and measured observations; they do',
         'not establish a reliable performance win. A quiet-host repeat is needed before',
         'using these ratios to choose a mode or make performance claims.', '',
         'Automatic registration is selected by go-ublk whenever GET_FEATURES offers it;',
