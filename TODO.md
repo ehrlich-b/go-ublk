@@ -596,7 +596,7 @@ performance last.** Nothing holding customer data ships before Phase 2 closes.
       "~100k IOPS" figures were buffered and/or different hardware — superseded.
 - [x] Historical logging and barrier concerns #4 and #5 were marked obsolete on 2026-10-04;
       retain profiling and real-device performance qualification below.
-- [ ] Measure registered buffers and zero-copy modes; the missing paired evidence and required method are tracked in [evidence/modes.md](evidence/modes.md).
+- [x] Measure registered buffers and zero-copy modes on 6.16.12 and 7.3.1; copy, user-copy, batch and shared-memory comparisons, path proofs, the merge constraint and noise limits are recorded in [evidence/modes.md](evidence/modes.md).
 - [ ] io_uring SQPOLL; hot-path profiling
 - [ ] Async backend interface; NBD backend (a file backend now exists as `examples/ublk-loop`)
 - [ ] NEED_GET_DATA path (older kernels); Discard/TRIM verification; Flush/FUA batching
