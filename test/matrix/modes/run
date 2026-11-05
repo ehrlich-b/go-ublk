@@ -1,0 +1,13 @@
+#!/bin/sh
+# /init supplies the guest marker and serial result channel.
+set -eu
+seconds=3 blocks=2 modes= proof=
+for arg in $(cat /proc/cmdline); do
+ case $arg in
+ goublk.modes_seconds=*) seconds=${arg#*=} ;;
+ goublk.modes_blocks=*) blocks=${arg#*=} ;;
+ goublk.modes_only=*) modes=${arg#*=} ;;
+ goublk.modes_proof=1) proof=--proof-only ;;
+ esac
+done
+/payload/bin/ublk-modes --seconds="$seconds" --blocks="$blocks" --modes="$modes" $proof
