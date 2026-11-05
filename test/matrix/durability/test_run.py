@@ -3,15 +3,20 @@ import json
 import os
 from pathlib import Path
 import socket
+import subprocess
 import sys
 import tempfile
 from types import SimpleNamespace
 import unittest
 
-from run import boot, successful
+from run import REPO, SOURCE, boot, successful
 
 
 class ReceiptTests(unittest.TestCase):
+    def test_source_is_ancestor_of_integrated_head(self):
+        subprocess.run(['git', 'merge-base', '--is-ancestor', SOURCE, 'HEAD'],
+                       cwd=REPO, check=True)
+
     def fixture(self, body, timeout=3):
         work = Path(tempfile.mkdtemp(prefix='d-', dir=os.environ['TMPDIR']))
         (work/'build').mkdir()

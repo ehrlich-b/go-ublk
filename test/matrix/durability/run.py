@@ -13,7 +13,7 @@ import time
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[2]
-SOURCE = '8d91d12e40a041e41b28a51f4c4252e851b2d7ac'
+SOURCE = 'bf7b7b1703d77c5475066676ba36556cde72424a'
 LIMITATION = 'A guest reset is not host power-loss proof; physical host caches remain intact.'
 
 
