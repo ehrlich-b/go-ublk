@@ -37,7 +37,8 @@ conn, _ = s.accept()
 conn.settimeout(2)
 '''+body)
         fake.chmod(0o755)
-        args = SimpleNamespace(qemu=str(fake), matrix_home=work, head='a'*40, timeout=timeout)
+        args = SimpleNamespace(qemu=str(fake), matrix_home=work, head='a'*40, timeout=timeout,
+                               mem=4096)
         return work, kernel, disk, args
 
     def test_receipt_saved_before_ack_and_kill(self):

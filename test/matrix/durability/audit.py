@@ -114,6 +114,8 @@ def audit(args):
                               load_gzip(folder/(phase+'-receipts.jsonl.gz')).splitlines()]
             cmd = json.loads(load_gzip(folder/(phase+'-command.json.gz')))
             require(cmd[cmd.index('-accel')+1] == 'kvm', 'wrong accelerator')
+            require(int(cmd[cmd.index('-m')+1]) == summary['mem_mb'] >= 2048,
+                    'insufficient or inconsistent guest memory')
             disk = cmd[cmd.index('-drive')+1]
             require(disk.endswith(',format=raw,if=virtio,cache=none'), 'wrong disk transport')
             require('goublk.phase='+phase in cmd[cmd.index('-append')+1], 'wrong guest phase')

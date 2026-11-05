@@ -72,7 +72,7 @@ def boot(args, kernel, work, case, phase, disk, packet=None, generation=None):
         # under the same work directory; never a shared /tmp name.
         sockpath = work/('s'+hashlib.sha256((case+phase).encode()).hexdigest()[:8])
     assert len(str(sockpath)) < 104, 'choose a shorter work directory'
-    qemu = [args.qemu, '-accel', 'kvm', '-cpu', 'host', '-m', '768', '-smp', '2',
+    qemu = [args.qemu, '-accel', 'kvm', '-cpu', 'host', '-m', str(args.mem), '-smp', '2',
             '-nodefaults', '-no-user-config', '-display', 'none', '-no-reboot',
             '-kernel', str(kernel/'vmlinuz'), '-initrd', str(initrd), '-append', append,
             '-drive', f'file={disk},format=raw,if=virtio,cache=none',
@@ -153,11 +153,13 @@ def main():
     ap.add_argument('--kernel', action='append', required=True)
     ap.add_argument('--cycles', type=int, default=10)
     ap.add_argument('--timeout', type=float, default=120)
+    ap.add_argument('--mem', type=int, default=4096, help='guest memory in MiB (minimum 2048)')
     args = ap.parse_args()
     assert os.geteuid() != 0, 'host root is forbidden'
     assert socket.gethostname() != 'forge', 'kernel tests require a suitable host'
     assert 1 <= args.cycles <= 10
     assert args.timeout > 0
+    assert args.mem >= 2048, 'leave room for kernel early reservations and initramfs'
     assert not command('git', 'status', '--porcelain', '--untracked-files=all'), 'commit first'
     subprocess.run(['git', 'merge-base', '--is-ancestor', SOURCE, 'HEAD'], cwd=REPO, check=True)
     for name in ['matrix_home', 'work', 'out']:
@@ -174,6 +176,7 @@ def main():
             shutil.copyfileobj(f, g)
     summary = dict(version=1, source_sha=SOURCE, candidate_sha=args.head,
                    host=socket.gethostname(), host_uid=os.geteuid(), accel='kvm',
+                   mem_mb=args.mem,
                    binary_sha256=sha(binary), limitation=LIMITATION,
                    crash_binary_sha256=sha(payload/'bin/crash'),
                    qualification='guest-reset-only', cycles_per_mode=args.cycles,

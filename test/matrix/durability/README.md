@@ -27,6 +27,12 @@ nice -n 10 python3 test/matrix/durability/run.py \
   --kernel mainline-6.12.115 --kernel mainline-7.4-rc1 --cycles 10
 ```
 
+Guests default to 4096 MiB (`--mem`, minimum 2048). A preliminary run at
+768 MiB intermittently left only about 22 MiB available after early kernel
+reservations on 7.4-rc1, causing initramfs unpacking to fail before the payload
+could run. Those are boot failures and must be retained as failed attempts;
+they cannot count as completed durability comparisons.
+
 Each kernel/mode pair has ten independent cycles. Every cycle formats a fresh
 64 MiB disk inside the guest and persists the initial zero images before the
 tested writes. A 32 KiB `test/crash` torrent runs concurrently with sixteen
