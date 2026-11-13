@@ -54,9 +54,24 @@ with tempfile.TemporaryDirectory(prefix="ublk-creation-consumer-") as tmp:
     )
     env = os.environ.copy()
     env.update(GOPROXY="off", GOSUMDB="off", GOWORK="off", GOTOOLCHAIN="local")
-    print(f"README excerpt matches archive {head}; running separate public consumer preflight", flush=True)
-    result = subprocess.run(["go", "test", "-p", "1", "-mod=mod", "-count=1", "-run", "^TestPreflight$", "-v", "./..."],
+    tests = ("TestPreflight", "TestCancelledBeforeDispatch", "TestCancelledAfterOwnership",
+             "TestCleanupFailureRetry", "TestCleanupRetryStillFailed", "TestCleanupWaitPending")
+    print(f"README excerpt matches archive {head}; running separate public consumer preflight and receipt fakes "
+          "(GOPROXY=off GOSUMDB=off GOWORK=off)", flush=True)
+    result = subprocess.run(["go", "test", "-p", "2", "-mod=mod", "-count=1", "-run", "^(" + "|".join(tests) + ")$", "-v", "./..."],
                             cwd=consumer, env=env, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     print(result.stdout, end="")
     if result.returncode or "--- PASS: TestPreflight" not in result.stdout:
         raise SystemExit("consumer preflight failed or was not selected")
+    for name in tests:
+        if not re.search(r"^--- PASS: " + name + r" \(", result.stdout, re.M):
+            raise SystemExit(f"required consumer case failed or was not selected: {name}")
+    # These archived tests exercise real CreateContext/receipt ownership through
+    # transport fakes. The copied consumer never imports the module's internals.
+    api_tests = ("TestCreateContextProductionPath", "TestCreateContextCancellationBarriers",
+                 "TestCreateCleanupPublicController")
+    result = subprocess.run(["go", "test", "-p", "2", "-count=1", "-run", "^(" + "|".join(api_tests) + ")$", "-v", "."],
+                            cwd=source, env=env, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    print(result.stdout, end="")
+    if result.returncode or any(not re.search(r"^--- PASS: " + name + r" \(", result.stdout, re.M) for name in api_tests):
+        raise SystemExit("archived public API fake tests failed or were not selected")

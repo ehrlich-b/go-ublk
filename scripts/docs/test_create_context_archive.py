@@ -21,8 +21,8 @@ class ArchiveAudit(unittest.TestCase):
         with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
             tar.extractall(self.repo, filter="data")
         self.git("init", "-q")
-        self.git("config", "user.name", "Archive Test")
-        self.git("config", "user.email", "archive-test@example.invalid")
+        self.git("config", "user.name", "Bryan Ehrlich")
+        self.git("config", "user.email", "ehrlich.bryan@gmail.com")
         self.commit()
 
     def git(self, *args):
@@ -30,15 +30,15 @@ class ArchiveAudit(unittest.TestCase):
 
     def commit(self):
         self.git("add", "-A")
-        self.git("commit", "-qm", "Fixture")
+        self.git("commit", "-qm", "Record archive audit fixture.")
 
-    def audit(self):
+    def audit(self, expected_exit=0):
         env = os.environ.copy()
         env.update(GOPROXY="off", GOSUMDB="off", GOWORK="off", GOTOOLCHAIN="local")
         result = subprocess.run(["python3", "scripts/docs/check-create-context.py"],
                                 cwd=self.repo, env=env, text=True, stdout=subprocess.PIPE,
                                 stderr=subprocess.STDOUT)
-        print(f"\n{self.id()}: exit={result.returncode}\n{result.stdout}", flush=True)
+        print(f"\n{self.id()}: expected_exit={expected_exit} observed_exit={result.returncode}\n{result.stdout}", flush=True)
         return result
 
     def test_archive_consumer(self):
@@ -50,14 +50,14 @@ class ArchiveAudit(unittest.TestCase):
         example = self.repo / "examples/create-context/consumer.go"
         example.write_text(example.read_text().replace('"ublk.ehrlich.dev/go-ublk"', '"github.com/obsolete/go-ublk"'))
         self.commit()
-        result = self.audit()
+        result = self.audit(expected_exit="nonzero")
         self.assertNotEqual(result.returncode, 0, result.stdout)
         self.assertIn("example imports do not match the public module", result.stdout)
 
     def test_missing_archived_source_rejected(self):
         (self.repo / "backend.go").unlink()
         self.commit()
-        result = self.audit()
+        result = self.audit(expected_exit="nonzero")
         self.assertNotEqual(result.returncode, 0, result.stdout)
         self.assertIn("consumer preflight failed", result.stdout)
 
@@ -65,7 +65,7 @@ class ArchiveAudit(unittest.TestCase):
         test = self.repo / "examples/create-context/consumer_test.go"
         test.write_text(test.read_text().replace("func TestPreflight(", "func TestRenamed("))
         self.commit()
-        result = self.audit()
+        result = self.audit(expected_exit="nonzero")
         self.assertNotEqual(result.returncode, 0, result.stdout)
         self.assertIn("consumer preflight failed or was not selected", result.stdout)
 
@@ -79,16 +79,79 @@ class ArchiveAudit(unittest.TestCase):
             "func CreationFailure(cleanupCtx context.Context, err error) error {",
             'func CreationFailure(cleanupCtx context.Context, err error) error { panic("copied consumer exercised")'))
         self.commit()
-        result = self.audit()
+        result = self.audit(expected_exit="nonzero")
         self.assertNotEqual(result.returncode, 0, result.stdout)
         self.assertIn("copied consumer exercised", result.stdout)
 
     def test_working_readme_mismatch_rejected(self):
         readme = self.repo / "README.md"
         readme.write_text(readme.read_text().replace("func Serve(serveCtx", "func Changed(serveCtx", 1))
-        result = self.audit()
+        result = self.audit(expected_exit="nonzero")
         self.assertNotEqual(result.returncode, 0, result.stdout)
         self.assertIn("README creation example differs from the external consumer", result.stdout)
+
+    def test_named_cancellation_and_cleanup_cases(self):
+        result = self.audit()
+        self.assertEqual(result.returncode, 0, result.stdout)
+        for name in ("TestCancelledBeforeDispatch", "TestCancelledAfterOwnership",
+                     "TestCleanupFailureRetry", "TestCleanupRetryStillFailed", "TestCleanupWaitPending",
+                     "TestCreateContextProductionPath", "TestCreateContextCancellationBarriers",
+                     "TestCreateCleanupPublicController"):
+            with self.subTest(case=name):
+                self.assertIn(f"--- PASS: {name} (", result.stdout)
+        self.assertIn("expected/observed:", result.stdout)
+
+    def test_missing_named_receipt_case_rejected(self):
+        test = self.repo / "examples/create-context/consumer_test.go"
+        test.write_text(test.read_text().replace("func TestCleanupFailureRetry(", "func TestRenamedRetry("))
+        self.commit()
+        result = self.audit(expected_exit="nonzero")
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertIn("required consumer case failed or was not selected: TestCleanupFailureRetry", result.stdout)
+
+    def mutate_reporting(self, before, after):
+        # Keep the excerpt equality check satisfied so execution must catch the
+        # broken behavior in the copied consumer, rather than a docs mismatch.
+        for name in ("examples/create-context/consumer.go", "README.md"):
+            path = self.repo / name
+            text = path.read_text()
+            self.assertEqual(text.count(before), 1, name)
+            path.write_text(text.replace(before, after))
+        self.commit()
+        result = self.audit(expected_exit="nonzero")
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        return result
+
+    def test_cancelled_after_ownership_silent_success_rejected(self):
+        result = self.mutate_reporting(
+            "return errors.Join(cause, errors.New(disposition), cleanupErr, waitErr)",
+            "_ = errors.Join(cause, errors.New(disposition), cleanupErr, waitErr); return nil")
+        self.assertIn("--- FAIL: TestCancelledAfterOwnership", result.stdout)
+
+    def test_cancelled_before_dispatch_silent_success_rejected(self):
+        result = self.mutate_reporting(
+            "return cause // No receipt: do not infer the stage from cancellation alone.",
+            "return nil // No receipt: do not infer the stage from cancellation alone.")
+        self.assertIn("--- FAIL: TestCancelledBeforeDispatch", result.stdout)
+
+    def test_failed_cleanup_without_retry_rejected(self):
+        result = self.mutate_reporting(
+            "if waitErr == nil && result.State == ublk.CreationCleanupFailed {",
+            "if false && waitErr == nil && result.State == ublk.CreationCleanupFailed {")
+        self.assertIn("--- FAIL: TestCleanupFailureRetry", result.stdout)
+        self.assertIn("owners=1", result.stdout)
+
+    def test_cleanup_failure_erased_by_successful_retry_rejected(self):
+        result = self.mutate_reporting(
+            "cleanupErr = errors.Join(cleanupErr, result.Err)", "cleanupErr = result.Err")
+        self.assertIn("--- FAIL: TestCleanupFailureRetry", result.stdout)
+
+    def test_cleanup_wait_skipped_rejected(self):
+        result = self.mutate_reporting(
+            "result, waitErr := cleanup.Wait(cleanupCtx)",
+            "result, waitErr := (ublk.CreationCleanupResult{State: ublk.CreationCleanupDeleted}), error(nil)")
+        self.assertIn("--- FAIL: TestCancelledAfterOwnership", result.stdout)
+        self.assertIn("waits=0 retries=0 owners=1", result.stdout)
 
 
 if __name__ == "__main__":

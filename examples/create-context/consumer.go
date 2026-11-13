@@ -51,11 +51,22 @@ func CreationFailure(cleanupCtx context.Context, err error) error {
 	if !errors.As(err, &creation) || creation.Cleanup == nil {
 		return cause // No receipt: do not infer the stage from cancellation alone.
 	}
-	result, waitErr := creation.Cleanup.Wait(cleanupCtx)
+	return reportCreationFailure(cleanupCtx, cause, creation.Cleanup)
+}
+
+// cleanupReceipt lets device-free examples model ownership using public results.
+// The live path above always uses the receipt returned by CreateContext.
+type cleanupReceipt interface {
+	Wait(context.Context) (ublk.CreationCleanupResult, error)
+	Retry(context.Context) (ublk.CreationCleanupResult, error)
+}
+
+func reportCreationFailure(cleanupCtx context.Context, cause error, cleanup cleanupReceipt) error {
+	result, waitErr := cleanup.Wait(cleanupCtx)
 	// Keep the failed attempt's cause even if the retry succeeds.
 	cleanupErr := result.Err
 	if waitErr == nil && result.State == ublk.CreationCleanupFailed {
-		result, waitErr = creation.Cleanup.Retry(cleanupCtx)
+		result, waitErr = cleanup.Retry(cleanupCtx)
 		cleanupErr = errors.Join(cleanupErr, result.Err)
 	}
 	var disposition string
