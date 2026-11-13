@@ -39,7 +39,7 @@ class ScopeControls(unittest.TestCase):
         (self.out / 'snippets').mkdir()
 
     def hugo(self):
-        """Use a supplied tool or the offline archive retained beside the checkout."""
+        """Use a supplied tool or the pinned repository archive."""
         supplied = os.environ.get('HUGO')
         if supplied:
             return supplied
@@ -47,7 +47,7 @@ class ScopeControls(unittest.TestCase):
         if installed:
             return installed
         lock = json.loads((ROOT / 'scripts/desk/toolchain.json').read_text())
-        archive = ROOT.parent / 'evidence' / f"hugo_{lock['hugo']}_linux-amd64.tar.gz"
+        archive = ROOT / 'scripts/desk/toolchain' / f"hugo_{lock['hugo']}_linux-amd64.tar.gz"
         docs.require(archive.is_file(), 'pinned Hugo required: set HUGO or retain ' + str(archive))
         docs.require(hashlib.sha256(archive.read_bytes()).hexdigest() == lock['hugo_archive_sha256'],
                      'Hugo archive checksum differs')

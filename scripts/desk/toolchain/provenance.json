@@ -1,0 +1,14 @@
+{
+  "name": "Hugo",
+  "version": "0.134.3",
+  "platform": "linux-amd64",
+  "archive": "hugo_0.134.3_linux-amd64.tar.gz",
+  "bytes": 22931427,
+  "sha256": "067a2591eb54af7a1021bdda65a120fac72ed54e975a7368c2b661d762131ed7",
+  "upstream": "https://github.com/gohugoio/hugo/releases/tag/v0.134.3",
+  "upstream_archive": "https://github.com/gohugoio/hugo/releases/download/v0.134.3/hugo_0.134.3_linux-amd64.tar.gz",
+  "license": "Apache-2.0",
+  "license_member": "LICENSE",
+  "provenance": "Unmodified upstream release archive; upstream README.md and LICENSE are retained inside it.",
+  "usage": "Offline documentation fixtures; validate the locked archive SHA-256 before extracting only the regular hugo member to a temporary output directory."
+}
