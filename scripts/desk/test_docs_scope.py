@@ -9,6 +9,8 @@ import sys
 import subprocess
 import unittest
 
+import systemd_order
+
 sys.dont_write_bytecode = True
 os.environ['PYTHONDONTWRITEBYTECODE'] = '1'
 ROOT = Path(__file__).resolve().parents[2]
@@ -67,7 +69,7 @@ class ScopeControls(unittest.TestCase):
     def test_flush_observes_sync(self):
         manifest = json.loads((ROOT / docs.MANIFEST).read_text())
         row = next(r for r in docs.inventory(ROOT, manifest)
-                   if r['id'] == 'site/content/go-ublk/backends.md:6')
+                   if r['id'] == 'site/content/go-ublk/backends.md:7')
         docs.execute_example(row, self.runner)  # Real Sync and injected error both pass.
         self.assertIn('observed file Sync', row['stdout'])
         row['source'] = row['source'].replace('return b.f.Sync()', 'return nil')
@@ -120,6 +122,209 @@ class ScopeControls(unittest.TestCase):
         (self.root / 'example.md').write_text('```go\npackage main\n')
         with self.assertRaisesRegex(RuntimeError, 'unclosed code fence'):
             docs.inventory(self.root, {})
+
+
+class SystemdOrdering(unittest.TestCase):
+    """Source regression only; no systemd, shutdown or device operations."""
+
+    def test_shipped_shutdown_relationships(self):
+        result = systemd_order.check_sources(systemd_order.read_sources(ROOT))
+        edges = result['unit_shutdown_edges']
+        self.assertIn(['user.slice', systemd_order.MOUNT], edges)
+        self.assertIn([systemd_order.MOUNT, systemd_order.DAEMON], edges)
+        self.assertIn(['documented-consumer.service', systemd_order.MOUNT],
+                      result['documented_shutdown_edges'])
+        self.assertIn(['documented-backing-daemon.service', 'mounts-for:/var/lib/ublk'],
+                      result['documented_shutdown_edges'])
+        print('ORDERING ' + json.dumps(result, sort_keys=True), flush=True)
+
+    def test_parser_sections_repetition_reset_and_continuation(self):
+        source = ('# After=ignored.service\n[Unit]\nAfter=old.service\nAfter=\n'
+                  'After=first.service \\\n second.service\nAfter=third.service\n'
+                  '; Before=ignored.service\nRequiresMountsFor=/srv/ublk0\n'
+                  '[Service]\nAfter=ignored.service\n')
+        self.assertEqual(systemd_order.parse_unit(source), {
+            'After': ['first.service', 'second.service', 'third.service'],
+            'RequiresMountsFor': ['/srv/ublk0']})
+
+    def test_requires_alone_does_not_order_shutdown(self):
+        unit = systemd_order.parse_unit('[Unit]\nRequires=daemon.service\n')
+        self.assertEqual(systemd_order.shutdown_edges({'data.mount': unit}), set())
+
+    def test_redundant_acyclic_order(self):
+        sources = systemd_order.read_sources(ROOT)
+        sources[systemd_order.SERVICE_FILE] = sources[systemd_order.SERVICE_FILE].replace(
+            'Before=umount.target', 'Before=umount.target user.slice')
+        result = systemd_order.check_sources(sources)
+        self.assertIn(['user.slice', systemd_order.DAEMON], result['unit_shutdown_edges'])
+
+    def test_long_disconnected_cycle(self):
+        edges = {('a', 'b'), ('b', 'c'), ('c', 'd'), ('d', 'a'), ('x', 'y')}
+        with self.assertRaisesRegex(ValueError, 'shutdown ordering cycle: a -> b -> c -> d -> a'):
+            systemd_order.check_acyclic(edges)
+
+    def test_parser_rejects_unsupported_dependencies(self):
+        with self.assertRaisesRegex(ValueError, 'unsupported dependency syntax'):
+            systemd_order.parse_unit('[Unit]\nAfter="quoted.service"')
+        with self.assertRaisesRegex(ValueError, 'unfinished dependency continuation'):
+            systemd_order.parse_unit('[Unit]\nAfter=foo.service \\')
+
+    def test_empty_selection_fails(self):
+        with self.assertRaisesRegex(RuntimeError, 'empty test selection'):
+            selected_cases(unittest.TestSuite())
+
+    def mount_sources(self, assignments, filename=systemd_order.SERVICE_FILE):
+        sources = systemd_order.read_sources(ROOT)
+        self.assertEqual(sources[filename].count('[Unit]\n'), 1)
+        sources[filename] = sources[filename].replace('[Unit]\n', '[Unit]\n' + assignments)
+        return sources
+
+    def test_real_mount_external_requirement(self):
+        result = systemd_order.check_sources(self.mount_sources('RequiresMountsFor=/var/lib/ublk\n'))
+        edge = [systemd_order.DAEMON, 'mounts-for:/var/lib/ublk']
+        self.assertIn(edge, result['unit_requirements'])
+        self.assertIn(edge, result['unit_shutdown_edges'])
+        self.assertNotIn(edge, result['documented_requirements'])
+        self.assertNotIn(edge, result['documented_shutdown_edges'])
+        self.assertIn(dict(unit=systemd_order.DAEMON, source=systemd_order.SERVICE_FILE,
+                           directive='RequiresMountsFor', value='/var/lib/ublk',
+                           target='mounts-for:/var/lib/ublk'), result['unit_dependency_sources'])
+        print('REAL_MOUNT ' + json.dumps(result, sort_keys=True), flush=True)
+
+    def assert_mount_dependencies(self, assignments, expected):
+        # Use the mount so /srv/ublk0 is a precise self-cycle when it survives.
+        sources = self.mount_sources(assignments, systemd_order.MOUNT_FILE)
+        targets = {'/srv/ublk0': systemd_order.MOUNT, '/var/lib/ublk': 'mounts-for:/var/lib/ublk'}
+        implicit = sorted([[systemd_order.MOUNT, targets[path]] for path in expected])
+        edges, requirements, records, _ = systemd_order.dependency_graph(
+            {systemd_order.MOUNT: systemd_order.parse_unit(sources[systemd_order.MOUNT_FILE])},
+            {systemd_order.MOUNT: systemd_order.MOUNT_FILE})
+        self.assertEqual(sorted(map(list, requirements)), sorted(
+            [[systemd_order.MOUNT, systemd_order.DAEMON]] + implicit))
+        original_edges = systemd_order.shutdown_edges({systemd_order.MOUNT:
+            systemd_order.parse_unit(systemd_order.read_sources(ROOT)[systemd_order.MOUNT_FILE])})
+        self.assertEqual(edges, original_edges | set(map(tuple, implicit)))
+        self.assertEqual([r for r in records if r['directive'] == 'RequiresMountsFor'],
+            [dict(unit=systemd_order.MOUNT, source=systemd_order.MOUNT_FILE,
+                  directive='RequiresMountsFor', value=path, target=targets[path])
+             for path in sorted(expected)])
+        print('REAL_MOUNT_DEPENDENCIES ' + json.dumps(dict(assignments=assignments,
+            expected=implicit, actual_requirements=sorted(map(list, requirements)),
+            actual_edges=sorted(map(list, edges))), sort_keys=True), flush=True)
+        if '/srv/ublk0' in expected:
+            with self.assertRaisesRegex(ValueError,
+                    r'shutdown ordering cycle: srv-ublk0.mount -> srv-ublk0.mount') as caught:
+                systemd_order.check_sources(sources)
+            self.assertIn(systemd_order.MOUNT_FILE + ': RequiresMountsFor=/srv/ublk0',
+                          str(caught.exception))
+        else:
+            result = systemd_order.check_sources(sources)
+            self.assertEqual(result['unit_requirements'], sorted(
+                [[systemd_order.MOUNT, systemd_order.DAEMON]] + implicit))
+            ordinary = systemd_order.check_sources(systemd_order.read_sources(ROOT))
+            self.assertEqual(result['unit_shutdown_edges'], sorted(
+                ordinary['unit_shutdown_edges'] + implicit))
+            rows = [row for row in result['unit_dependency_sources']
+                    if row['directive'] == 'RequiresMountsFor']
+            self.assertEqual(rows, [dict(unit=systemd_order.MOUNT, source=systemd_order.MOUNT_FILE,
+                directive='RequiresMountsFor', value=path, target=targets[path]) for path in expected])
+            print('REAL_MOUNT_ASSIGNMENT ' + json.dumps(dict(assignments=assignments,
+                expected=implicit, actual=result), sort_keys=True), flush=True)
+
+    def test_real_mount_repeated_assignments(self):
+        self.assert_mount_dependencies('RequiresMountsFor=/var/lib/ublk\n'
+                                       'RequiresMountsFor=/var/lib/ublk\n', ['/var/lib/ublk'])
+
+    def test_real_mount_reset_assignments(self):
+        self.assert_mount_dependencies('RequiresMountsFor=/srv/ublk0 /unsupported\n'
+                                       'RequiresMountsFor=\nRequiresMountsFor=/var/lib/ublk\n',
+                                       ['/var/lib/ublk'])
+
+    def test_real_mount_empty_reset(self):
+        self.assert_mount_dependencies('RequiresMountsFor=/srv/ublk0\nRequiresMountsFor=\n', [])
+
+    def test_real_mount_continued_assignments(self):
+        self.assert_mount_dependencies('RequiresMountsFor=/var/lib/ublk \\\n /srv/ublk0\n', ['/var/lib/ublk', '/srv/ublk0'])
+
+    def test_real_mount_multiple_paths(self):
+        self.assert_mount_dependencies('RequiresMountsFor=/var/lib/ublk /srv/ublk0\n',
+                                       ['/var/lib/ublk', '/srv/ublk0'])
+
+    def test_real_mount_repetition_keeps_prior_path(self):
+        self.assert_mount_dependencies('RequiresMountsFor=/srv/ublk0\n'
+                                       'RequiresMountsFor=/var/lib/ublk\n',
+                                       ['/srv/ublk0', '/var/lib/ublk'])
+
+    def test_real_mount_ignores_other_sections_and_comments(self):
+        self.assert_mount_dependencies('# RequiresMountsFor=/srv/ublk0\n'
+            '; RequiresMountsFor=/unsupported\nRequiresMountsFor=/var/lib/ublk\n'
+            '[Service]\nRequiresMountsFor=/srv/ublk0\n[Unit]\n', ['/var/lib/ublk'])
+
+    def test_real_requires_alone_has_no_order(self):
+        result = systemd_order.check_sources(self.mount_sources('Requires=srv-ublk0.mount\n'))
+        self.assertIn([systemd_order.DAEMON, systemd_order.MOUNT], result['unit_requirements'])
+        self.assertNotIn([systemd_order.DAEMON, systemd_order.MOUNT], result['unit_shutdown_edges'])
+
+    def test_real_mount_both_units_external_noncycle(self):
+        sources = systemd_order.read_sources(ROOT)
+        for filename in (systemd_order.SERVICE_FILE, systemd_order.MOUNT_FILE):
+            sources[filename] = sources[filename].replace('[Unit]\n',
+                '[Unit]\nRequiresMountsFor=/var/lib/ublk\n')
+        result = systemd_order.check_sources(sources)
+        expected = sorted([[name, 'mounts-for:/var/lib/ublk']
+                           for name in (systemd_order.DAEMON, systemd_order.MOUNT)])
+        self.assertEqual(result['unit_requirements'], sorted(
+            expected + [[systemd_order.MOUNT, systemd_order.DAEMON]]))
+        original = systemd_order.check_sources(systemd_order.read_sources(ROOT))
+        self.assertEqual(result['unit_shutdown_edges'], sorted(original['unit_shutdown_edges'] + expected))
+        self.assertEqual(result['documented_requirements'], original['documented_requirements'])
+
+
+def ordering_negative(case):
+    def test(self):
+        sources = systemd_order.read_sources(ROOT)
+        if case.get('remove'):
+            del sources[case['file']]
+        else:
+            self.assertEqual(sources[case['file']].count(case['old']), 1,
+                             'negative fixture must change exactly one source directive')
+            sources[case['file']] = sources[case['file']].replace(case['old'], case['new'])
+        with self.assertRaises(ValueError) as caught:
+            systemd_order.check_sources(sources)
+        actual = str(caught.exception)
+        self.assertIn(case['error'], actual)
+        if 'source_error' in case:
+            self.assertIn(case['source_error'], actual)
+        print('ORDERING_CASE ' + json.dumps(dict(name=case['name'],
+              expected=case['error'], actual=actual, result='PASS'), sort_keys=True), flush=True)
+    return test
+
+
+for _case in json.loads((ROOT / 'scripts/desk/fixtures/systemd-order.json').read_text()):
+    setattr(SystemdOrdering, 'test_' + _case['name'], ordering_negative(_case))
+
+
+def selected_cases(suite):
+    def flatten(items):
+        for item in items:
+            if isinstance(item, unittest.TestSuite):
+                yield from flatten(item)
+            else:
+                yield item.id()
+    cases = list(flatten(suite))
+    if not cases:
+        raise RuntimeError('empty test selection')
+    return cases
+
+
+def load_tests(loader, tests, pattern):
+    cases = selected_cases(tests)
+    if not any('.SystemdOrdering.' in name for name in cases):
+        raise RuntimeError('empty test selection for SystemdOrdering')
+    print(f'SELECTED {len(cases)} cases', flush=True)
+    for name in cases:
+        print('SELECTED_CASE ' + name, flush=True)
+    return tests
 
 
 if __name__ == '__main__':

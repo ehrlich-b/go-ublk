@@ -299,11 +299,9 @@
   },
   "site/content/go-ublk/backends.md:6": {
     "language": "go",
-    "sha256": "dbb4c9c5dfb27d27b4cf47f18c8c84c5064a9ccde741a9b0808ffbc7dedfc5bc",
-    "role": "run-go",
-    "reason": "Actual fenced source compiled and executed in a regular-file or type-contract harness.",
-    "harness": "scripts/desk/fixtures/backend.go.tmpl",
-    "stdout": "WRITE offset=8192 length=4096\nFLUSH observed file Sync and propagated injected error\nREAD offset=8192 matches 4096 fixed bytes\nPASS file backend: zero fill, discard, close and flush error\n"
+    "sha256": "480d35a6ea563e7c9a0d25c54bff49f02d62d0c4dae4e71125ffc4625ea565f1",
+    "role": "kernel",
+    "reason": "Handler callback excerpt requires engine-owned Requests and a kernel device. UNRUN."
   },
   "site/content/go-ublk/configuration.md:1": {
     "language": "go",
@@ -981,9 +979,9 @@
   },
   "examples/ublk-loop/README.md:1": {
     "language": "sh",
-    "sha256": "1c9a6f91623fa2651d2c8713964b83f18f58165da43113a9c49d2a1f61d34a95",
+    "sha256": "6216c7a20881e0fd3f7132f6475504097746a2e3c30d0ceb20dc891ad8d11b65",
     "role": "run-shell",
-    "reason": "Ordinary-file backend tests use isolated regular files without kernel devices.",
+    "reason": "Ordinary-file discard example executes its asserted Go Output without kernel devices.",
     "stdout_patterns": [
       "^PASS$",
       "^ok\\s+ublk.ehrlich.dev/go-ublk/examples/ublk-loop"
@@ -1122,5 +1120,132 @@
     "sha256": "5715f4c6e8a6b015dae8cf124a487de572f13b9ac95ba67662b15ef707b71cf1",
     "role": "illustration",
     "reason": "Historical benchmark metadata or kernel diagnostic output, retained as evidence; UNRUN."
+  },
+  "examples/ublk-loop/README.md:2": {
+    "language": "text",
+    "sha256": "2a8f89708a8b6ce7791f2c91c1a25aa78f930285b3e84267cf0e203b9150ae41",
+    "role": "illustration",
+    "reason": "Expected output of the preceding Go example; checked by the example Output assertion."
+  },
+  "examples/ublk-loop/README.md:3": {
+    "language": "sh",
+    "sha256": "1c9a6f91623fa2651d2c8713964b83f18f58165da43113a9c49d2a1f61d34a95",
+    "role": "run-shell",
+    "reason": "Ordinary-file backend tests use isolated regular files without kernel devices.",
+    "stdout_patterns": [
+      "^PASS$",
+      "^ok\\s+ublk.ehrlich.dev/go-ublk/examples/ublk-loop"
+    ]
+  },
+  "examples/ublk-snapshot/README.md:2": {
+    "language": "sh",
+    "sha256": "cf6716c2493994e62b8588d9631f40d58b933478f741e25758ac9cdfbf2a4ebb",
+    "role": "run-shell",
+    "reason": "Device-free memory-reference fixture test with independent byte and report assertions.",
+    "stdout_patterns": [
+      "^PASS$",
+      "^ok\\s+ublk.ehrlich.dev/go-ublk/examples/ublk-snapshot"
+    ]
+  },
+  "site/content/go-ublk/backends.md:7": {
+    "language": "go",
+    "sha256": "dbb4c9c5dfb27d27b4cf47f18c8c84c5064a9ccde741a9b0808ffbc7dedfc5bc",
+    "role": "run-go",
+    "reason": "Actual fenced source compiled and executed in a regular-file or type-contract harness.",
+    "harness": "scripts/desk/fixtures/backend.go.tmpl",
+    "stdout": "WRITE offset=8192 length=4096\nFLUSH observed file Sync and propagated injected error\nREAD offset=8192 matches 4096 fixed bytes\nPASS file backend: zero fill, discard, close and flush error\n"
+  },
+  "site/fixtures/lib-ublk-examples-6979ffb.md:1": {
+    "language": "sh",
+    "sha256": "7c6612c19fdb36cf6ab9c20a366140d7bd0af5f256fcb60cb7d5ae46745c0656",
+    "role": "maintenance",
+    "reason": "Commands for the separately versioned lib-ublk checkout; its bindings and build inputs are absent from this Go repository. UNRUN."
+  },
+  "site/fixtures/lib-ublk-examples-6979ffb.md:2": {
+    "language": "sh",
+    "sha256": "ad312336cdf3bdc67031e2cd5083809a3a68517678ca790609eab743837eaf8e",
+    "role": "maintenance",
+    "reason": "Commands for the separately versioned lib-ublk checkout; its bindings and build inputs are absent from this Go repository. UNRUN."
+  },
+  "site/fixtures/lib-ublk-examples-6979ffb.md:3": {
+    "language": "sh",
+    "sha256": "440cc556869c0cf6a7ed86ff55e03ba16bc3d3e810c821724552cdc1ea2e139f",
+    "role": "maintenance",
+    "reason": "Commands for the separately versioned lib-ublk checkout; its bindings and build inputs are absent from this Go repository. UNRUN."
+  },
+  "site/fixtures/lib-ublk-examples-6979ffb.md:4": {
+    "language": "sh",
+    "sha256": "82e28040e0d2207578faaff3bcb7ae4c4dc1edd43ce1b0b93a4934ae08208e83",
+    "role": "maintenance",
+    "reason": "Commands for the separately versioned lib-ublk checkout; its bindings and build inputs are absent from this Go repository. UNRUN."
+  },
+  "site/fixtures/lib-ublk-examples-6979ffb.md:5": {
+    "language": "sh",
+    "sha256": "440cc556869c0cf6a7ed86ff55e03ba16bc3d3e810c821724552cdc1ea2e139f",
+    "role": "maintenance",
+    "reason": "Commands for the separately versioned lib-ublk checkout; its bindings and build inputs are absent from this Go repository. UNRUN."
+  },
+  "site/fixtures/lib-ublk-examples-6979ffb.md:6": {
+    "language": "sh",
+    "sha256": "504e4c850db5edbc0712bfee62cf6c9b12a17ed8a7eea5dd13273cb03edee8d8",
+    "role": "maintenance",
+    "reason": "Commands for the separately versioned lib-ublk checkout; its bindings and build inputs are absent from this Go repository. UNRUN."
+  },
+  "site/fixtures/lib-ublk-examples-6979ffb.md:7": {
+    "language": "sh",
+    "sha256": "84fa3a24aacb0bb0a68aa8a79181cdd79bf693c359985db1c5c630c53af817e7",
+    "role": "maintenance",
+    "reason": "Commands for the separately versioned lib-ublk checkout; its bindings and build inputs are absent from this Go repository. UNRUN."
+  },
+  "site/fixtures/lib-ublk-examples-6979ffb.md:8": {
+    "language": "sh",
+    "sha256": "b580817e57c42410e200b42ebbcad522dd102b1a811538f6c6507958f431520f",
+    "role": "maintenance",
+    "reason": "Commands for the separately versioned lib-ublk checkout; its bindings and build inputs are absent from this Go repository. UNRUN."
+  },
+  "site/fixtures/lib-ublk-examples-6979ffb.md:9": {
+    "language": "sh",
+    "sha256": "6ceccccb74ab660b1d177a9967470e5ee3a56207e2efe427c58f69d3a8f2aae2",
+    "role": "maintenance",
+    "reason": "Commands for the separately versioned lib-ublk checkout; its bindings and build inputs are absent from this Go repository. UNRUN."
+  },
+  "test/matrix/durability/README.md:1": {
+    "language": "sh",
+    "sha256": "95b64c1ff7e80c27736309527ee9924c9a8a0bed9867a7499cb072ecc27694a7",
+    "role": "guest",
+    "reason": "Requires a prepared disposable matrix guest or artifacts from its device run. UNRUN."
+  },
+  "test/matrix/durability/README.md:2": {
+    "language": "sh",
+    "sha256": "92979683b94dd90f4d5911bcea571d63e106a34dc0f83bb1fb5605541d71d805",
+    "role": "guest",
+    "reason": "Requires a prepared disposable matrix guest or artifacts from its device run. UNRUN."
+  },
+  "test/matrix/durability/README.md:3": {
+    "language": "sh",
+    "sha256": "9269f5b9184a420fb85109ffb04373e959d611bb491ddbd8470f2e87dee48f84",
+    "role": "guest",
+    "reason": "Requires a prepared disposable matrix guest or artifacts from its device run. UNRUN."
+  },
+  "test/matrix/durability/README.md:4": {
+    "language": "sh",
+    "sha256": "fa567c623caae291963b272bce29bfb832db651f4a828a07928ebb8164781495",
+    "role": "run-shell",
+    "reason": "Device-free durability runner fixture unit tests.",
+    "stdout_patterns": [
+      "^OK$"
+    ]
+  },
+  "test/matrix/modes/README.md:1": {
+    "language": "sh",
+    "sha256": "5dc2ae33a5e08dfc81682d56b75763ea071df15fd0d2fc91c24ad219701c5266",
+    "role": "guest",
+    "reason": "Requires a prepared disposable matrix guest or artifacts from its device run. UNRUN."
+  },
+  "test/matrix/results/evidence-2026-11-04/summary.md:1": {
+    "language": "",
+    "sha256": "1bf49530f943e1620c17176f78dd9d0c632119a26b205b67fbd8e0ab5c9dfd6a",
+    "role": "illustration",
+    "reason": "Historical guest crash log, not an executable command or fresh qualification."
   }
 }
