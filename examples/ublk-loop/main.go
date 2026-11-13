@@ -12,6 +12,7 @@ import (
 	"flag"
 	"fmt"
 	"log"
+	"math"
 	"net"
 	"os"
 	"os/signal"
@@ -22,6 +23,34 @@ import (
 
 	"ublk.ehrlich.dev/go-ublk"
 )
+
+// Controller entry points are replaceable by device-free CLI tests.
+var (
+	createAndServe = ublk.CreateAndServe
+	deleteDevice   = ublk.DeleteDevice
+	listDevices    = ublk.ListDevices
+	getDeviceInfo  = ublk.GetDeviceInfo
+	recoverDevice  = ublk.Recover
+	openBacking    = openLoop
+)
+
+// Reject CLI mistakes before opening files or entering the control plane.
+func usageError(format string, args ...any) {
+	log.Printf(format, args...)
+	flag.Usage()
+	os.Exit(1)
+}
+
+// These are the ublk ABI limits, matching the library's parameter validation.
+func validateQueues(depth, queues int) error {
+	if depth < 1 || depth > 4096 {
+		return fmt.Errorf("-depth: QueueDepth is %d; must be from 1 to 4096", depth)
+	}
+	if queues < 0 || queues > 4096 {
+		return fmt.Errorf("-queues: NumQueues is %d; must be from 0 to 4096", queues)
+	}
+	return nil
+}
 
 func main() {
 	var (
@@ -39,6 +68,24 @@ func main() {
 	)
 	flag.Parse()
 
+	if err := validateQueues(*queueDepth, *numQueues); err != nil {
+		usageError("%v", err)
+	}
+	explicit := map[string]bool{}
+	flag.Visit(func(f *flag.Flag) { explicit[f.Name] = true })
+	if *delSpec != "" {
+		for _, name := range []string{"file", "size", "queues", "depth", "sync", "read-only", "id", "zero-copy", "recovery"} {
+			if explicit[name] {
+				usageError("-del cannot be combined with -%s", name)
+			}
+		}
+		if *delSpec != "all" {
+			if _, err := strconv.ParseUint(*delSpec, 10, 32); err != nil {
+				usageError("invalid -del value %q (want a device ID or 'all')", *delSpec)
+			}
+		}
+	}
+
 	// Cleanup mode: reap devices left registered by an ungracefully-killed
 	// server, which stay in the kernel and pin the ublk_drv module.
 	if *delSpec != "" {
@@ -55,14 +102,38 @@ func main() {
 	}
 
 	var size int64
-	if *sizeStr != "" {
+	if *sizeStr != "" || explicit["size"] {
 		var err error
 		if size, err = parseSize(*sizeStr); err != nil {
-			log.Fatalf("invalid size %q: %v", *sizeStr, err)
+			usageError("invalid size %q: %v", *sizeStr, err)
 		}
 	}
 
-	backend, err := openLoop(*path, size, *readOnly, *syncWrites)
+	if *devID < -1 || int64(*devID) > math.MaxInt32 {
+		usageError("-id must be -1 or from 0 to %d", math.MaxInt32)
+	}
+	if size != 0 && size < loopBlockSize {
+		usageError("-size must be at least %d bytes", loopBlockSize)
+	}
+	if *readOnly && *syncWrites {
+		usageError("-read-only cannot be combined with -sync")
+	}
+	// Stat is read-only: reject missing capacity and read-only growth without
+	// opening (and potentially creating) the backing file.
+	if size == 0 || *readOnly {
+		info, err := os.Stat(*path)
+		if err != nil {
+			usageError("backing file: %v", err)
+		}
+		if size == 0 && info.Size() < loopBlockSize {
+			usageError("backing file is smaller than one %d-byte block (pass -size)", loopBlockSize)
+		}
+		if *readOnly && size > info.Size() {
+			usageError("-read-only file is %d bytes; cannot grow it to -size %d", info.Size(), size)
+		}
+	}
+
+	backend, err := openBacking(*path, size, *readOnly, *syncWrites)
 	if err != nil {
 		log.Fatalf("open %s: %v", *path, err)
 	}
@@ -97,7 +168,7 @@ func main() {
 		params.Recovery = ublk.RecoveryReissue
 		device, err = recoverOrCreate(ctx, *devID, params, options)
 	} else {
-		device, err = ublk.CreateAndServe(ctx, params, options)
+		device, err = createAndServe(ctx, params, options)
 	}
 	if err != nil {
 		log.Fatalf("create device: %v", err)
@@ -185,12 +256,12 @@ func (l stderrLogger) Debugf(format string, args ...interface{}) {
 // that was killed ungracefully. spec is a device ID or "all".
 func reapDevices(spec string) error {
 	if spec == "all" {
-		ids, err := ublk.ListDevices()
+		ids, err := listDevices()
 		if err != nil {
 			return err
 		}
 		for _, id := range ids {
-			if err := ublk.DeleteDevice(id); err != nil {
+			if err := deleteDevice(id); err != nil {
 				fmt.Printf("device %d: %v\n", id, err)
 			} else {
 				fmt.Printf("device %d: deleted\n", id)
@@ -203,7 +274,7 @@ func reapDevices(spec string) error {
 	if err != nil || id < 0 {
 		return fmt.Errorf("invalid -del value %q (want a device ID or 'all')", spec)
 	}
-	if err := ublk.DeleteDevice(uint32(id)); err != nil {
+	if err := deleteDevice(uint32(id)); err != nil {
 		return err
 	}
 	fmt.Printf("device %d: deleted\n", id)
@@ -234,6 +305,9 @@ func parseSize(s string) (int64, error) {
 	num, err := strconv.ParseInt(numStr, 10, 64)
 	if err != nil {
 		return 0, err
+	}
+	if num <= 0 || num > math.MaxInt64/multiplier {
+		return 0, fmt.Errorf("size must be positive and fit in int64 bytes")
 	}
 	return num * multiplier, nil
 }
@@ -283,19 +357,19 @@ func sdNotify(state string) {
 // is deleted first.
 func recoverOrCreate(ctx context.Context, id int, params ublk.DeviceParams, options *ublk.Options) (*ublk.Device, error) {
 	if id < 0 {
-		return ublk.CreateAndServe(ctx, params, options)
+		return createAndServe(ctx, params, options)
 	}
-	info, err := ublk.GetDeviceInfo(uint32(id))
+	info, err := getDeviceInfo(uint32(id))
 	if err != nil {
-		return ublk.CreateAndServe(ctx, params, options) // no such device
+		return createAndServe(ctx, params, options) // no such device
 	}
 	if info.Features.Has(ublk.FeatureUserRecovery) {
 		log.Printf("taking over device %d (kernel state %s)", id, info.State)
-		return ublk.Recover(ctx, uint32(id), params, options)
+		return recoverDevice(ctx, uint32(id), params, options)
 	}
 	log.Printf("deleting leftover device %d, which has no recovery", id)
-	if err := ublk.DeleteDevice(uint32(id)); err != nil {
+	if err := deleteDevice(uint32(id)); err != nil {
 		return nil, err
 	}
-	return ublk.CreateAndServe(ctx, params, options)
+	return createAndServe(ctx, params, options)
 }

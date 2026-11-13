@@ -5,6 +5,7 @@ import (
 	"flag"
 	"fmt"
 	"log"
+	"math"
 	"os"
 	"os/signal"
 	"runtime"
@@ -42,6 +43,32 @@ func (l memLogger) Debugf(format string, args ...interface{}) {
 	}
 }
 
+// Controller entry points are replaceable by device-free CLI tests.
+var (
+	createAndServe = ublk.CreateAndServe
+	deleteDevice   = ublk.DeleteDevice
+	listDevices    = ublk.ListDevices
+	createProfile  = os.Create
+)
+
+// Reject CLI mistakes before opening files or entering the control plane.
+func usageError(format string, args ...any) {
+	log.Printf(format, args...)
+	flag.Usage()
+	os.Exit(1)
+}
+
+// These are the ublk ABI limits, matching the library's parameter validation.
+func validateQueues(depth, queues int) error {
+	if depth < 1 || depth > 4096 {
+		return fmt.Errorf("-depth: QueueDepth is %d; must be from 1 to 4096", depth)
+	}
+	if queues < 0 || queues > 4096 {
+		return fmt.Errorf("-queues: NumQueues is %d; must be from 0 to 4096", queues)
+	}
+	return nil
+}
+
 func main() {
 	var (
 		demo       = flag.Bool("demo", false, "Run the fixed 32 MiB in-memory backend demo without a device")
@@ -60,6 +87,24 @@ func main() {
 	)
 	flag.Parse()
 
+	if err := validateQueues(*queueDepth, *numQueues); err != nil {
+		usageError("%v", err)
+	}
+	explicit := map[string]bool{}
+	flag.Visit(func(f *flag.Flag) { explicit[f.Name] = true })
+	if *delSpec != "" {
+		for _, name := range []string{"demo", "demo-dir", "size", "zip", "minimal", "queues", "depth", "cpus", "unprivileged", "cpuprofile", "memprofile"} {
+			if explicit[name] {
+				usageError("-del cannot be combined with -%s", name)
+			}
+		}
+		if *delSpec != "all" {
+			if _, err := strconv.ParseUint(*delSpec, 10, 32); err != nil {
+				usageError("invalid -del value %q (want a device ID or 'all')", *delSpec)
+			}
+		}
+	}
+
 	// Return before cleanup, profiling, device setup or signal handlers.
 	if *demo {
 		if err := runCompressionDemo(*demoDir); err != nil {
@@ -77,9 +122,23 @@ func main() {
 		return
 	}
 
+	if *minimal && ((explicit["queues"] && *numQueues != 1) || (explicit["depth"] && *queueDepth != 1)) {
+		usageError("-minimal cannot be combined with queue settings other than 1")
+	}
+	size, err := parseSize(*sizeStr)
+	if err != nil {
+		usageError("invalid size %q: %v", *sizeStr, err)
+	}
+	// Both backends round up to 64 KiB shards. Check the addition and the
+	// platform slice length before profiling or allocating either backend.
+	maxInt := int64(int(^uint(0) >> 1))
+	if size%512 != 0 || size > math.MaxInt64-(shardSize-1) || size > maxInt-(shardSize-1) {
+		usageError("-size must be a multiple of 512 and fit the backend's allocation arithmetic")
+	}
+
 	cpus, err := parseQueueCPUs(*cpuList)
 	if err != nil {
-		log.Fatal(err)
+		usageError("%v", err)
 	}
 	if *unpriv {
 		if err := checkUnprivilegedControl(); err != nil {
@@ -89,7 +148,7 @@ func main() {
 
 	// Start CPU profiling if requested
 	if *cpuprofile != "" {
-		f, err := os.Create(*cpuprofile)
+		f, err := createProfile(*cpuprofile)
 		if err != nil {
 			log.Fatalf("Could not create CPU profile: %v", err)
 		}
@@ -99,12 +158,6 @@ func main() {
 		}
 		defer pprof.StopCPUProfile()
 		log.Printf("CPU profiling enabled, will write to %s", *cpuprofile)
-	}
-
-	// Parse size
-	size, err := parseSize(*sizeStr)
-	if err != nil {
-		log.Fatalf("Invalid size '%s': %v", *sizeStr, err)
 	}
 
 	// Create the backend. Both are plain ublk.Backend implementations; the
@@ -152,7 +205,7 @@ func main() {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	device, err := ublk.CreateAndServe(ctx, params, options)
+	device, err := createAndServe(ctx, params, options)
 	if err != nil {
 		logger.Error("failed to create device", "error", err)
 		os.Exit(1)
@@ -272,7 +325,7 @@ func main() {
 
 	// Write memory profile if requested
 	if *memprofile != "" {
-		f, err := os.Create(*memprofile)
+		f, err := createProfile(*memprofile)
 		if err != nil {
 			logger.Error("could not create memory profile", "error", err)
 		} else {
@@ -300,12 +353,12 @@ func main() {
 // unloaded. spec is a single device ID or "all" to reap every registered device.
 func reapDevices(spec string) error {
 	if spec == "all" {
-		ids, err := ublk.ListDevices()
+		ids, err := listDevices()
 		if err != nil {
 			return err
 		}
 		for _, id := range ids {
-			if err := ublk.DeleteDevice(id); err != nil {
+			if err := deleteDevice(id); err != nil {
 				fmt.Printf("device %d: %v\n", id, err)
 			} else {
 				fmt.Printf("device %d: deleted\n", id)
@@ -318,7 +371,7 @@ func reapDevices(spec string) error {
 	if err != nil || id < 0 {
 		return fmt.Errorf("invalid -del value %q (want a device ID or 'all')", spec)
 	}
-	if err := ublk.DeleteDevice(uint32(id)); err != nil {
+	if err := deleteDevice(uint32(id)); err != nil {
 		return err
 	}
 	fmt.Printf("device %d: deleted\n", id)
@@ -350,6 +403,9 @@ func parseSize(s string) (int64, error) {
 		return 0, err
 	}
 
+	if num <= 0 || num > math.MaxInt64/multiplier {
+		return 0, fmt.Errorf("size must be positive and fit in int64 bytes")
+	}
 	return num * multiplier, nil
 }
 
