@@ -173,6 +173,30 @@ class ArchiveAudit(unittest.TestCase):
         self.assertIn("--- FAIL: TestCancelledAfterOwnership", result.stdout)
         self.assertIn("waits=0 retries=0 owners=1", result.stdout)
 
+    def test_real_receipt_handoff(self):
+        result = self.audit()
+        self.assertEqual(result.returncode, 0, result.stdout)
+        for name in ("cancelled_after_ownership", "cleanup_failure_retry"):
+            self.assertIn(f"--- PASS: TestCreationFailurePublicReceipt/{name} (", result.stdout)
+        self.assertIn("real CreationError passed through CreationFailure", result.stdout)
+        self.assertIn("deletes=2 devices=0 owners=0", result.stdout)
+
+    def test_creation_failure_handoff_skipped_rejected(self):
+        result = self.mutate_reporting(
+            "return reportCreationFailure(cleanupCtx, cause, creation.Cleanup)", "return cause")
+        for name in ("cancelled_after_ownership", "cleanup_failure_retry"):
+            self.assertIn(f"--- FAIL: TestCreationFailurePublicReceipt/{name} (", result.stdout)
+        self.assertIn("caller skipped pending receipt wait", result.stdout)
+
+    def test_public_receipt_handoff_unselected_rejected(self):
+        test = self.repo / "create_context_consumer_test.go"
+        test.write_text(test.read_text().replace("func TestCreationFailurePublicReceipt(", "func Unselected("))
+        self.commit()
+        result = self.audit(expected_exit="nonzero")
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertIn("[no tests to run]", result.stdout)
+        self.assertIn("copied consumer public receipt handoff failed or was not selected", result.stdout)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

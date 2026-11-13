@@ -75,3 +75,21 @@ with tempfile.TemporaryDirectory(prefix="ublk-creation-consumer-") as tmp:
     print(result.stdout, end="")
     if result.returncode or any(not re.search(r"^--- PASS: " + name + r" \(", result.stdout, re.M) for name in api_tests):
         raise SystemExit("archived public API fake tests failed or were not selected")
+    # Link the external test to the separate copied consumer, rather than the
+    # archived example package. Only the test bridge has transport-fake access;
+    # CreationFailure receives the real public CreationError and cleanup receipt.
+    caller_test = source / "create_context_consumer_test.go"
+    caller_test.write_text(caller_test.read_text().replace(
+        f'"{module}/examples/create-context"', '"example.com/creation-consumer"'))
+    with (source / "go.mod").open("a") as go_mod:
+        go_mod.write(f"\nrequire example.com/creation-consumer v0.0.0\n"
+                     f"replace example.com/creation-consumer => {consumer}\n")
+    result = subprocess.run(["go", "test", "-p", "2", "-mod=mod", "-count=1", "-run",
+                             "^TestCreationFailurePublicReceipt$", "-v", "."],
+                            cwd=source, env=env, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    print(result.stdout, end="")
+    caller_cases = ("TestCreationFailurePublicReceipt", "TestCreationFailurePublicReceipt/cancelled_after_ownership",
+                    "TestCreationFailurePublicReceipt/cleanup_failure_retry")
+    if result.returncode or any(not re.search(r"^\s*--- PASS: " + name + r" \(", result.stdout, re.M)
+                                for name in caller_cases):
+        raise SystemExit("copied consumer public receipt handoff failed or was not selected")
