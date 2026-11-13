@@ -298,10 +298,12 @@
     "reason": "Kernel Request callback excerpt requires an engine-owned request; constructing a detached Request is invalid. UNRUN."
   },
   "site/content/go-ublk/backends.md:6": {
+    "role": "declaration",
+    "compile": true,
+    "harness": "scripts/desk/fixtures/handler.go.tmpl",
+    "reason": "Compile-only device-free Handler method-set example; no engine request is executed.",
     "language": "go",
-    "sha256": "480d35a6ea563e7c9a0d25c54bff49f02d62d0c4dae4e71125ffc4625ea565f1",
-    "role": "kernel",
-    "reason": "Handler callback excerpt requires engine-owned Requests and a kernel device. UNRUN."
+    "sha256": "480d35a6ea563e7c9a0d25c54bff49f02d62d0c4dae4e71125ffc4625ea565f1"
   },
   "site/content/go-ublk/configuration.md:1": {
     "language": "go",
@@ -1247,5 +1249,12 @@
     "sha256": "1bf49530f943e1620c17176f78dd9d0c632119a26b205b67fbd8e0ab5c9dfd6a",
     "role": "illustration",
     "reason": "Historical guest crash log, not an executable command or fresh qualification."
+  },
+  "site/content/lib-ublk/compatibility.md:1": {
+    "language": "sh",
+    "sha256": "b72a6a5500ae3f647bc24123ad895b72ce90bf7d4bbd9456525316137bd8ece8",
+    "role": "run-shell",
+    "reason": "Device-free source/SDK map and complete documentation inventory audit; no source acquisition or measurements.",
+    "stdout": "PASS support map: two pinned repositories; release and measurements required-unrun; no parity claim\n"
   }
 }

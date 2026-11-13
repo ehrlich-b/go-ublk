@@ -15,6 +15,17 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[2]
 EXAMPLES = ['ublk-chown', 'ublk-loop', 'ublk-mem', 'ublk-snapshot']
 MANIFEST = 'scripts/desk/examples.json'
+SUPPORT_MAP = 'scripts/desk/fixtures/support-map.json'
+SUPPORT_PAGE = 'site/content/lib-ublk/compatibility.md'
+# Independently pinned documentation baselines, not the current checkout or a release.
+SUPPORT_HEADS = {
+    'go-ublk': '87eb1114999e2b76b5832f493ebec122b8a63645',
+    'lib-ublk': '6979ffb90f22aaf16d6d52b93adfdc48e5512d41',
+}
+SUPPORT_CONTRACTS = {
+    'go-ublk': ('backend.go', 'c87ffefd08c6b2b8d0e12fc11fceade25738800e78d710b035352dc5a126b689'),
+    'lib-ublk': ('src/ublk.h', '9194581b17981780a72b376e749401aa827f115522ff1b9cc546b7f6e2650ac9'),
+}
 
 
 def require(condition, message):
@@ -24,6 +35,57 @@ def require(condition, message):
 
 def sha(source):
     return hashlib.sha256(source.encode()).hexdigest()
+
+
+def support_table(data):
+    lines = [
+        '| Repository / source commit | SDK source commit / contract SHA-256 | Release and source support | Qualification | Measurement | Released SDK artifact |',
+        '| --- | --- | --- | --- | --- | --- |',
+    ]
+    for row in data['rows']:
+        url = row['url'] + '/-/blob/' + row['source_head'] + '/'
+        cells = [f"[{row['repo']}]({row['url']}/-/tree/{row['source_head']}) `{row['source_head']}`",
+                 f"`{row['sdk_head']}`; [{row['sdk_contract']}]({url}{row['sdk_contract']}) SHA-256 `{row['sdk_sha256']}`",
+                 row['release'] + '; ' + row['support']]
+        for kind in ('qualification', 'measurement', 'sdk_artifact'):
+            cell = row[kind]
+            cells.append(cell['date'] + ': ' + cell['status'])
+        lines.append('| ' + ' | '.join(cells) + ' |')
+    return '\n'.join(lines)
+
+
+def check_support_map(root):
+    """Keep source facts, missing release evidence and speed observations separate."""
+    data = json.loads((root / SUPPORT_MAP).read_text())
+    require(data['version'] == 1 and data['parity_claim'] is False, 'support map must make no parity claim')
+    require([r['repo'] for r in data['rows']] == list(SUPPORT_HEADS), 'support map needs both repositories')
+    for row in data['rows']:
+        head = SUPPORT_HEADS[row['repo']]
+        require(row['source_head'] == row['sdk_head'] == head, 'mixed source heads: ' + row['repo'])
+        require(row['url'] == 'https://gitlab.com/ehrlich-b/' + row['repo'], 'unexpected source repository')
+        require(re.fullmatch('[0-9a-f]{64}', row['sdk_sha256']), 'full SDK contract hash required')
+        require((row['sdk_contract'], row['sdk_sha256']) == SUPPORT_CONTRACTS[row['repo']],
+                'SDK contract differs from pinned source')
+        for kind in ('qualification', 'measurement', 'sdk_artifact'):
+            cell = row[kind]
+            require(cell['source_head'] == cell['sdk_head'] == head, 'mixed source heads: ' + kind)
+            require(re.fullmatch(r'\d{4}-\d{2}-\d{2}', cell['date']), 'dated support cell required')
+            require(not (cell['status'] == 'measured' and cell['synthetic'] is not False),
+                    'synthetic result labelled measured')
+            # No accepted same-head receipts ship with these baselines. Promotion
+            # requires a new audited baseline and independent evidence, not a label.
+            require(cell['status'] == 'required-unrun' and cell['evidence'] is None
+                    and cell['synthetic'] is False, 'same-head evidence required before promotion')
+        require('experimental' in row['release'] + row['support'], 'experimental status required')
+        if row['repo'] == 'lib-ublk':
+            require('copy-only' in row['support'], 'copy-only status required')
+    page = (root / SUPPORT_PAGE).read_text()
+    start, end = '<!-- support-map:start -->', '<!-- support-map:end -->'
+    require(page.count(start) == page.count(end) == 1, 'support table markers required')
+    require(page.split(start)[1].split(end)[0].strip() == support_table(data),
+            'support table differs from audited fixture')
+    require('No parity claim' in page, 'explicit no parity claim required')
+    return data
 
 
 def fences(root):
@@ -77,6 +139,8 @@ def inventory(root, manifest):
         seen.add(key)
     if seen != set(manifest):
         raise RuntimeError('stale example classifications: ' + ', '.join(sorted(set(manifest)-seen)))
+    if (root / SUPPORT_MAP).exists():
+        check_support_map(root)
     return rows
 
 
@@ -233,7 +297,7 @@ def check_lesson(root, runner, rows):
         'worked_trace': text.split('## A request trace you can explain', 1)[1].split('## Read, write, flush', 1)[0].strip(),
         'execution_evidence': [{k: row[k] for k in ('id', 'sha256', 'status', 'commands')}
                                for row in rows if row['id'].startswith('site/content/learn/walkthrough.md:')
-                               or row['id'] == 'site/content/go-ublk/backends.md:6'],
+                               or row['id'] == 'site/content/go-ublk/backends.md:7'],
         'protocol_trace': 'worked explanation; kernel steps UNRUN',
         'backend_trace': 'file and RAM harnesses execute write/read/flush with independent bytes',
         'walkthrough_examples': ['site/content/learn/walkthrough.md:' + str(i) for i in range(1, 5)]}, indent=2)+'\n')
@@ -242,9 +306,17 @@ def check_lesson(root, runner, rows):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--scope', choices=['full', 'go-ublk'], default='full')
-    parser.add_argument('--output', required=True)
+    parser.add_argument('--output')
+    parser.add_argument('--support-map-only', action='store_true',
+                        help='audit the pinned two-repository support map and fence inventory only')
     parser.add_argument('--hugo', default='hugo')
     args = parser.parse_args()
+    if args.support_map_only:
+        inventory(ROOT, json.loads((ROOT / MANIFEST).read_text()))
+        print('PASS support map: two pinned repositories; release and measurements required-unrun; no parity claim')
+        return
+    if not args.output:
+        parser.error('--output is required unless --support-map-only is used')
     output = Path(args.output).resolve()
     if output == ROOT or ROOT in output.parents:
         parser.error('output must be outside the source checkout')

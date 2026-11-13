@@ -3,6 +3,7 @@
 import importlib.util
 import contextlib
 import io
+import copy
 import json
 import os
 from pathlib import Path
@@ -124,6 +125,106 @@ class ScopeControls(unittest.TestCase):
         (self.root / 'example.md').write_text('```go\npackage main\n')
         with self.assertRaisesRegex(RuntimeError, 'unclosed code fence'):
             docs.inventory(self.root, {})
+
+    def support_fixture(self):
+        for name in (docs.SUPPORT_MAP, docs.SUPPORT_PAGE):
+            target = self.root / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text((ROOT / name).read_text())
+        manifest = json.loads((ROOT / docs.MANIFEST).read_text())
+        manifest = {k: v for k, v in manifest.items() if k.startswith(docs.SUPPORT_PAGE + ':')}
+        self.assertTrue(manifest, 'support-map fence selection must not be empty')
+        (self.root / 'examples.json').write_text(json.dumps(manifest, indent=2))
+        return json.loads((self.root / docs.SUPPORT_MAP).read_text()), manifest
+
+    def support_result(self, name, expected, action):
+        try:
+            action()
+            observed = 'PASS'
+        except RuntimeError as exc:
+            observed = str(exc)
+        (self.out / (name + '.json')).write_text(json.dumps(
+            dict(case=name, expected=expected, observed=observed), indent=2) + '\n')
+        print(f'{name}: expected={expected!r}; observed={observed!r}', flush=True)
+        self.assertEqual(observed, expected)
+
+    def test_support_map_two_repo_source_sdk_release_measurement(self):
+        data, manifest = self.support_fixture()
+        self.assertEqual(len(data['rows']), 2)
+        self.support_result('two-repo-map', 'PASS', lambda: docs.inventory(self.root, manifest))
+        # Audit all existing fences too; no inventory assertion is relaxed.
+        self.assertTrue(docs.inventory(ROOT, json.loads((ROOT / docs.MANIFEST).read_text())))
+        row = docs.inventory(ROOT, json.loads((ROOT / docs.MANIFEST).read_text()))
+        selected = [r for r in row if r['id'].startswith(docs.SUPPORT_PAGE + ':')]
+        self.assertEqual(len(selected), 1)
+        docs.execute_example(selected[0], self.runner)
+
+    def test_support_map_missing_classification(self):
+        data, manifest = self.support_fixture()
+        manifest.clear()
+        (self.root / 'examples.json').write_text(json.dumps(manifest))
+        self.support_result('missing-classification', 'unclassified code fence: ' + docs.SUPPORT_PAGE + ':1',
+                            lambda: docs.inventory(self.root, manifest))
+
+    def test_support_map_mixed_source_heads(self):
+        data, manifest = self.support_fixture()
+        original = copy.deepcopy(data)
+        for repo in range(2):
+            for kind in ('sdk_head', 'qualification', 'measurement', 'sdk_artifact'):
+                with self.subTest(repo=repo, kind=kind):
+                    data = copy.deepcopy(original)
+                    if kind == 'sdk_head':
+                        data['rows'][repo][kind] = 'f' * 40
+                        suffix = data['rows'][repo]['repo']
+                    else:
+                        data['rows'][repo][kind]['source_head'] = 'f' * 40
+                        suffix = kind
+                    (self.root / docs.SUPPORT_MAP).write_text(json.dumps(data, indent=2))
+                    name = f'mixed-head-{repo}-{kind}'
+                    # Retain every mutant, including mutations rejected before rendering.
+                    (self.out / (name + '-input.json')).write_text(json.dumps(data, indent=2))
+                    self.support_result(name, 'mixed source heads: ' + suffix,
+                                        lambda: docs.inventory(self.root, manifest))
+
+    def test_support_map_synthetic_labelled_measured(self):
+        data, manifest = self.support_fixture()
+        for row in data['rows']:
+            with self.subTest(repo=row['repo']):
+                row['measurement'].update(status='measured', synthetic=True)
+                (self.root / docs.SUPPORT_MAP).write_text(json.dumps(data, indent=2))
+                (self.out / ('synthetic-measured-' + row['repo'] + '-input.json')).write_text(json.dumps(data, indent=2))
+                self.support_result('synthetic-measured-' + row['repo'], 'synthetic result labelled measured',
+                                    lambda: docs.inventory(self.root, manifest))
+                row['measurement'].update(status='required-unrun', synthetic=False)
+
+    def test_support_map_table_drift(self):
+        data, manifest = self.support_fixture()
+        page = self.root / docs.SUPPORT_PAGE
+        page.write_text(page.read_text().replace('2026-11-13: required-unrun', '2026-11-13: measured', 1))
+        self.support_result('table-drift', 'support table differs from audited fixture',
+                            lambda: docs.inventory(self.root, manifest))
+
+    def test_support_map_local_docs_fixture(self):
+        data, manifest = self.support_fixture()
+        docs.inventory(self.root, manifest)
+        site = self.root / 'site'
+        (site / 'layouts/_default').mkdir(parents=True)
+        (site / 'hugo.toml').write_text('baseURL = "/"\ndisableKinds = ["taxonomy", "term", "RSS", "sitemap"]\n')
+        (site / 'layouts/_default/baseof.html').write_text('<html><body>{{ block "main" . }}{{ end }}</body></html>')
+        (site / 'layouts/_default/single.html').write_text('{{ define "main" }}{{ .Content }}{{ end }}')
+        (site / 'layouts/_default/list.html').write_text('{{ define "main" }}{{ .Content }}{{ end }}')
+        (site / 'layouts/index.html').write_text('<html><body>Offline support fixture</body></html>')
+        # Only local stubs for the two existing internal links, never production.
+        for path in ('reference/benchmarks', 'lib-ublk/benchmarks'):
+            target = site / 'content' / (path + '.md')
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text('---\ntitle: Fixture link target\n---\nLocal link target only.\n')
+        docs.build_site(self.runner, os.environ.get('HUGO', 'hugo'), site, self.out / 'support-site')
+        html = (self.out / 'support-site/lib-ublk/compatibility/index.html').read_text()
+        for row in data['rows']:
+            self.assertIn(row['source_head'], html)
+            self.assertIn(row['sdk_sha256'], html)
+        self.assertIn('No parity claim', html)
 
 
 class SystemdOrdering(unittest.TestCase):

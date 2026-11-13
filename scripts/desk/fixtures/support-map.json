@@ -1,0 +1,74 @@
+{
+  "version": 1,
+  "parity_claim": false,
+  "rows": [
+    {
+      "repo": "go-ublk",
+      "url": "https://gitlab.com/ehrlich-b/go-ublk",
+      "source_head": "87eb1114999e2b76b5832f493ebec122b8a63645",
+      "sdk_head": "87eb1114999e2b76b5832f493ebec122b8a63645",
+      "sdk_contract": "backend.go",
+      "sdk_sha256": "c87ffefd08c6b2b8d0e12fc11fceade25738800e78d710b035352dc5a126b689",
+      "release": "Private candidate; release HOLD",
+      "support": "Pure Go; experimental storage examples",
+      "qualification": {
+        "date": "2026-11-13",
+        "source_head": "87eb1114999e2b76b5832f493ebec122b8a63645",
+        "sdk_head": "87eb1114999e2b76b5832f493ebec122b8a63645",
+        "status": "required-unrun",
+        "synthetic": false,
+        "evidence": null
+      },
+      "measurement": {
+        "date": "2026-11-13",
+        "source_head": "87eb1114999e2b76b5832f493ebec122b8a63645",
+        "sdk_head": "87eb1114999e2b76b5832f493ebec122b8a63645",
+        "status": "required-unrun",
+        "synthetic": false,
+        "evidence": null
+      },
+      "sdk_artifact": {
+        "date": "2026-11-13",
+        "source_head": "87eb1114999e2b76b5832f493ebec122b8a63645",
+        "sdk_head": "87eb1114999e2b76b5832f493ebec122b8a63645",
+        "status": "required-unrun",
+        "synthetic": false,
+        "evidence": null
+      }
+    },
+    {
+      "repo": "lib-ublk",
+      "url": "https://gitlab.com/ehrlich-b/lib-ublk",
+      "source_head": "6979ffb90f22aaf16d6d52b93adfdc48e5512d41",
+      "sdk_head": "6979ffb90f22aaf16d6d52b93adfdc48e5512d41",
+      "sdk_contract": "src/ublk.h",
+      "sdk_sha256": "9194581b17981780a72b376e749401aa827f115522ff1b9cc546b7f6e2650ac9",
+      "release": "ABI 0.2 experimental; release HOLD",
+      "support": "Privileged copy-only; no zero-copy support",
+      "qualification": {
+        "date": "2026-11-13",
+        "source_head": "6979ffb90f22aaf16d6d52b93adfdc48e5512d41",
+        "sdk_head": "6979ffb90f22aaf16d6d52b93adfdc48e5512d41",
+        "status": "required-unrun",
+        "synthetic": false,
+        "evidence": null
+      },
+      "measurement": {
+        "date": "2026-11-13",
+        "source_head": "6979ffb90f22aaf16d6d52b93adfdc48e5512d41",
+        "sdk_head": "6979ffb90f22aaf16d6d52b93adfdc48e5512d41",
+        "status": "required-unrun",
+        "synthetic": false,
+        "evidence": null
+      },
+      "sdk_artifact": {
+        "date": "2026-11-13",
+        "source_head": "6979ffb90f22aaf16d6d52b93adfdc48e5512d41",
+        "sdk_head": "6979ffb90f22aaf16d6d52b93adfdc48e5512d41",
+        "status": "required-unrun",
+        "synthetic": false,
+        "evidence": null
+      }
+    }
+  ]
+}
