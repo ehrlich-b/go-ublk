@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Offline negative controls using the real inventory, compiler, oracle and link checker."""
 import importlib.util
+import contextlib
+import io
 import json
 import os
 from pathlib import Path
@@ -173,6 +175,19 @@ class SystemdOrdering(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, 'empty test selection'):
             selected_cases(unittest.TestSuite())
 
+    def test_scope_control_discovery_selection(self):
+        loader = unittest.TestLoader()
+        loader.testNamePatterns = ['*ScopeControls.test_unclassified_fence']
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            suite = loader.loadTestsFromModule(sys.modules[__name__])
+        self.assertEqual(loader.errors, [])
+        expected = __name__ + '.ScopeControls.test_unclassified_fence'
+        self.assertEqual(selected_cases(suite), [expected])
+        self.assertIn('SELECTED_CASE ' + expected, output.getvalue())
+        with self.assertRaisesRegex(RuntimeError, '^empty test selection$'):
+            load_tests(loader, unittest.TestSuite(), None)
+
     def mount_sources(self, assignments, filename=systemd_order.SERVICE_FILE):
         sources = systemd_order.read_sources(ROOT)
         self.assertEqual(sources[filename].count('[Unit]\n'), 1)
@@ -319,8 +334,6 @@ def selected_cases(suite):
 
 def load_tests(loader, tests, pattern):
     cases = selected_cases(tests)
-    if not any('.SystemdOrdering.' in name for name in cases):
-        raise RuntimeError('empty test selection for SystemdOrdering')
     print(f'SELECTED {len(cases)} cases', flush=True)
     for name in cases:
         print('SELECTED_CASE ' + name, flush=True)
