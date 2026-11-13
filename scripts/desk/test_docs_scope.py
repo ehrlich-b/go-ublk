@@ -4,10 +4,13 @@ import importlib.util
 import contextlib
 import io
 import copy
+import hashlib
 import json
 import os
 from pathlib import Path
 import tempfile
+import tarfile
+import shutil
 import sys
 import subprocess
 import unittest
@@ -25,13 +28,38 @@ spec.loader.exec_module(docs)
 class ScopeControls(unittest.TestCase):
     def setUp(self):
         # Retain failures, sources and logs outside the checkout for diagnosis.
-        base = Path(os.environ.get('DOCS_TEST_OUT', tempfile.gettempdir()))
+        evidence = ROOT.parent / 'evidence'
+        default = evidence / 'docs-controls' if evidence.is_dir() else Path(tempfile.gettempdir())
+        base = Path(os.environ.get('DOCS_TEST_OUT', default))
         base.mkdir(parents=True, exist_ok=True)
         self.out = Path(tempfile.mkdtemp(prefix='control-', dir=base))
         self.root = self.out / 'input'
         self.root.mkdir()
         self.runner = docs.Runner(ROOT, self.out)
         (self.out / 'snippets').mkdir()
+
+    def hugo(self):
+        """Use a supplied tool or the offline archive retained beside the checkout."""
+        supplied = os.environ.get('HUGO')
+        if supplied:
+            return supplied
+        installed = shutil.which('hugo')
+        if installed:
+            return installed
+        lock = json.loads((ROOT / 'scripts/desk/toolchain.json').read_text())
+        archive = ROOT.parent / 'evidence' / f"hugo_{lock['hugo']}_linux-amd64.tar.gz"
+        docs.require(archive.is_file(), 'pinned Hugo required: set HUGO or retain ' + str(archive))
+        docs.require(hashlib.sha256(archive.read_bytes()).hexdigest() == lock['hugo_archive_sha256'],
+                     'Hugo archive checksum differs')
+        target = self.out / 'hugo'
+        with tarfile.open(archive) as stream:
+            member = stream.getmember('hugo')
+            docs.require(member.isfile(), 'Hugo must be a regular archive member')
+            target.write_bytes(stream.extractfile(member).read())
+        target.chmod(0o755)
+        self.addCleanup(target.unlink)
+        self.runner.run([target, 'version'])
+        return str(target)
 
     def example(self, source, expected):
         (self.root / 'example.md').write_text('```go\n'+source+'```\n')
@@ -101,7 +129,7 @@ class ScopeControls(unittest.TestCase):
         (site / 'content/_index.md').write_text('---\ntitle: Control\n---\n')
         template = site / 'layouts/index.html'
         template.write_text('<html><body><a href="/">present</a></body></html>')
-        hugo = os.environ.get('HUGO', 'hugo')
+        hugo = self.hugo()
         docs.build_site(self.runner, hugo, site, self.out / 'good-site')
         template.write_text('<html><body><a href="/missing/">missing</a></body></html>')
         with self.assertRaisesRegex(RuntimeError, 'command exited 1'):
@@ -166,6 +194,12 @@ class ScopeControls(unittest.TestCase):
         self.support_result('missing-classification', 'unclassified code fence: ' + docs.SUPPORT_PAGE + ':1',
                             lambda: docs.inventory(self.root, manifest))
 
+    def test_support_map_missing_fixture(self):
+        data, manifest = self.support_fixture()
+        (self.root / docs.SUPPORT_MAP).unlink()
+        self.support_result('missing-fixture', 'support map fixture required: ' + docs.SUPPORT_MAP,
+                            lambda: docs.inventory(self.root, manifest))
+
     def test_support_map_mixed_source_heads(self):
         data, manifest = self.support_fixture()
         original = copy.deepcopy(data)
@@ -219,7 +253,7 @@ class ScopeControls(unittest.TestCase):
             target = site / 'content' / (path + '.md')
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text('---\ntitle: Fixture link target\n---\nLocal link target only.\n')
-        docs.build_site(self.runner, os.environ.get('HUGO', 'hugo'), site, self.out / 'support-site')
+        docs.build_site(self.runner, self.hugo(), site, self.out / 'support-site')
         html = (self.out / 'support-site/lib-ublk/compatibility/index.html').read_text()
         for row in data['rows']:
             self.assertIn(row['source_head'], html)

@@ -139,7 +139,8 @@ def inventory(root, manifest):
         seen.add(key)
     if seen != set(manifest):
         raise RuntimeError('stale example classifications: ' + ', '.join(sorted(set(manifest)-seen)))
-    if (root / SUPPORT_MAP).exists():
+    if (root / SUPPORT_PAGE).exists() or (root / SUPPORT_MAP).exists():
+        require((root / SUPPORT_MAP).is_file(), 'support map fixture required: ' + SUPPORT_MAP)
         check_support_map(root)
     return rows
 
