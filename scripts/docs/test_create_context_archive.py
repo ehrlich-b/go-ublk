@@ -3,6 +3,7 @@
 import io
 import os
 from pathlib import Path
+import re
 import subprocess
 import tarfile
 import tempfile
@@ -108,6 +109,25 @@ class ArchiveAudit(unittest.TestCase):
         result = self.audit(expected_exit="nonzero")
         self.assertNotEqual(result.returncode, 0, result.stdout)
         self.assertIn("required consumer case failed or was not selected: TestCleanupFailureRetry", result.stdout)
+
+    def test_all_consumer_cases_unselected_rejected(self):
+        test = self.repo / "examples/create-context/consumer_test.go"
+        test.write_text(re.sub(r"func Test", "func Unselected", test.read_text()))
+        self.commit()
+        result = self.audit(expected_exit="nonzero")
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertIn("[no tests to run]", result.stdout)
+        self.assertIn("consumer preflight failed or was not selected", result.stdout)
+
+    def test_all_archived_api_cases_unselected_rejected(self):
+        for name in ("create_context_transport_test.go", "create_cleanup_integration_test.go"):
+            test = self.repo / name
+            test.write_text(re.sub(r"func Test", "func Unselected", test.read_text()))
+        self.commit()
+        result = self.audit(expected_exit="nonzero")
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertIn("[no tests to run]", result.stdout)
+        self.assertIn("archived public API fake tests failed or were not selected", result.stdout)
 
     def mutate_reporting(self, before, after):
         # Keep the excerpt equality check satisfied so execution must catch the
