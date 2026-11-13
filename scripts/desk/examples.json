@@ -1078,7 +1078,7 @@
   "README.md:5": {
     "role": "illustration",
     "reason": "Creation and cleanup excerpt is verified by the external consumer; device serving is unrun.",
-    "sha256": "fde431b13533c84bc87050f05c62360f45efe3ac653a30a6a496416217fa08cf",
+    "sha256": "d23967be80c5c5c8cd2e68dd67d8cf9e0714915ae327ad20fe98f75f522232c9",
     "language": "go"
   },
   "site/content/lib-ublk/installation.md:1": {
