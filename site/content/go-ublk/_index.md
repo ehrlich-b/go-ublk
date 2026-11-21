@@ -13,7 +13,7 @@ Try the device-free [snapshot quick start](https://gitlab.com/ehrlich-b/go-ublk#
 
 From your application's Go module directory, add the public dependency:
 
-**Planned v0.3.0 install.** Available after the vanity metadata and tag are published; public module resolution is not exercised by the offline check.
+**v0.3.0 is tagged publicly on [GitLab](https://gitlab.com/ehrlich-b/go-ublk/-/tags/v0.3.0)**. The tag and direct public module resolution were checked on 2026-11-14; the offline check below exercises a local checkout separately.
 
 ```sh
 go get ublk.ehrlich.dev/go-ublk@v0.3.0
@@ -48,7 +48,7 @@ It is written entirely in Go. The io_uring setup, the submission and completion 
 **It is a library.** The deliverable is the public API; storage backends belong to the program that imports it. The two programs in [`examples/`](https://gitlab.com/ehrlich-b/go-ublk/-/tree/main/examples), a RAM disk and a losetup-style file exporter, exist to prove that contract and use nothing outside the public API.
 
 > [!NOTE]
-> go-ublk v0.2.0 implements the whole ublk kernel interface as of Linux 7.3-rc5 and is tested by a real-kernel conformance suite under many kernels — see [Testing and compatibility](/go-ublk/testing/) and the [compatibility matrix](/reference/matrix/). It is pre-1.0, so the API may still change. Read [Deployment](/go-ublk/deployment/) before running it under a filesystem that matters.
+> Kernel feature support, a published tag and real-kernel qualification are separate facts. The [compatibility matrix](/reference/matrix/) records historical source revisions; it does not qualify every later commit. See [release boundaries](/go-ublk/releases/) and [Testing and compatibility](/go-ublk/testing/). The API is pre-1.0 and may still change. Read [Deployment](/go-ublk/deployment/) before running it under a filesystem that matters.
 
 ## Start with the source edition
 

@@ -56,8 +56,5 @@ needs exact source and SDK hashes, host/kernel and workload details, matching
 semantics, raw results and correctness receipts. Missing evidence stays
 required-unrun; it is neither a zero result nor an unsupported feature.
 
-For an offline inventory audit from the go-ublk checkout (no kernel operations):
-
-```sh
-nice -n 10 python3 -B scripts/desk/docs-check.py --support-map-only
-```
+For a device-free inventory audit from the go-ublk checkout, follow the
+[Go support-map audit instructions](/go-ublk/performance/#audit-the-support-map).

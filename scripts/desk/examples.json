@@ -235,19 +235,6 @@
       "3 changed blocks"
     ]
   },
-  "site/content/_index.md:1": {
-    "language": "go",
-    "sha256": "d02d5a6ababbcee59c2c0fcbb1e34528065e856e0b3b96ef68b9caad7aacfe3e",
-    "role": "kernel",
-    "reason": "Complete server creates a kernel device; compile only, main is UNRUN.",
-    "compile": true
-  },
-  "site/content/_index.md:2": {
-    "language": "sh",
-    "sha256": "b6b5dd8ed4b2c8f71bbda7c3682c99047ba1d98245fb75aefcb32dc54454d9ce",
-    "role": "guest",
-    "reason": "Guest/kernel operational recipe (may mix build and VM commands); UNRUN, no syntax check counts as execution."
-  },
   "site/content/go-ublk/_index.md:1": {
     "role": "network",
     "reason": "Public network installation/source acquisition; UNRUN by the offline check.",
@@ -1250,7 +1237,7 @@
     "role": "illustration",
     "reason": "Historical guest crash log, not an executable command or fresh qualification."
   },
-  "site/content/lib-ublk/compatibility.md:1": {
+  "site/content/go-ublk/performance.md:1": {
     "language": "sh",
     "sha256": "b72a6a5500ae3f647bc24123ad895b72ce90bf7d4bbd9456525316137bd8ece8",
     "role": "run-shell",

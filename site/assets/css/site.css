@@ -691,3 +691,6 @@ h2 .badge, h3 .badge { margin-left: 0.5rem; }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
 }
+
+/* Keep the library names intact in the homepage comparison. */
+.ublk-overview td:first-child { white-space: nowrap; }

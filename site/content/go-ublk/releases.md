@@ -7,8 +7,9 @@ weight: 90
 
 go-ublk is pre-1.0. Source and release tags are on
 [GitLab](https://gitlab.com/ehrlich-b/go-ublk/-/tags). Current source uses the
-module path `ublk.ehrlich.dev/go-ublk`; its first planned tag is **v0.3.0**.
-That install becomes available after the vanity metadata and tag are published.
+module path `ublk.ehrlich.dev/go-ublk`; its first published tag is **v0.3.0**.
+The public tag metadata and direct Go module resolution were checked on
+**2026-11-14**. Neither check establishes kernel qualification.
 v0.1.0 and v0.2.0 retain their original GitHub module path; they are not
 releases of the new vanity module. A module-path change requires updating
 application imports together, rather than using `replace` to mix both paths.
@@ -28,9 +29,23 @@ below outstanding and cannot approve a release or establish power-loss durabilit
 1. **`make release-check`** — formatting, `go vet`, unit tests, the race detector, and a longer fuzzing pass over the UAPI decoders and the queue engine.
 2. **The kernel matrix** — `ublk-suite` booted under every kernel in [`test/matrix`](https://gitlab.com/ehrlich-b/go-ublk/-/tree/main/test/matrix): mainline 6.0–7.3-rc and the current kernels of the major distributions. A release requires every test to pass on every kernel that has ublk, except failures traced to a documented kernel bug. The results for the tagged commit are committed as `site/data/matrix.json` and published on the [compatibility matrix](/reference/matrix/).
 3. **Recovery under systemd** — the shipped units, a mounted filesystem, a verifying writer, a crash and an upgrade handoff, zero I/O errors.
-4. The tag is cut. Pushing it runs the CI checks again on the tagged commit and publishes the GitHub release, whose body is this page's section for that version (`scripts/release-notes.sh vX.Y.Z`); a tag without a changelog section fails.
+4. Publish the tag on GitLab and verify its exact commit and public availability. Check public module resolution separately. Offline staging and historical CI configuration do not prove publication or replace the kernel gates above.
 
 Bug fixes that affect data integrity or teardown are listed first in a release's notes.
+
+## v0.3.0 (tag published 2026-11-01)
+
+The [public tag](https://gitlab.com/ehrlich-b/go-ublk/-/tags/v0.3.0) resolves to
+[`3cc01064d4b0a8a13387f2a9920e41cb2c9faf9c`](https://gitlab.com/ehrlich-b/go-ublk/-/commit/3cc01064d4b0a8a13387f2a9920e41cb2c9faf9c).
+It uses the vanity module path `ublk.ehrlich.dev/go-ublk` and GitLab source.
+Update application imports together when moving from the older GitHub module.
+
+This site also documents later source work. Its current Go documentation base is
+`bb376b34807fe42e209651daee5ce555790054a5`, which is distinct from the tag.
+The historical v0.2.0 matrix below and October performance report do not establish
+same-head qualification or performance for v0.3.0 or later source. See the
+[source support map](/lib-ublk/compatibility/#two-repository-support-map) for the
+dated evidence boundary; required-unrun cells remain outstanding.
 
 ## v0.2.0 (2026-10-04)
 

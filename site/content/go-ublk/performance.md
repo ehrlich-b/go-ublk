@@ -61,3 +61,12 @@ requires a separate crash/power-loss experiment with an independent witness.
 The [offline walkthrough](/learn/walkthrough/) intentionally proves none of those
 real-device properties. The same evidence discipline applies to
 [lib-ublk](/lib-ublk/benchmarks/), the universal ublk library with an experimental ABI 0.2.
+
+## Audit the support map
+
+From the go-ublk checkout, audit the [two-repository source support map](/lib-ublk/compatibility/#two-repository-support-map)
+and documentation inventory without kernel operations or measurements:
+
+```sh
+nice -n 10 python3 -B scripts/desk/docs-check.py --support-map-only
+```

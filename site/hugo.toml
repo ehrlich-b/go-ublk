@@ -10,8 +10,8 @@ timeout = "60s"
   min = "0.134.0"
 
 [params]
-  tagline = "Userspace block devices, with a Go library and a universal ublk library"
-  description = "How Linux ublk userspace block devices work, from the control plane to zero copy, and the documentation for go-ublk, a pure-Go ublk library."
+  tagline = "Linux ublk mechanics and library documentation"
+  description = "Learn Linux userspace block devices, then choose go-ublk, a pure Go library, or lib-ublk, a Zig engine with a C ABI and seven language entrypoints."
   author = "Bryan Ehrlich"
   authorURL = "https://gitlab.com/ehrlich-b"
   repo = "https://gitlab.com/ehrlich-b/go-ublk"

@@ -1,106 +1,78 @@
 ---
-title: "ublk"
-description: "How Linux ublk userspace block devices work, from the control plane to zero copy, and the documentation for go-ublk, a pure-Go ublk library."
-heroTitle: "Userspace block devices, with a Go library and a universal ublk library"
-heroLede: "**go-ublk** is a pure Go ublk library with no cgo. **lib-ublk** is the universal ublk library, with one experimental C ABI callable from any language."
-heroLinks:
-  - label: "Learn how ublk works"
-    url: "/guide/"
-    primary: true
-  - label: "Get started with go-ublk"
-    url: "/go-ublk/getting-started/"
-  - label: "Source on GitLab"
-    url: "https://gitlab.com/ehrlich-b/go-ublk"
-  - label: "UAPI reference"
-    url: "/reference/uapi/"
+title: "ublk: Linux block devices in userspace"
+description: "Learn Linux userspace block devices, then choose a pure Go library or a Zig engine with a C ABI and seven language entrypoints."
 ---
 
-<div class="cards">
-<a class="card" href="/guide/">
-<p class="card-title">The ublk guide</p>
-<p>Architecture, every control command, the FETCH and COMMIT data plane, copy modes and zero copy, batch I/O, user recovery, and which kernel added what. Language-agnostic.</p>
-</a>
-<a class="card" href="/go-ublk/">
-<p class="card-title">go-ublk</p>
-<p>Implement a small <code>Backend</code> interface shaped like <code>io.ReaderAt</code> and <code>io.WriterAt</code> — or a raw request <code>Handler</code> — and get a <code>/dev/ublkbN</code>. The library handles io_uring, the kernel protocol, recovery and the device lifecycle.</p>
-</a>
-<a class="card" href="/lib-ublk/">
-<p class="card-title">lib-ublk</p>
-<p>The universal ublk library offers one experimental C ABI through ublk.h, with bindings for C++, Rust, Go (cgo), Python and Zig.</p>
-</a>
-<a class="card" href="/reference/benchmarks/">
-<p class="card-title">Benchmarks</p>
-<p>Explore the historical October 2026 ublk overhead ladder and its evidence.</p>
-</a>
-<a class="card" href="/reference/">
-<p class="card-title">Reference</p>
-<p>The full kernel UAPI surface with the release that introduced each item and its go-ublk status, plus a compatibility matrix of test runs per kernel.</p>
-</a>
-</div>
+A block device accepts reads and writes at numbered sectors. A filesystem can use
+that device to store files and directories. With **ublk**, the Linux driver exposes
+`/dev/ublkbN`, while a userspace process implements the storage behind it.
 
-<div class="prose-narrow">
+## How ublk works
 
-## How it fits together
+There are two interfaces: the **control plane** manages the device, and the
+**data plane** carries I/O requests between the kernel and the server.
 
-An application reads and writes `/dev/ublkbN` like any disk. The kernel's `ublk_drv` turns each block request into a small descriptor and completes an io_uring command that your server left waiting. Your server does the I/O however it likes (a file, a network protocol, compressed RAM, an object store), then commits the result with the next io_uring command, which also re-arms the slot. There is no socket protocol, no SCSI emulation, and no context switch per request beyond io_uring's own batching. The [architecture chapter](/guide/architecture/) walks one request through the whole path.
+### Create and start a device
 
-## Quick start with go-ublk
+The server sends commands to `/dev/ublk-control` to add a device and negotiate
+queue count, queue depth and request-buffer limits. It sets device parameters,
+including capacity and logical block size, prepares its I/O queues, then starts
+the device. The kernel exposes `/dev/ublkbN` for applications and filesystems.
+Stopping the device ends I/O; deleting it releases the device identity.
 
-A complete block device that discards writes and reads zeros. Implement five methods and hand the backend to `CreateAndServe`:
+### Follow one request
 
-**Unrun kernel/guest example.** Requires a disposable guest; the offline check never executes it.
+In the traditional per-request protocol, each in-flight request occupies a slot
+identified by a **queue ID and tag**:
 
-```go
-package main
+1. An application issues a read or write to `/dev/ublkbN`. The block layer queues it.
+2. The driver writes the operation, sector offset, length and buffer information
+   into a shared descriptor. It completes an `io_uring` fetch command that the
+   server left waiting on `/dev/ublkcN`.
+3. The server reads the descriptor and handles the operation against its backend:
+   for example, a file or an in-memory byte array.
+4. The server submits `COMMIT_AND_FETCH_REQ` with the result. The driver completes
+   the block request and arms the slot for another request.
 
-import (
-	"context"
-	"os/signal"
-	"syscall"
+On the copy path, WRITE bytes move into the server buffer before handling;
+READ bytes move back when the result is committed. Zero-copy and batch modes
+have different buffer and command rules; they depend on negotiated features.
 
-	"ublk.ehrlich.dev/go-ublk"
-)
+A successful write completion does not by itself promise durable storage.
+The backend must honor the flush and FUA guarantees it advertises, keep request
+buffers valid while in use, and finish outstanding work before releasing resources.
 
-type null struct{ size int64 }
+Continue with [one request, end to end](/learn/one-request/), the
+[architecture chapter](/guide/architecture/) and the [control and data plane guide](/guide/).
+The upstream [Linux ublk documentation](https://docs.kernel.org/block/ublk.html)
+describes the kernel interfaces. Kernel feature availability and library support
+are separate questions; consult the [UAPI reference](/reference/uapi/) and
+[compatibility evidence](/reference/matrix/).
 
-func (n null) ReadAt(p []byte, off int64) (int, error)  { clear(p); return len(p), nil }
-func (n null) WriteAt(p []byte, off int64) (int, error) { return len(p), nil }
-func (n null) Size() int64                              { return n.size }
-func (n null) Flush() error                             { return nil }
-func (n null) Close() error                             { return nil }
+## Our libraries
 
-func main() {
-	// Serve until a signal; cancelling the context stops the device gracefully.
-	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP)
-	defer stop()
-	dev, err := ublk.CreateAndServe(ctx, ublk.DefaultParams(null{1 << 30}), nil)
-	if err != nil {
-		panic(err)
-	}
-	<-dev.Done()
-	dev.Close() // delete the device
-}
-```
+These libraries implement the userspace side of the ublk protocol. Your backend
+supplies the storage behavior.
 
-**Unrun kernel/guest example.** Requires a disposable guest; the offline check never executes it.
+| Library | Application interface | Start here |
+| --- | --- | --- |
+| **go-ublk** | Pure Go, without cgo or liburing. Implement a `Backend` with read, write, size, flush and close methods, or handle raw requests with `Handler`. | [Documentation](/go-ublk/), [getting started](/go-ublk/getting-started/), [source](https://gitlab.com/ehrlich-b/go-ublk) |
+| **lib-ublk** | A Zig core with an experimental C ABI through `ublk.h` and entrypoints for C, C++, Rust, Go (cgo), Python, Zig and lang. | [Documentation](/lib-ublk/), [installation and RAM example](/lib-ublk/installation/), [contracts](/lib-ublk/contracts/) |
 
-```sh
-sudo modprobe ublk_drv
-go build -o nulldisk . && sudo ./nulldisk &
-sudo mkfs.ext4 /dev/ublkb0 && sudo mount /dev/ublkb0 /mnt
-```
+Read [choosing a library](/learn/choose/) for alternatives and tradeoffs.
 
-[Getting started](/go-ublk/getting-started/) covers requirements, the two example servers, and how to clean up a device left behind by a killed process.
+**go-ublk v0.3.0 is tagged on [GitLab](https://gitlab.com/ehrlich-b/go-ublk/-/tags/v0.3.0)** under the module path `ublk.ehrlich.dev/go-ublk`. The tag identifies `3cc01064d4b0a8a13387f2a9920e41cb2c9faf9c`. See the [release boundaries](/go-ublk/releases/) and [ownership contracts](/go-ublk/contracts/).
 
-## Status
+**lib-ublk uses an experimental, privileged copy-only ABI.** Its source is private, and the installation lesson remains pinned to [the documented source](/lib-ublk/installation/). A complete SDK and new guest results for the same candidate are still required. Read [compatibility and qualification](/lib-ublk/compatibility/) before choosing it.
 
-**go-ublk v0.2.0 implements the whole kernel interface as of Linux 7.3-rc5** — every control command, feature and parameter block, from user recovery and zero copy to batch I/O, zoned devices and integrity metadata — and is tested on real kernels:
+The [October 10 benchmark report](/reference/benchmarks/) and
+[kernel compatibility matrix](/reference/matrix/) record historical results
+for their original revisions and dates.
 
-- A real-kernel conformance suite (data integrity across queue and block-size combinations, filesystems, every feature, crash recovery, live upgrade handoffs, teardown under load, chaos) runs under dozens of mainline and distribution kernels; see the [compatibility matrix](/reference/matrix/).
-- The queue engine is unit-tested and fuzzed against a model of the kernel driver.
-- User recovery keeps a device — and the filesystem mounted on it — across a server crash or upgrade, verified under systemd with a verifying writer and zero I/O errors.
-- Kernel bugs found along the way, and the ones that bite ublk servers in general, are tracked in [known kernel bugs](/guide/kernel-bugs/).
+## Continue reading
 
-It is pre-1.0: the API can still change between minor releases. See [Releases](/go-ublk/releases/) and the [roadmap](/go-ublk/roadmap/).
-
-</div>
+- [Learn how ublk works](/learn/): follow the request flow, then choose a library.
+- [Offline walkthrough](/learn/walkthrough/): work through the existing file, compression and snapshot examples without creating a block device.
+- [Protocol guide](/guide/): device lifecycle, I/O commands, buffer modes and feature negotiation.
+- [Reference](/reference/): kernel UAPI, compatibility evidence and historical benchmarks.
+- [Validation coverage](/learn/validation/): what the documentation checks establish and which device exercises remain unrun.

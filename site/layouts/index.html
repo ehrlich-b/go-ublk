@@ -1,18 +1,36 @@
-{{ define "bodyclass" }}home{{ end }}
 {{ define "main" }}
-<main id="main" class="home-main">
-  <section class="hero">
-    <p class="eyebrow">Linux userspace block devices</p>
-    <h1>{{ .Params.heroTitle | default site.Title }}</h1>
-    <p class="hero-lede">{{ .Params.heroLede | markdownify }}</p>
-    <p class="hero-actions">
-      {{- range .Params.heroLinks }}
-      <a class="button{{ if .primary }} primary{{ end }}" href="{{ .url | relURL }}">{{ .label }}</a>
+{{- $toc := and (not .Params.notoc) (ge (len .Fragments.HeadingsMap) 3) -}}
+<details class="mobile-nav">
+  <summary>Menu</summary>
+  <nav aria-label="Site (mobile)">{{ partial "nav.html" . }}</nav>
+</details>
+<div class="layout{{ if $toc }} has-toc{{ end }}">
+  <aside class="sidebar">
+    <nav aria-label="Site">{{ partial "nav.html" . }}</nav>
+  </aside>
+  <main id="main" class="content">
+    <article class="prose ublk-overview">
+      <header class="page-header">
+        {{- with .Parent }}{{ if not .IsHome }}<p class="eyebrow"><a href="{{ .RelPermalink }}">{{ .Params.navTitle | default .LinkTitle }}</a></p>{{ end }}{{ end }}
+        <h1>{{ .Title }}</h1>
+        {{- with .Description }}<p class="lede">{{ . }}</p>{{ end }}
+      </header>
+      {{- if $toc }}
+      <details class="toc-inline">
+        <summary>On this page</summary>
+        {{ replace .TableOfContents `<nav id="TableOfContents">` `<nav aria-label="On this page">` | safeHTML }}
+      </details>
       {{- end }}
-    </p>
-  </section>
-  <div class="home-body prose">
-    {{ .Content }}
-  </div>
-</main>
+      {{ .Content }}
+      {{- block "after_content" . }}{{ end }}
+      <p class="edit-link"><a href="{{ site.Params.editBase }}{{ .File.Path }}">Edit this page on GitLab</a></p>
+    </article>
+  </main>
+  {{- if $toc }}
+  <aside class="toc" aria-label="On this page">
+    <p class="toc-title">On this page</p>
+    {{ .TableOfContents }}
+  </aside>
+  {{- end }}
+</div>
 {{ end }}

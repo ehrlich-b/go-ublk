@@ -31,7 +31,7 @@ nice -n 10 go test -p 2 -count=1 ./examples/ublk-loop ./examples/ublk-mem ./exam
 The pinned historical SHA above predates the module-path move and declares
 the previous GitHub module path. Current source declares
 `ublk.ehrlich.dev/go-ublk`, served from [GitLab](https://gitlab.com/ehrlich-b/go-ublk).
-The planned first vanity release is v0.3.0; do not request an older tag under
+The first published vanity tag is [v0.3.0](https://gitlab.com/ehrlich-b/go-ublk/-/tags/v0.3.0), checked 2026-11-14; do not request an older tag under
 the new path. Update all application imports together when migrating, then
 record the resolved version and checksums in go.mod/go.sum. A local replacement
 can test a source checkout but does not prove public module installation.
