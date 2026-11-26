@@ -1,0 +1,9 @@
+#!/bin/busybox sh
+set -eu
+/bin/busybox mount -t proc proc /proc
+/bin/busybox mount -t sysfs sysfs /sys
+/bin/busybox mount -t devtmpfs devtmpfs /dev
+/bin/busybox mkdir -p /dev/shm
+/bin/busybox mount -t tmpfs tmpfs /dev/shm
+export PYTHONDONTWRITEBYTECODE=1 LC_ALL=C GOMAXPROCS=2
+exec /usr/bin/python3.13 /exercise.py
