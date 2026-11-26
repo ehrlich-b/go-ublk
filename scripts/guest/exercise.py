@@ -19,8 +19,8 @@ BUSYBOX = "/bin/busybox"
 EXPORT = Path("/export")
 
 
-def emit(key, value):
-    print(SERIAL_PREFIX + key + "=" + str(value), flush=True)
+def emit(serial, key, value):
+    print(SERIAL_PREFIX + key + "=" + str(value), file=serial, flush=True)
 
 
 def devices():
@@ -138,7 +138,7 @@ def reap(name, detail):
     require_empty(detail)
 
 
-def exercise(name):
+def exercise(name, serial):
     queues = 1 if name == "verify-q1" else 2
     size = CRC_BYTES.get(name, 32 << 20) >> 20
     detail = {"queues": queues}
@@ -166,15 +166,15 @@ def exercise(name):
             stop_process(server)
         except subprocess.TimeoutExpired as cleanup_error:
             detail["cleanup_error"] = str(cleanup_error)
-    emit("ROW", json.dumps({"id": name, "status": status, "detail": detail}, sort_keys=True))
+    emit(serial, "ROW", json.dumps({"id": name, "status": status, "detail": detail}, sort_keys=True))
     return status == "PASS"
 
 
 def main():
     if os.getpid() != 1 or os.geteuid() != 0 or "go_ublk_guest=1" not in Path("/proc/cmdline").read_text().split():
         raise SystemExit("the payload requires the disposable guest")
-    emit("KERNEL", os.uname().release)
-    if os.uname().release != KERNEL:
+    release = os.uname().release
+    if release != KERNEL:
         raise SystemExit("unexpected kernel")
     EXPORT.mkdir()
     with (EXPORT / "guest.log").open("wb") as log:
@@ -183,16 +183,21 @@ def main():
             if result.returncode:
                 print((EXPORT / "guest.log").read_text(), flush=True)
                 raise SystemExit(f"guest setup failed: {args[1]}")
-    outcomes = [exercise(name) for name in ROWS]
-    archive = Path("/evidence.tar.gz")
-    with tarfile.open(archive, "w:gz") as output:
-        for path in sorted(EXPORT.iterdir()):
-            output.add(path, arcname=path.name)
-    with archive.open("rb") as data:
-        while chunk := data.read(384):
-            emit("DATA", base64.b64encode(chunk).decode())
-    emit("EXIT", int(not all(outcomes)))
-    termios.tcdrain(1)
+    # Keep receipt records off ttyS0, where kernel messages can interrupt a write.
+    fd = os.open("/dev/ttyS1", os.O_WRONLY | os.O_NOCTTY | os.O_NONBLOCK)
+    with os.fdopen(fd, "w") as serial:
+        os.set_blocking(fd, True)
+        emit(serial, "KERNEL", release)
+        outcomes = [exercise(name, serial) for name in ROWS]
+        archive = Path("/evidence.tar.gz")
+        with tarfile.open(archive, "w:gz") as output:
+            for path in sorted(EXPORT.iterdir()):
+                output.add(path, arcname=path.name)
+        with archive.open("rb") as data:
+            while chunk := data.read(384):
+                emit(serial, "DATA", base64.b64encode(chunk).decode())
+        emit(serial, "EXIT", int(not all(outcomes)))
+        termios.tcdrain(serial.fileno())
     os.execv(BUSYBOX, [BUSYBOX, "poweroff", "-f"])
 
 

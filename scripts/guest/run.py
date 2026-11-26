@@ -87,9 +87,11 @@ def run(packages, work, output, info):
     qemu = packages / "usr/bin/qemu-system-x86_64"
     env = dict(os.environ, LD_LIBRARY_PATH=f"{packages}/usr/lib/x86_64-linux-gnu:"
                                            f"{packages}/usr/lib/x86_64-linux-gnu/ceph")
+    serial = output / "serial.log"
     args = [
         str(qemu), "-machine", "q35,accel=kvm", "-cpu", "host", "-smp", "2", "-m", "1024",
-        "-display", "none", "-serial", "stdio", "-monitor", "none", "-no-reboot", "-nic", "none",
+        "-display", "none", "-serial", "stdio", "-serial", f"file:{serial}",
+        "-monitor", "none", "-no-reboot", "-nic", "none",
         "-L", str(packages / "usr/share/seabios"), "-L", str(packages / "usr/share/qemu"),
         "-kernel", str(KERNEL_IMAGE), "-initrd", str(initramfs),
         "-append", "console=ttyS0 rdinit=/init loglevel=1 panic=1 go_ublk_guest=1",
@@ -97,9 +99,8 @@ def run(packages, work, output, info):
     info.update(runtime_commit=head, binary_sha256=digest(binary), initramfs_sha256=digest(initramfs),
                 qemu=cmd([qemu, "--version"], env=env).splitlines()[0], command=args)
     (output / "inputs.json").write_text(json.dumps(info, indent=2) + "\n")
-    serial = output / "serial.log"
     print(f"Booting {KERNEL} with KVM and no NIC", flush=True)
-    with serial.open("wb") as console:
+    with (output / "console.log").open("wb") as console:
         process = subprocess.run(args, env=env, stdout=console, stderr=subprocess.STDOUT,
                                  stdin=subprocess.DEVNULL, timeout=240)
     rows, guest_exit, data = serial_receipt(serial)

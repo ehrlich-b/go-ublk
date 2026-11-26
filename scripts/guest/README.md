@@ -21,9 +21,11 @@ nice -n 10 python3 -B scripts/guest/run.py --packages ../guest-packages \
 Use new work and output directories for every attempt. The build uses
 `/usr/local/go/bin/go`, `CGO_ENABLED=0`, `GOFLAGS="-trimpath -p=2"` and
 `GOMAXPROCS=2`. The runner records the source revision embedded in the static
-`ublk-mem` binary, input hashes, QEMU arguments and raw serial. It extracts
-guest fio and server logs from the serial stream and writes one row per check.
-Failures stay in the receipt and cause a nonzero exit.
+`ublk-mem` binary, input hashes and QEMU arguments. The guest writes receipt
+records to `ttyS1` (`serial.log`). Kernel console output on `ttyS0` and QEMU
+diagnostics go to `console.log`. The runner extracts guest fio and server logs
+from the receipt stream and writes one row per check. Failures stay in the
+receipt and cause a nonzero exit.
 
 The two queue-count rows each write and verify 256 MiB with fio CRC32C. The
 shutdown row observes advancing completed writes in the block device's sysfs
