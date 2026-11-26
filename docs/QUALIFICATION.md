@@ -2,9 +2,9 @@
 
 | Input | Value |
 | --- | --- |
-| Runtime commit | `0cdc193be019779e5bcd9472148a2601acd12d84` |
+| Runtime commit | `4df45301e8c7ffa0ceb58006407162aeedeb294e` |
 | Kernel | `6.12.115+deb13.1-cloud-amd64` |
-| Receipt SHA-256 | `820cfbdc14c1a0ad144d786502f542b752a794ea518228b5668c8b2c52860a82` |
+| Receipt SHA-256 | `0995837f8828a19b0eb74e149743cbfb36a0ddd0b342292a25a624ca0b09bfb2` |
 
 This receipt covers the static `examples/ublk-mem` binary at the runtime
 commit above in a disposable networkless KVM guest. All guest device
@@ -29,9 +29,10 @@ All other kernels are unqualified.
 | `sigkill-10` | PASS | Killed only the server. `ublk-mem --del=all` cleared both device nodes. |
 | `verify-fresh` | PASS | A fresh server wrote and read 32 MiB with fio CRC32C. |
 
-The receipt directory includes `results.json`, the raw serial log, fio JSON
-and stderr, per-server logs, and the build and boot inputs. With that directory
-at `../evidence/guest` relative to the checkout, verify the receipt offline.
+The receipt directory includes `results.json`, the raw receipt stream
+(`serial.log`), kernel and QEMU diagnostics (`console.log`), fio JSON and
+stderr, per-server logs, and build and boot inputs. With that directory at
+`../evidence/guest` relative to the checkout, verify the receipt offline.
 
 ```sh
 python3 -B scripts/guest/check-receipt.py ../evidence/guest/results.json docs/QUALIFICATION.md
