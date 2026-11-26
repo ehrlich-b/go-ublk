@@ -21,7 +21,7 @@ def check(path):
     if not re.fullmatch(r"[0-9a-f]{40}", head):
         raise ValueError("expected a full runtime commit")
     for name, field in (("serial.log", "serial_sha256"), ("inputs.json", "inputs_sha256"),
-                        ("go-build.txt", "go_build_sha256")):
+                        ("ublk-mem.buildinfo", "go_build_sha256")):
         if digest(folder / name) != results[field]:
             raise ValueError(f"receipt digest mismatch for {name}")
     rows, guest_exit, chunks = serial_receipt(folder / "serial.log")
@@ -43,7 +43,7 @@ def check(path):
     for field in ("kernel_sha256", "module_sha256", "binary_sha256", "initramfs_sha256"):
         if not re.fullmatch(r"[0-9a-f]{64}", inputs[field]):
             raise ValueError(f"expected a SHA-256 for {field}")
-    build = set((folder / "go-build.txt").read_text().split())
+    build = set((folder / "ublk-mem.buildinfo").read_text().split())
     if not {f"vcs.revision={head}", "vcs.modified=false", "CGO_ENABLED=0", "GOARCH=amd64",
             "GOOS=linux", "ublk.ehrlich.dev/go-ublk/examples/ublk-mem"}.issubset(build):
         raise ValueError("unexpected ublk-mem build identity")

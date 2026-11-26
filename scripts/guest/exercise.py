@@ -160,7 +160,7 @@ def exercise(name):
                 signal_server(server, signal.SIGKILL, detail)
                 reap(name, detail)
         status = "PASS"
-    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
+    except (OSError, ValueError, KeyError, TypeError, RuntimeError, subprocess.SubprocessError) as error:
         detail.update(error=str(error), devices_after_failure=devices())
         try:
             stop_process(server)
@@ -179,7 +179,10 @@ def main():
     EXPORT.mkdir()
     with (EXPORT / "guest.log").open("wb") as log:
         for args in ([BUSYBOX, "insmod", "/ublk_drv.ko"], [FIO, "--version"]):
-            subprocess.run(args, stdout=log, stderr=subprocess.STDOUT, check=True)
+            result = subprocess.run(args, stdout=log, stderr=subprocess.STDOUT)
+            if result.returncode:
+                print((EXPORT / "guest.log").read_text(), flush=True)
+                raise SystemExit(f"guest setup failed: {args[1]}")
     outcomes = [exercise(name) for name in ROWS]
     archive = Path("/evidence.tar.gz")
     with tarfile.open(archive, "w:gz") as output:

@@ -79,7 +79,7 @@ def run(packages, work, output, info):
     output.mkdir()
     binary = work / "ublk-mem"
     build = build_binary(binary, head)
-    (output / "go-build.txt").write_text(build.replace(str(binary), "ublk-mem", 1) + "\n")
+    (output / "ublk-mem.buildinfo").write_text(build.replace(str(binary), "ublk-mem", 1) + "\n")
     initramfs = work / "initramfs.cpio.gz"
     print(f"Building initramfs for {head}", flush=True)
     subprocess.run([sys.executable, "-B", SCRIPT / "build-initramfs.py",
@@ -107,7 +107,7 @@ def run(packages, work, output, info):
         (output / name).write_bytes(content)
     results = dict(version=1, runtime_commit=head, kernel=info["kernel"], rows=rows,
                    serial_sha256=digest(serial), inputs_sha256=digest(output / "inputs.json"),
-                   go_build_sha256=digest(output / "go-build.txt"),
+                   go_build_sha256=digest(output / "ublk-mem.buildinfo"),
                    qemu_exit=process.returncode, guest_exit=guest_exit)
     (output / "results.json").write_text(json.dumps(results, indent=2) + "\n")
     for row in rows:

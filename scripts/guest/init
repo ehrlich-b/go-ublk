@@ -6,4 +6,5 @@ set -eu
 /bin/busybox mkdir -p /dev/shm
 /bin/busybox mount -t tmpfs tmpfs /dev/shm
 export PYTHONDONTWRITEBYTECODE=1 LC_ALL=C GOMAXPROCS=2
+export LD_LIBRARY_PATH=/usr/lib/x86_64-linux-gnu/ceph
 exec /usr/bin/python3.13 /exercise.py

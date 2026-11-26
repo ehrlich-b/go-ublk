@@ -36,7 +36,7 @@ def stage(root, packages, binary, module):
     shutil.copy2(loader, root / LIB / loader.name)
     for path in inputs:
         output = subprocess.check_output([
-            loader, "--inhibit-cache", "--library-path", str(packages / LIB),
+            loader, "--inhibit-cache", "--library-path", f"{packages / LIB}:{packages / LIB / 'ceph'}",
             "--list", path,
         ], text=True)
         for line in output.splitlines():
@@ -46,6 +46,7 @@ def stage(root, packages, binary, module):
                     raise ValueError(f"host library fallback for {path.name}: {line.strip()}")
                 target = root / library.relative_to(packages)
                 if not target.exists():
+                    target.parent.mkdir(parents=True, exist_ok=True)
                     shutil.copy2(library, target)
     (root / "ublk_drv.ko").write_bytes(lzma.decompress(module.read_bytes()))
     for name in ("exercise.py", "receipt.py", "init"):
