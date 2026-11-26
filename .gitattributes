@@ -1,0 +1,6 @@
+# Preserve the recorded receipt bytes across checkouts.
+testdata/debian-6.12.115/* -text
+testdata/debian-6.12.115/console.log whitespace=cr-at-eol
+testdata/debian-6.12.115/serial.log whitespace=cr-at-eol
+testdata/debian-6.12.115/go-build.txt whitespace=-blank-at-eol
+testdata/debian-6.12.115/ublk-mem.buildinfo whitespace=-blank-at-eol

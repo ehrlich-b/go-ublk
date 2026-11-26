@@ -9,7 +9,7 @@ import socket
 import subprocess
 import sys
 
-from receipt import KERNEL, serial_logs, serial_receipt, verify_measurements
+from receipt import KERNEL, require_row_logs, serial_logs, serial_receipt, verify_measurements
 
 
 SCRIPT = Path(__file__).resolve().parent
@@ -103,20 +103,27 @@ def run(packages, work, output, info):
     with (output / "console.log").open("wb") as console:
         process = subprocess.run(args, env=env, stdout=console, stderr=subprocess.STDOUT,
                                  stdin=subprocess.DEVNULL, timeout=240)
+    return collect_receipt(output, head, info["kernel"], process.returncode)
+
+
+def collect_receipt(output, head, kernel, qemu_exit):
+    serial = output / "serial.log"
     rows, guest_exit, data = serial_receipt(serial)
-    for name, content in serial_logs(data).items():
+    logs = serial_logs(data)
+    for name, content in logs.items():
         (output / name).write_bytes(content)
-    results = dict(version=1, runtime_commit=head, kernel=info["kernel"], rows=rows,
+    results = dict(version=1, runtime_commit=head, kernel=kernel, rows=rows,
                    serial_sha256=digest(serial), inputs_sha256=digest(output / "inputs.json"),
                    go_build_sha256=digest(output / "ublk-mem.buildinfo"),
-                   qemu_exit=process.returncode, guest_exit=guest_exit)
+                   qemu_exit=qemu_exit, guest_exit=guest_exit)
     (output / "results.json").write_text(json.dumps(results, indent=2) + "\n")
     for row in rows:
         print(row["id"], row["status"], row["detail"], flush=True)
         if row["status"] == "PASS":
+            require_row_logs(logs, row["id"])
             verify_measurements(output, row)
     print(f"Receipt: {output / 'results.json'}")
-    return int(process.returncode != 0 or guest_exit != 0)
+    return int(qemu_exit != 0 or guest_exit != 0)
 
 
 def main():

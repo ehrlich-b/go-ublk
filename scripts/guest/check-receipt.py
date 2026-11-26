@@ -7,12 +7,16 @@ import re
 import sys
 import tarfile
 
-from receipt import KERNEL, serial_logs, serial_receipt, validate_rows, verify_measurements
+from receipt import (
+    KERNEL, require_row_logs, serial_logs, serial_receipt, validate_rows, verify_measurements,
+)
 from run import KERNEL_IMAGE, allowed_host, digest
 
 
 def check(path):
     folder = path.parent
+    if not (folder / "console.log").is_file():
+        raise ValueError("missing console.log")
     results = json.loads(path.read_text())
     if results["version"] != 1 or results["kernel"] != KERNEL:
         raise ValueError("unexpected receipt version or kernel")
@@ -28,7 +32,10 @@ def check(path):
     if (rows != results["rows"] or guest_exit != 0 or results["guest_exit"] != 0
             or results["qemu_exit"] != 0):
         raise ValueError("receipt does not match a successful guest serial result")
-    for name, content in serial_logs(chunks).items():
+    logs = serial_logs(chunks)
+    for row in rows:
+        require_row_logs(logs, row["id"])
+    for name, content in logs.items():
         if (folder / name).read_bytes() != content:
             raise ValueError(f"serial log mismatch for {name}")
     inputs = json.loads((folder / "inputs.json").read_text())
@@ -54,10 +61,15 @@ def check(path):
 
 def check_document(path, results_path, results):
     lines = set(path.read_text().splitlines())
+    original_path = results_path.with_name("original-results.json")
+    original = json.loads(original_path.read_text())
+    if {**original, "inputs_sha256": results["inputs_sha256"]} != results:
+        raise ValueError("public results differ from the original measurements")
     expected = {
         f"| Runtime commit | `{results['runtime_commit']}` |",
         f"| Kernel | `{KERNEL}` |",
         f"| Receipt SHA-256 | `{digest(results_path)}` |",
+        f"| Original results SHA-256 | `{digest(original_path)}` |",
         "All other kernels are unqualified.",
     }
     if not expected.issubset(lines):

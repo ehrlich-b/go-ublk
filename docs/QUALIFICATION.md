@@ -4,7 +4,8 @@
 | --- | --- |
 | Runtime commit | `4df45301e8c7ffa0ceb58006407162aeedeb294e` |
 | Kernel | `6.12.115+deb13.1-cloud-amd64` |
-| Receipt SHA-256 | `0995837f8828a19b0eb74e149743cbfb36a0ddd0b342292a25a624ca0b09bfb2` |
+| Receipt SHA-256 | `35ceb684e5db1d807707a4a7d1c7be6a42dc8964b9c285f8074519a5c6b83be7` |
+| Original results SHA-256 | `0995837f8828a19b0eb74e149743cbfb36a0ddd0b342292a25a624ca0b09bfb2` |
 
 This receipt covers the static `examples/ublk-mem` binary at the runtime
 commit above in a disposable networkless KVM guest. All guest device
@@ -29,13 +30,15 @@ All other kernels are unqualified.
 | `sigkill-10` | PASS | Killed only the server. `ublk-mem --del=all` cleared both device nodes. |
 | `verify-fresh` | PASS | A fresh server wrote and read 32 MiB with fio CRC32C. |
 
-The receipt directory includes `results.json`, the raw receipt stream
-(`serial.log`), kernel and QEMU diagnostics (`console.log`), fio JSON and
-stderr, per-server logs, and build and boot inputs. With that directory at
-`../evidence/guest` relative to the checkout, verify the receipt offline.
+The [receipt directory](../testdata/debian-6.12.115) includes `results.json`,
+the measured serial stream and console output, fio JSON and logs, per-server
+and reaper logs, and build and boot inputs. The export uses relative paths
+for five QEMU arguments and updates the input digest in `results.json`.
+`original-results.json` preserves the original result bytes.
+Verify the receipt offline from the checkout root.
 
 ```sh
-python3 -B scripts/guest/check-receipt.py ../evidence/guest/results.json docs/QUALIFICATION.md
+python3 -B scripts/guest/check-receipt.py testdata/debian-6.12.115/results.json docs/QUALIFICATION.md
 ```
 
 See the [guest harness](../scripts/guest/README.md) for the reproduction steps.

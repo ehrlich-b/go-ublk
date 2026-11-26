@@ -75,6 +75,17 @@ def matches_device_pair(name, devices):
     return block_device(name) and devices == [name, name.replace("/ublkb", "/ublkc")]
 
 
+def require_row_logs(logs, row):
+    for name in expected_logs(row):
+        if name not in logs:
+            raise ValueError(f"{row}: missing {name} from serial archive")
+
+
+def require_devices_before_reap(devices):
+    if not isinstance(devices, list) or not devices:
+        raise ValueError("missing ublk nodes before reap")
+
+
 def verify_measurements(folder, row):
     name, detail = row["id"], row["detail"]
     for filename in expected_logs(name):
@@ -94,9 +105,11 @@ def verify_measurements(folder, row):
                 or not 0 <= detail["completed_before"] < detail["completed_after"]
                 or detail["fio_running_at_signal"] is not True):
             raise ValueError(f"{name}: missing successful shutdown during fio progress")
-    elif (detail["signal"] != "SIGKILL" or detail["server_exit"] != -9
-          or detail["reap_command"] != ["ublk-mem", "--del=all"] or detail["reap_exit"] != 0):
-        raise ValueError(f"{name}: missing server crash or successful reap")
+    else:
+        require_devices_before_reap(detail.get("devices_after_kill"))
+        if (detail["signal"] != "SIGKILL" or detail["server_exit"] != -9
+                or detail["reap_command"] != ["ublk-mem", "--del=all"] or detail["reap_exit"] != 0):
+            raise ValueError(f"{name}: missing server crash or successful reap")
 
 
 def serial_logs(chunks):

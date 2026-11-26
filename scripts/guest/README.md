@@ -33,13 +33,16 @@ counters, signals only the live server and verifies its exit and node removal.
 Each of the ten crash rows kills the server, runs `ublk-mem --del=all` and
 checks both node types. A fresh server then writes and verifies 32 MiB.
 
-Run the offline receipt check and its unit tests from the checkout root.
+Run the offline check of the published receipt and its unit tests from the checkout root.
 
 ```sh
 nice -n 10 python3 -B scripts/guest/check-receipt.py \
-  ../evidence/guest/results.json docs/QUALIFICATION.md
+  testdata/debian-6.12.115/results.json docs/QUALIFICATION.md
 nice -n 10 python3 -B -m unittest discover -s scripts/guest -p 'test_*.py' -v
 ```
+
+To check a fresh passing run, pass its `results.json` without the qualification
+document argument.
 
 The runner and initramfs staging are adapted from lib-ublk's disposable guest
 tools. The initramfs archive uses this repository's existing `test/matrix/mkcpio.py`.

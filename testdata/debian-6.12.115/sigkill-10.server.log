@@ -1,0 +1,22 @@
+2026/11/26 09:10:10 [INFO] creating memory disk size=32.0 MB size_bytes=33554432 compressed=false
+2026/11/26 09:10:10 [INFO] registered char device with io_uring fd=3
+2026/11/26 09:10:10 [INFO] created io_uring entries=4
+2026/11/26 09:10:10 Device created: /dev/ublkb0 (ID: 0) - call Start() to begin I/O
+2026/11/26 09:10:10 [INFO] registered char device with io_uring fd=3
+2026/11/26 09:10:10 [INFO] created io_uring entries=4
+2026/11/26 09:10:10 [INFO] registered char device with io_uring fd=6
+2026/11/26 09:10:10 [INFO] created io_uring entries=4
+2026/11/26 09:10:10 Device /dev/ublkb0 started with 2 queues
+2026/11/26 09:10:10 [INFO] device created successfully block_device=/dev/ublkb0 char_device=/dev/ublkc0 size=32.0 MB size_bytes=33554432
+Device created: /dev/ublkb0
+Character device: /dev/ublkc0
+Size: 32.0 MB (33554432 bytes)
+Queues: 2, Depth: 64
+
+You can now use the device:
+  sudo mkfs.ext4 /dev/ublkb0
+  sudo mkdir -p /mnt/ublk
+  sudo mount /dev/ublkb0 /mnt/ublk
+
+Press Ctrl+C to stop...
+Send SIGUSR1 (kill -USR1 361) to dump goroutine stacks

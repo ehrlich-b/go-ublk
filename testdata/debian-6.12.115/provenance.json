@@ -1,0 +1,14 @@
+{
+  "original_results_sha256": "0995837f8828a19b0eb74e149743cbfb36a0ddd0b342292a25a624ca0b09bfb2",
+  "original_inputs_sha256": "b54d7c41b2c760b2e1e99bb4f3be5cd21751ebe012cd8935e8bd3b8feda03ef3",
+  "public_results_sha256": "35ceb684e5db1d807707a4a7d1c7be6a42dc8964b9c285f8074519a5c6b83be7",
+  "public_inputs_sha256": "c3d51fbcae752e9d3776b2d63087ead84fc965666f9f361be7111bbe095f8afe",
+  "portable_command_positions": [
+    0,
+    14,
+    21,
+    23,
+    27
+  ],
+  "note": "Five QEMU argument paths are shown relative to the package, output or work directory. Raw results are preserved in original-results.json. All observations and other input fields retain their measured values."
+}

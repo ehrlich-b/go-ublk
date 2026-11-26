@@ -1,0 +1,16 @@
+ublk-mem: go1.27.3
+	path	ublk.ehrlich.dev/go-ublk/examples/ublk-mem
+	mod	ublk.ehrlich.dev/go-ublk	v0.0.0-20261126090926-4df45301e8c7	
+	dep	golang.org/x/sys	v0.28.0	h1:Fksou7UEQUWlKvIdsqzJmUmCX3cZuD2+P3XyyzwMhlA=
+	build	-buildmode=exe
+	build	-compiler=gc
+	build	-trimpath=true
+	build	DefaultGODEBUG=cryptocustomrand=1,httpservecontentmaxranges=1,tlssecpmlkem=0,tracebacklabels=0,urlstrictcolons=0,x509sslcertoverrideplatform=0
+	build	CGO_ENABLED=0
+	build	GOARCH=amd64
+	build	GOOS=linux
+	build	GOAMD64=v1
+	build	vcs=git
+	build	vcs.revision=4df45301e8c7ffa0ceb58006407162aeedeb294e
+	build	vcs.time=2026-11-26T09:09:26Z
+	build	vcs.modified=false

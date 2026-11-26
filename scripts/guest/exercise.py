@@ -10,7 +10,10 @@ import tarfile
 import termios
 import time
 
-from receipt import CRC_BYTES, KERNEL, ROWS, SERIAL_PREFIX, matches_device_pair, verify_fio
+from receipt import (
+    CRC_BYTES, KERNEL, ROWS, SERIAL_PREFIX, matches_device_pair, require_devices_before_reap,
+    verify_fio,
+)
 
 
 SERVER = "/bin/ublk-mem"
@@ -128,6 +131,7 @@ def signal_server(server, sig, detail):
 
 def reap(name, detail):
     detail["devices_after_kill"] = devices()
+    require_devices_before_reap(detail["devices_after_kill"])
     with (EXPORT / f"{name}.reap.log").open("wb") as log:
         command = [SERVER, "--del=all"]
         detail["reap_command"] = [Path(command[0]).name, command[1]]
