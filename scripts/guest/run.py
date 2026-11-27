@@ -9,7 +9,7 @@ import socket
 import subprocess
 import sys
 
-from receipt import KERNEL, require_row_logs, serial_logs, serial_receipt, verify_measurements
+from receipt import KERNEL, ROWS, SERIAL_PREFIX, require_row_logs, serial_logs, serial_receipt, verify_measurements
 
 
 SCRIPT = Path(__file__).resolve().parent
@@ -100,14 +100,40 @@ def run(packages, work, output, info):
                 qemu=cmd([qemu, "--version"], env=env).splitlines()[0], command=args)
     (output / "inputs.json").write_text(json.dumps(info, indent=2) + "\n")
     print(f"Booting {KERNEL} with KVM and no NIC", flush=True)
-    with (output / "console.log").open("wb") as console:
-        process = subprocess.run(args, env=env, stdout=console, stderr=subprocess.STDOUT,
-                                 stdin=subprocess.DEVNULL, timeout=240)
-    return collect_receipt(output, head, info["kernel"], process.returncode)
+    try:
+        with (output / "console.log").open("wb") as console:
+            process = subprocess.run(args, env=env, stdout=console, stderr=subprocess.STDOUT,
+                                     stdin=subprocess.DEVNULL, timeout=240)
+        qemu_exit = process.returncode
+    except subprocess.TimeoutExpired:
+        qemu_exit = None
+    return collect_receipt(output, head, info["kernel"], qemu_exit)
 
 
 def collect_receipt(output, head, kernel, qemu_exit):
     serial = output / "serial.log"
+    # Preserve completed rows even if the guest or QEMU stops before its trailer.
+    # This provisional receipt is never a successful qualification.
+    rows = []
+    prefix = SERIAL_PREFIX + "ROW="
+    if serial.exists():
+        for line in serial.read_text(errors="replace").splitlines():
+            if not line.startswith(prefix):
+                continue
+            try:
+                row = json.loads(line[len(prefix):])
+                if (not isinstance(row, dict) or len(rows) >= len(ROWS)
+                        or row.get("id") != ROWS[len(rows)]
+                        or row.get("status") not in {"PASS", "FAIL"}):
+                    break
+                rows.append(row)
+            except (ValueError, TypeError):
+                break
+        results = dict(version=1, runtime_commit=head, kernel=kernel, rows=rows,
+                       serial_sha256=digest(serial), inputs_sha256=digest(output / "inputs.json"),
+                       go_build_sha256=digest(output / "ublk-mem.buildinfo"),
+                       qemu_exit=qemu_exit, guest_exit=None)
+        (output / "results.json").write_text(json.dumps(results, indent=2) + "\n")
     rows, guest_exit, data = serial_receipt(serial)
     logs = serial_logs(data)
     for name, content in logs.items():

@@ -14,6 +14,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 import exercise
+import run as guest_run
 from receipt import KERNEL, ROWS, serial_logs, serial_receipt, validate_rows
 from run import allowed_host, collect_receipt, digest
 
@@ -113,6 +114,63 @@ class ReceiptReplayTest(unittest.TestCase):
         self.rows[ROWS.index(CRASH)]["detail"]["devices_after_kill"] = []
         self.rewrite_passing_receipt()
         self.check_rejected("missing ublk nodes before reap")
+
+    def test_interrupted_receipt_retains_completed_failure(self):
+        self.output.mkdir()
+        for name in ("inputs.json", "ublk-mem.buildinfo"):
+            shutil.copyfile(FIXTURE / name, self.output / name)
+        self.rows[ROWS.index(CRASH)]["status"] = "FAIL"
+        serial = self.output / "serial.log"
+        write_serial(serial, self.rows, self.logs, guest_exit=1)
+        full = serial.read_text()
+        for content, qemu_exit in ((full.split("GO_UBLK_GUEST_DATA=")[0], 1),
+                                   (full, None)):
+            with self.subTest(qemu_exit=qemu_exit):
+                serial.write_text(content)
+                with redirect_stdout(io.StringIO()):
+                    try:
+                        status = collect_receipt(self.output, self.results["runtime_commit"],
+                                                 KERNEL, qemu_exit=qemu_exit)
+                        self.assertEqual(status, 1)
+                    except ValueError:
+                        self.assertEqual(qemu_exit, 1)
+                results = json.loads((self.output / "results.json").read_text())
+                self.assertEqual(results["rows"][ROWS.index(CRASH)]["status"], "FAIL")
+                self.assertEqual(results["qemu_exit"], qemu_exit)
+                if qemu_exit == 1:
+                    self.assertIsNone(results["guest_exit"])
+
+    def test_timeout_collects_complete_serial_receipt(self):
+        work = self.scratch / "work"
+        output = self.scratch / "timeout"
+        packages = self.scratch / "packages"
+        self.rows[ROWS.index(CRASH)]["status"] = "FAIL"
+
+        def command(args, **kwargs):
+            if args[:2] == ["git", "status"]:
+                return ""
+            if args[:2] == ["git", "rev-parse"]:
+                return self.results["runtime_commit"]
+            return "qemu test"
+
+        def build(binary, head):
+            binary.write_bytes(b"binary")
+            return "build info"
+
+        def launch(args, **kwargs):
+            if "timeout" in kwargs:
+                write_serial(output / "serial.log", self.rows, self.logs, guest_exit=1)
+                raise subprocess.TimeoutExpired(args, kwargs["timeout"])
+            (work / "initramfs.cpio.gz").write_bytes(b"initramfs")
+
+        with (patch.object(guest_run, "cmd", side_effect=command),
+              patch.object(guest_run, "build_binary", side_effect=build),
+              patch.object(guest_run.subprocess, "run", side_effect=launch),
+              redirect_stdout(io.StringIO())):
+            self.assertEqual(guest_run.run(packages, work, output, {"kernel": KERNEL}), 1)
+        results = json.loads((output / "results.json").read_text())
+        self.assertIsNone(results["qemu_exit"])
+        self.assertEqual(results["rows"][ROWS.index(CRASH)]["status"], "FAIL")
 
     def test_persists_crash_failure_before_reaper(self):
         guest = self.scratch / "guest"
