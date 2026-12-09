@@ -2,10 +2,16 @@
 {{- range site.Home.Sections.ByWeight }}
 <div class="nav-section">
   <a class="nav-section-title{{ if eq $current.RelPermalink .RelPermalink }} current{{ end }}" href="{{ .RelPermalink }}"{{ if eq $current.RelPermalink .RelPermalink }} aria-current="page"{{ end }}>{{ .Params.navTitle | default .LinkTitle }}</a>
+  {{- if and (eq $current.Section .Section) .RegularPages }}
   <ul>
-    {{- range .Pages.ByWeight }}
+    {{- $pages := .RegularPages.ByWeight }}
+    {{- range first 8 $pages }}
     <li><a href="{{ .RelPermalink }}"{{ if eq $current.RelPermalink .RelPermalink }} class="current" aria-current="page"{{ end }}>{{ .LinkTitle }}</a></li>
     {{- end }}
+    {{- if gt (len $pages) 8 }}
+    <li><a href="{{ .RelPermalink }}#chapters">+{{ sub (len $pages) 8 }} more</a></li>
+    {{- end }}
   </ul>
+  {{- end }}
 </div>
 {{- end }}

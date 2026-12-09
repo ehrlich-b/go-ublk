@@ -694,3 +694,56 @@ h2 .badge, h3 .badge { margin-left: 0.5rem; }
 
 /* Keep the library names intact in the homepage comparison. */
 .ublk-overview td:first-child { white-space: nowrap; }
+
+.language-picker {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.65rem;
+  margin: 1rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.language-picker li { margin: 0; }
+.language-picker a {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  height: 100%;
+  padding: 0.7rem 0.85rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.language-picker a:hover { background: var(--accent-soft); border-color: var(--accent); }
+.language-picker a span { flex: none; }
+.peer-panel {
+  margin-top: 2.5rem;
+  padding: 1.25rem 1.5rem;
+  border: 1px solid var(--border-soft);
+  border-radius: 8px;
+  background: var(--bg-soft);
+}
+.peer-panel h2, .peer-panel p { margin: 0 0 0.5rem; }
+.peer-panel code { font-size: 0.9em; overflow-wrap: anywhere; }
+.qualification, .kernel-results li {
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--border-soft);
+  border-radius: 8px;
+}
+.qualification { background: var(--bg-soft); }
+.prose .qualification p, .prose .kernel-results p { margin: 0.25rem 0; }
+.prose .kernel-results { list-style: none; padding: 0; }
+.prose .kernel-results li + li { margin-top: 0.65rem; }
+.prose .kernel-results .badge { margin-left: 0.35rem; }
+
+@media (max-width: 48rem) {
+  .language-picker { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+.chapter-details { margin-top: 1.75rem; }
+.chapter-details summary { color: var(--accent); cursor: pointer; }
+.chapter-details .chapter-list { margin: 0.75rem 0 0; }
+.chapter-list li { padding-left: 0; }
+.chapter-list li::before { content: none; }

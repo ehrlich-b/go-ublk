@@ -27,8 +27,6 @@ The descriptor array, its mmap, and the meaning of every descriptor field are un
 
 All three commands put a 16-byte `struct ublk_batch_io` in the SQE's command area, so they fit an ordinary 64-byte SQE:
 
-**Unrun reference excerpt.** This is a declaration, sketch or sample output, rather than a standalone program.
-
 ```c
 struct ublk_batch_io {
 	__u16 q_id;        /* queue this command operates on */
@@ -45,8 +43,6 @@ For `PREP_IO_CMDS` and `COMMIT_IO_CMDS`, `sqe->addr` points at an element buffer
 ## Elements
 
 Each element starts with an 8-byte header, followed by optional 8-byte fields selected by `flags`, in this order:
-
-**Unrun reference excerpt.** This is a declaration, sketch or sample output, rather than a standalone program.
 
 ```c
 struct ublk_elem_header {
@@ -74,8 +70,6 @@ Before `START_DEV`, the server prepares every tag of every queue with one or mor
 
 The command is all-or-nothing. If any element fails, the elements already prepared by this command are reverted and the error is returned; success returns 0. Because each tag can be prepared only once, a server that retries after a failure must prepare the same set again.
 
-**Unrun reference excerpt.** This is a declaration, sketch or sample output, rather than a standalone program.
-
 ```c
 struct { struct ublk_elem_header h; __u64 buf_addr; } prep[DEPTH];   /* copy mode */
 for (int t = 0; t < DEPTH; t++)
@@ -97,8 +91,6 @@ submit(UBLK_U_IO_PREP_IO_CMDS);                     /* res == 0 or -errno */
 - the provided-buffer group ID in `sqe->buf_index`.
 
 Whenever requests are waiting on the queue, the kernel takes one buffer from the group, fills it with an array of `__u16` tags, and posts a CQE whose `res` is the number of bytes written: two per tag, at most 128 tags per CQE, and never more than fit in the buffer. The CQE carries the buffer ID in its flags as usual for provided buffers, and `IORING_CQE_F_MORE` while the command stays armed. Before posting, the kernel has already written each tag's descriptor in the mmap and, in copy mode, copied WRITE data into the tag's buffer, so the server handles each tag exactly as after a classic fetch completion.
-
-**Unrun reference excerpt.** This is a declaration, sketch or sample output, rather than a standalone program.
 
 ```c
 /* CQE for FETCH_IO_CMDS on queue q */
@@ -132,8 +124,6 @@ The result is the number of element **bytes** processed. Elements are handled in
 - a negative return means the very first element failed and nothing was committed.
 
 Per-element failures include `-EBUSY` for a tag the server does not currently own (a double commit, or a tag never delivered) and `-EINVAL` for a missing buffer address in copy mode. The server must deal with the uncommitted remainder itself; the kernel will not retry it.
-
-**Unrun reference excerpt.** This is a declaration, sketch or sample output, rather than a standalone program.
 
 ```c
 int ret = submit_and_wait(UBLK_U_IO_COMMIT_IO_CMDS, q, elems, n, elem_bytes);

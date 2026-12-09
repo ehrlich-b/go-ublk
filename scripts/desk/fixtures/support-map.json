@@ -4,7 +4,7 @@
   "rows": [
     {
       "repo": "go-ublk",
-      "url": "https://gitlab.com/ehrlich-b/go-ublk",
+      "url": "https://github.com/ehrlich-b/go-ublk",
       "source_head": "87eb1114999e2b76b5832f493ebec122b8a63645",
       "sdk_head": "87eb1114999e2b76b5832f493ebec122b8a63645",
       "sdk_contract": "backend.go",
@@ -38,7 +38,7 @@
     },
     {
       "repo": "lib-ublk",
-      "url": "https://gitlab.com/ehrlich-b/lib-ublk",
+      "url": "https://github.com/ehrlich-b/lib-ublk",
       "source_head": "6979ffb90f22aaf16d6d52b93adfdc48e5512d41",
       "sdk_head": "6979ffb90f22aaf16d6d52b93adfdc48e5512d41",
       "sdk_contract": "src/ublk.h",

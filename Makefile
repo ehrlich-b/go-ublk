@@ -726,11 +726,10 @@ site:
 site-serve:
 	@$(HUGO) server --source $(SITE_DIR) --bind 127.0.0.1 --port 1313
 
-# Build, then check every internal link and #fragment in the generated HTML.
+# Build, then check links, required routes, Go discovery and quickstart content.
 site-check: site
 	@python3 $(SITE_DIR)/check-links.py "$(SITE_DEST)"
-	@python3 $(SITE_DIR)/check-lib-ublk-commands.py
-	@python3 $(SITE_DIR)/test-lib-ublk-commands.py
+	@python3 -B $(SITE_DIR)/check-site.py "$(SITE_DEST)"
 
 #==============================================================================
 # Help

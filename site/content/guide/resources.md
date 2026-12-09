@@ -16,7 +16,7 @@ weight: 150
 | nbdublk (libnbd) | C | An NBD client that exposes a remote NBD export as a ublk device, built on `libublksrv` (libnbd builds it when libublksrv is installed); the kernel documentation cites it as an example. |
 | SPDK ublk target | C | SPDK can export its block devices to the host as ublk devices, with the `ublk_create_target` and `ublk_start_disk` RPCs ([docs](https://spdk.io/doc/ublk.html)). |
 | [e2b-dev/ublk-go](https://github.com/e2b-dev/ublk-go) | Go | An Apache-2.0 Go library, pure Go per its README, which states Linux 6.0+ and testing on 6.17. Version 0.1.3 was current at the time of writing. |
-| [go-ublk](https://gitlab.com/ehrlich-b/go-ublk) | Go | This project: an MIT-licensed, pure-Go library. See [go-ublk](/go-ublk/). |
+| [go-ublk](https://github.com/ehrlich-b/go-ublk) | Go | This project: an MIT-licensed, pure-Go library. See [go-ublk](/go-ublk/). |
 
 If you are writing a server in a new language, read kublk for the current protocol and libublk-rs or ublksrv for a long-lived, production-shaped design.
 

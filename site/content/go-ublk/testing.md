@@ -78,7 +78,7 @@ Unit tests need Linux; on macOS, `make vm-test-unit` cross-compiles them and run
 make test-unit          # Linux
 ```
 
-**Unrun kernel/guest example.** Requires a disposable guest; the offline check never executes it.
+Run device examples in a disposable Linux VM.
 
 ```sh
 make vm-test-unit       # from macOS

@@ -4,9 +4,9 @@ weight: 41
 ---
 
 Contract version: **b04d520**, edition **2026-10-23**. See the pinned
-[interfaces](https://gitlab.com/ehrlich-b/go-ublk/-/blob/b04d520a3f0fb6e4ddd825d52d78776f594a43a1/interfaces.go),
-[requests](https://gitlab.com/ehrlich-b/go-ublk/-/blob/b04d520a3f0fb6e4ddd825d52d78776f594a43a1/request.go)
-and [adapter](https://gitlab.com/ehrlich-b/go-ublk/-/blob/b04d520a3f0fb6e4ddd825d52d78776f594a43a1/internal/queue/adapter.go).
+[interfaces](https://github.com/ehrlich-b/go-ublk/blob/b04d520a3f0fb6e4ddd825d52d78776f594a43a1/interfaces.go),
+[requests](https://github.com/ehrlich-b/go-ublk/blob/b04d520a3f0fb6e4ddd825d52d78776f594a43a1/request.go)
+and [adapter](https://github.com/ehrlich-b/go-ublk/blob/b04d520a3f0fb6e4ddd825d52d78776f594a43a1/internal/queue/adapter.go).
 These are Go source contracts, not a foreign-function ABI.
 
 ## API and lifecycle

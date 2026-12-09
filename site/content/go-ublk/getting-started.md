@@ -20,7 +20,7 @@ weight: 10
 
 Load the module and make it load at boot:
 
-**Unrun kernel/guest example.** Requires a disposable guest; the offline check never executes it.
+Run device examples in a disposable Linux VM.
 
 ```sh
 sudo modprobe ublk_drv
@@ -70,7 +70,7 @@ The package is Linux-only: it talks to io_uring and the ublk driver directly. It
 
 A RAM disk in about forty lines. The backend is a byte slice behind a lock; go-ublk calls it from many goroutines at once (one per in-flight request), so it must be safe for concurrent use.
 
-**Unrun kernel/guest example.** Requires a disposable guest; the offline check never executes it.
+Run device examples in a disposable Linux VM.
 
 ```go
 package main
@@ -135,13 +135,13 @@ func main() {
 
 Build and run it as root, then use the device from another terminal:
 
-**Unrun kernel/guest example.** Requires a disposable guest; the offline check never executes it.
+Run device examples in a disposable Linux VM.
 
 ```sh
 go build -o ramdisk . && sudo ./ramdisk
 ```
 
-**Unrun kernel/guest example.** Requires a disposable guest; the offline check never executes it.
+Run device examples in a disposable Linux VM.
 
 ```sh
 sudo mkfs.ext4 /dev/ublkb0
@@ -163,10 +163,10 @@ The repository has two complete servers built only on the public API. They are t
 
 To obtain and build the public source:
 
-**Unrun network example.** Cloning requires network access; no server is started.
+Cloning requires network access.
 
 ```sh
-git clone https://gitlab.com/ehrlich-b/go-ublk && cd go-ublk
+git clone https://github.com/ehrlich-b/go-ublk && cd go-ublk
 make build
 ```
 
@@ -186,7 +186,7 @@ echo 'PASS serving binaries built; entry points unrun'
 
 **`ublk-mem`** is a RAM disk with sharded locks, and with `--zip` a compressed one (64 KiB chunks, flate):
 
-**Unrun kernel/guest example.** Requires a disposable guest; the offline check never executes it.
+Run device examples in a disposable Linux VM.
 
 ```sh
 sudo ./bin/ublk-mem --size=1G
@@ -195,7 +195,7 @@ sudo ./bin/ublk-mem --size=1G --zip --queues=4 --depth=64
 
 **`ublk-loop`** exports a file the way `losetup` does: sparse allocation, discard that punches holes, write-zeroes, and both durability modes.
 
-**Unrun kernel/guest example.** Requires a disposable guest; the offline check never executes it.
+Run device examples in a disposable Linux VM.
 
 ```sh
 sudo ./bin/ublk-loop --file=/var/tmp/disk.img --size=10G          # buffered, flush = fsync
@@ -209,7 +209,7 @@ Both accept `-v` for debug logging and stop cleanly on SIGINT or SIGTERM.
 
 If a server is killed with SIGKILL, crashes, or exits without `Close`, its device stays registered: the kernel removes `/dev/ublkbN` and fails the I/O that was in flight, but `/dev/ublkcN` and the device ID remain until someone deletes them. Both examples can reap such devices:
 
-**Unrun kernel/guest example.** Requires a disposable guest; the offline check never executes it.
+Run device examples in a disposable Linux VM.
 
 ```sh
 sudo ./bin/ublk-mem --del=all     # every registered ublk device
@@ -218,7 +218,7 @@ sudo ./bin/ublk-mem --del=3       # just device 3
 
 In your own program, the same takes two calls:
 
-**Unrun kernel/guest example.** Requires a disposable guest; the offline check never executes it.
+Run device examples in a disposable Linux VM.
 
 ```go
 ids, err := ublk.ListDevices()

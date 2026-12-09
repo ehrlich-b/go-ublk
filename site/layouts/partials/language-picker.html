@@ -1,0 +1,6 @@
+<ul class="language-picker">
+  {{ range site.Data.quickstarts.pages }}
+  {{ $page := site.GetPage (printf "/quickstart/%s" .slug) }}
+  <li><a href="{{ $page.RelPermalink }}">{{ .name }} <span aria-hidden="true">→</span></a></li>
+  {{ end }}
+</ul>

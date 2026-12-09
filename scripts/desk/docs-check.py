@@ -43,9 +43,8 @@ def support_table(data):
         '| --- | --- | --- | --- | --- | --- |',
     ]
     for row in data['rows']:
-        url = row['url'] + '/-/blob/' + row['source_head'] + '/'
-        cells = [f"[{row['repo']}]({row['url']}/-/tree/{row['source_head']}) `{row['source_head']}`",
-                 f"`{row['sdk_head']}`; [{row['sdk_contract']}]({url}{row['sdk_contract']}) SHA-256 `{row['sdk_sha256']}`",
+        cells = [f"[{row['repo']}]({row['url']}) `{row['source_head']}`",
+                 f"`{row['sdk_head']}`; `{row['sdk_contract']}` SHA-256 `{row['sdk_sha256']}`",
                  row['release'] + '; ' + row['support']]
         for kind in ('qualification', 'measurement', 'sdk_artifact'):
             cell = row[kind]
@@ -62,7 +61,7 @@ def check_support_map(root):
     for row in data['rows']:
         head = SUPPORT_HEADS[row['repo']]
         require(row['source_head'] == row['sdk_head'] == head, 'mixed source heads: ' + row['repo'])
-        require(row['url'] == 'https://gitlab.com/ehrlich-b/' + row['repo'], 'unexpected source repository')
+        require(row['url'] == 'https://github.com/ehrlich-b/' + row['repo'], 'unexpected source repository')
         require(re.fullmatch('[0-9a-f]{64}', row['sdk_sha256']), 'full SDK contract hash required')
         require((row['sdk_contract'], row['sdk_sha256']) == SUPPORT_CONTRACTS[row['repo']],
                 'SDK contract differs from pinned source')

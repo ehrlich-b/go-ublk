@@ -1,9 +1,6 @@
 {{ define "main" }}
 {{- $toc := and (not .Params.notoc) (ge (len .Fragments.HeadingsMap) 3) -}}
-<details class="mobile-nav">
-  <summary>Menu</summary>
-  <nav aria-label="Site (mobile)">{{ partial "nav.html" . }}</nav>
-</details>
+{{ partial "mobile-nav.html" . }}
 <div class="layout{{ if $toc }} has-toc{{ end }}">
   <aside class="sidebar">
     <nav aria-label="Site">{{ partial "nav.html" . }}</nav>
@@ -23,7 +20,7 @@
       {{- end }}
       {{ .Content }}
       {{- block "after_content" . }}{{ end }}
-      <p class="edit-link"><a href="{{ site.Params.editBase }}{{ .File.Path }}">Edit this page on GitLab</a></p>
+      <p class="edit-link"><a href="{{ site.Params.editBase }}{{ .File.Path }}">Edit this page on GitHub</a></p>
     </article>
     {{ partial "pager.html" . }}
   </main>

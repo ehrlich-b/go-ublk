@@ -10,13 +10,15 @@ timeout = "60s"
   min = "0.134.0"
 
 [params]
-  tagline = "Linux ublk mechanics and library documentation"
-  description = "Learn Linux userspace block devices, then choose go-ublk, a pure Go library, or lib-ublk, a Zig engine with a C ABI and seven language entrypoints."
+  tagline = "Linux block devices in userspace"
+  description = "Build a Linux block device in userspace with lib-ublk or the pure-Go go-ublk library."
   author = "Bryan Ehrlich"
-  authorURL = "https://gitlab.com/ehrlich-b"
-  repo = "https://gitlab.com/ehrlich-b/go-ublk"
+  authorURL = "https://github.com/ehrlich-b"
+  repo = "https://github.com/ehrlich-b/go-ublk"
+  libRepo = "https://github.com/ehrlich-b/lib-ublk"
+  primarySections = ["why", "quickstart", "benchmark", "status"]
   pkg = "https://pkg.go.dev/ublk.ehrlich.dev/go-ublk"
-  editBase = "https://gitlab.com/ehrlich-b/go-ublk/-/blob/main/site/content/"
+  editBase = "https://github.com/ehrlich-b/go-ublk/edit/main/site/content/"
   # The upstream UAPI header the guide is written against.
   kernelHeader = "7.3-rc5"
 

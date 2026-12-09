@@ -1,4 +1,4 @@
-"""Check discovery on the module root and descendants using tiny HTML fixtures."""
+"""Check the GitHub module roots and descendants using small HTML fixtures."""
 import importlib.util
 from pathlib import Path
 import subprocess
@@ -12,10 +12,15 @@ checker = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(checker)
 
 
-def page():
-    return (f'<html><head><meta name="go-import" content="{checker.MODULE} git {checker.REPO}.git">'
-            f'<meta name="go-source" content="{checker.SOURCE}"></head>'
-            f'<body><a href="{checker.REPO}">GitLab</a></body></html>')
+def page(section):
+    imports, sources = checker.expected_metas(section)
+    repo = checker.REPOSITORIES.get(section, checker.REPOSITORIES["go-ublk"])
+    metas = (
+        f'<meta name="go-import" content="{imports[0]}">'
+        f'<meta name="go-source" content="{sources[0]}">' if imports else ""
+    )
+    return (f'<html><head>{metas}</head><body><a href="{repo}">GitHub</a>'
+            f'<a href="{checker.EDIT_BASE}fixture.md">Edit</a></body></html>')
 
 
 class ModulePathTests(unittest.TestCase):
@@ -26,44 +31,52 @@ class ModulePathTests(unittest.TestCase):
                 target = root / name
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_text(contents)
-            result = subprocess.run([sys.executable, str(CHECKER), str(root)],
+            result = subprocess.run([sys.executable, "-B", str(CHECKER), str(root)],
                                     capture_output=True, text=True)
             self.assertEqual(result.returncode == 0, valid, result.stdout + result.stderr)
             self.assertIn(diagnostic, result.stdout + result.stderr)
 
     def pages(self):
-        return {"go-ublk/index.html": page(), "go-ublk/guide/index.html": page()}
+        return {name: page(name.split("/")[0]) for name in (
+            "go-ublk/index.html", "go-ublk/guide/index.html",
+            "lib-ublk/index.html", "lib-ublk/bindings/go/index.html",
+        )}
 
-    def test_root_and_descendant(self):
-        self.check(self.pages(), True, "2 pages with discovery metadata")
+    def test_both_roots_and_descendants(self):
+        self.check(self.pages(), True, "4 Go module pages")
 
-    def test_module_index_rejects_missing_metadata(self):
+    def test_module_requires_metadata(self):
         for tag in ("go-import", "go-source"):
-            with self.subTest(tag=tag):
-                pages = self.pages()
-                pages["go-ublk/index.html"] = pages["go-ublk/index.html"].replace(f'name="{tag}"', 'name="absent"')
-                self.check(pages, False, f"wrong {tag}")
-
-    def test_source_metadata_rejections(self):
-        for name in self.pages():
-            for mutation, transform, diagnostic in [
-                ("missing", lambda s: s.replace('name="go-source"', 'name="absent"'), "wrong go-source"),
-                ("wrong", lambda s: s.replace("/-/tree/main", "/-/tree/wrong"), "wrong go-source"),
-                ("late", lambda s: s.replace('<meta name="go-source"', '<script></script><meta name="go-source"'), "go-source must precede"),
-                ("duplicate", lambda s: s.replace('</head>', f'<meta name="go-source" content="{checker.SOURCE}"></head>'), "wrong go-source"),
-            ]:
-                with self.subTest(page=name, mutation=mutation):
+            for name in self.pages():
+                with self.subTest(page=name, tag=tag):
                     pages = self.pages()
-                    pages[name] = transform(pages[name])
-                    self.check(pages, False, diagnostic)
+                    pages[name] = pages[name].replace(f'name="{tag}"', 'name="absent"')
+                    self.check(pages, False, f"wrong {tag}")
 
-    def test_non_module_page_requires_discovery_metadata(self):
+    def test_invalid_metadata(self):
+        name = "lib-ublk/bindings/go/index.html"
+        for mutation, transform, diagnostic in [
+            ("wrong module", lambda s: s.replace("lib-ublk git ", "go-ublk git "), "wrong go-import"),
+            ("wrong source", lambda s: s.replace("/tree/main", "/tree/wrong"), "wrong go-source"),
+            ("late", lambda s: s.replace('<meta name="go-source"', '<script></script><meta name="go-source"'), "go-source must precede"),
+            ("duplicate", lambda s: s.replace('</head>', s[s.index('<meta name="go-source"'):s.index('</head>')] + '</head>'), "wrong go-source"),
+        ]:
+            with self.subTest(mutation=mutation):
+                pages = self.pages()
+                pages[name] = transform(pages[name])
+                self.check(pages, False, diagnostic)
+
+    def test_other_pages_do_not_claim_a_module(self):
         pages = self.pages()
-        pages["index.html"] = page()
+        pages["index.html"] = page("")
         self.check(pages, True)
-        pages["index.html"] = f'<a href="{checker.REPO}">GitLab</a>'
+        pages["index.html"] = page("go-ublk")
         self.check(pages, False, "wrong go-import")
 
+    def test_requires_real_binding_page(self):
+        pages = self.pages()
+        del pages["lib-ublk/bindings/go/index.html"]
+        self.check(pages, False, "missing module page: lib-ublk/bindings/go/index.html")
 
 
 if __name__ == "__main__":

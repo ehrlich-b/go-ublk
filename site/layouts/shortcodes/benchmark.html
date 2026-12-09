@@ -1,0 +1,8 @@
+{{ $bench := site.Data.bench }}
+{{ with $bench.report }}
+  {{ $.Page.RenderString (dict "display" "block") . }}
+{{ else }}
+  <h2>New numbers pending</h2>
+  <p>The previous report covers the workloads and revisions tested on October 10, 2026.</p>
+{{ end }}
+<p><a href="{{ $bench.historical_report }}">Read the October 10, 2026 benchmark report</a></p>

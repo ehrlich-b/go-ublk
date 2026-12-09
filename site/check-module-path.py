@@ -1,66 +1,93 @@
 #!/usr/bin/env python3
-"""Verify Go discovery metadata and visible GitLab links in built site HTML."""
+"""Verify GitHub Go discovery metadata and repository links in the built site."""
+import argparse
 from html.parser import HTMLParser
 from pathlib import Path
-import sys
 
-MODULE = "ublk.ehrlich.dev/go-ublk"
-REPO = "https://gitlab.com/ehrlich-b/go-ublk"
-SOURCE = f"{MODULE} {REPO} {REPO}/-/tree/main{{/dir}} {REPO}/-/blob/main{{/dir}}/{{file}}#L{{line}}"
+REPOSITORIES = {
+    name: f"https://github.com/ehrlich-b/{name}" for name in ("go-ublk", "lib-ublk")
+}
+MODULE_PAGES = (
+    "go-ublk/index.html", "lib-ublk/index.html", "lib-ublk/bindings/go/index.html"
+)
+EDIT_BASE = f"{REPOSITORIES['go-ublk']}/edit/main/site/content/"
+
+
+def expected_metas(section):
+    if section not in REPOSITORIES:
+        return [], []
+    module = f"ublk.ehrlich.dev/{section}"
+    repo = REPOSITORIES[section]
+    return (
+        [f"{module} git {repo}.git"],
+        [f"{module} {repo} {repo}/tree/main{{/dir}} {repo}/blob/main{{/dir}}/{{file}}#L{{line}}"],
+    )
 
 
 class Page(HTMLParser):
+    # The site minifier may omit optional head/body tags. The first script,
+    # style or body element is still the end of the discovery metadata region.
     def __init__(self):
         super().__init__()
-        self.head = False
         self.raw_seen = False
         self.imports = []
         self.sources = []
-        self.link = None
-        self.gitlab_visible = False
+        self.links = set()
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
-        if tag == "head":
-            self.head = True
-        if self.head and tag in {"script", "style"}:
+        if tag in {"script", "style", "body", "header", "main", "a"}:
             self.raw_seen = True
         if tag == "meta" and attrs.get("name") in {"go-import", "go-source"}:
             name = attrs["name"]
-            assert self.head and not self.raw_seen, f"{name} must precede raw script/style in head"
+            if self.raw_seen:
+                raise ValueError(f"{name} must precede raw script/style and body content")
             values = self.imports if name == "go-import" else self.sources
             values.append(attrs.get("content"))
-        if tag == "a":
-            self.link = attrs.get("href")
+        if tag == "a" and attrs.get("href"):
+            self.links.add(attrs["href"])
 
     def handle_endtag(self, tag):
         if tag == "head":
-            self.head = False
-        if tag == "a":
-            self.link = None
+            self.raw_seen = True
 
-    def handle_data(self, data):
-        if self.link == REPO and data.strip() == "GitLab":
-            self.gitlab_visible = True
+
+def check_page(text, section):
+    page = Page()
+    page.feed(text)
+    imports, sources = expected_metas(section)
+    if page.imports != imports:
+        raise ValueError(f"wrong go-import metadata {page.imports}")
+    if page.sources != sources:
+        raise ValueError(f"wrong go-source metadata {page.sources}")
+    if REPOSITORIES.get(section, REPOSITORIES["go-ublk"]) not in page.links:
+        raise ValueError("missing visible GitHub repository link")
+    if any("gitlab.com/ehrlich-b/" in link.lower() for link in page.links):
+        raise ValueError("repository link still points to GitLab")
+    return page
 
 
 def main():
-    root = Path(sys.argv[1] if len(sys.argv) > 1 else "site/public")
-    paths = sorted(root.rglob("*.html"))
-    assert (root / "go-ublk/index.html") in paths, "missing module root page"
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("public", type=Path, nargs="?", default=Path("site/public"))
+    root = parser.parse_args().public
+    for name in MODULE_PAGES:
+        if not (root / name).is_file():
+            raise SystemExit(f"missing module page: {name}")
+
     checked = 0
-    for path in paths:
-        page = Page()
-        page.feed(path.read_text())
+    for path in sorted(root.rglob("*.html")):
         relative = path.relative_to(root)
-        expected = [f"{MODULE} git {REPO}.git"]
-        assert page.imports == expected, f"{relative}: wrong go-import metadata {page.imports}"
-        expected_sources = [SOURCE]
-        assert page.sources == expected_sources, f"{relative}: wrong go-source metadata {page.sources}"
-        assert page.gitlab_visible, f"{relative}: no visible GitLab source link"
-        checked += bool(expected)
-    assert checked > 1, "missing descendant discovery coverage"
-    print(f"PASS: {checked} pages with discovery metadata and visible GitLab source links")
+        section = relative.parts[0]
+        try:
+            page = check_page(path.read_text(encoding="utf-8"), section)
+            if relative.name == "index.html" and relative.parent != Path("."):
+                if not any(link.startswith(EDIT_BASE) for link in page.links):
+                    raise ValueError("missing GitHub edit link")
+        except ValueError as error:
+            raise SystemExit(f"{relative}: {error}") from error
+        checked += bool(expected_metas(section)[0])
+    print(f"PASS: {checked} Go module pages with GitHub discovery metadata and repository links")
 
 
 if __name__ == "__main__":

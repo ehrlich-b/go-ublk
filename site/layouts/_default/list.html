@@ -1,8 +1,5 @@
 {{ define "main" }}
-<details class="mobile-nav">
-  <summary>Menu</summary>
-  <nav aria-label="Site (mobile)">{{ partial "nav.html" . }}</nav>
-</details>
+{{ partial "mobile-nav.html" . }}
 <div class="layout">
   <aside class="sidebar">
     <nav aria-label="Site">{{ partial "nav.html" . }}</nav>
@@ -14,17 +11,20 @@
         {{- with .Description }}<p class="lede">{{ . }}</p>{{ end }}
       </header>
       {{ .Content }}
-      {{- if not .Params.nolist }}
-      <ol class="chapter-list">
+      {{- $collapsed := and .Params.nolist (gt (len .RegularPages) 8) }}
+      {{- if or (not .Params.nolist) $collapsed }}
+      {{- if $collapsed }}<details class="chapter-details"><summary>All documentation</summary>{{ end }}
+      <ul class="chapter-list" id="chapters">
         {{- range .Pages.ByWeight }}
         <li>
           <a href="{{ .RelPermalink }}">{{ .Title }}</a>
           {{- with .Description }}<p>{{ . }}</p>{{ end }}
         </li>
         {{- end }}
-      </ol>
+      </ul>
+      {{- if $collapsed }}</details>{{ end }}
       {{- end }}
-      <p class="edit-link"><a href="{{ site.Params.editBase }}{{ .File.Path }}">Edit this page on GitLab</a></p>
+      <p class="edit-link"><a href="{{ site.Params.editBase }}{{ .File.Path }}">Edit this page on GitHub</a></p>
     </article>
     {{ partial "pager.html" . }}
   </main>

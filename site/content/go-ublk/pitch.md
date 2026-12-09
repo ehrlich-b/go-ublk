@@ -17,9 +17,9 @@ pass the Backend to DefaultParams and CreateAndServe. Those are ordinary Go
 methods with positional offsets. You keep the data model, synchronization and
 persistence policy. The library owns the kernel control protocol, io_uring queue
 transport, tag reuse and device lifetime. The method definitions are in
-[interfaces.go](https://gitlab.com/ehrlich-b/go-ublk/-/blob/b04d520a3f0fb6e4ddd825d52d78776f594a43a1/interfaces.go),
+[interfaces.go](https://github.com/ehrlich-b/go-ublk/blob/b04d520a3f0fb6e4ddd825d52d78776f594a43a1/interfaces.go),
 and the lifecycle is implemented in
-[backend.go](https://gitlab.com/ehrlich-b/go-ublk/-/blob/b04d520a3f0fb6e4ddd825d52d78776f594a43a1/backend.go).
+[backend.go](https://github.com/ehrlich-b/go-ublk/blob/b04d520a3f0fb6e4ddd825d52d78776f594a43a1/backend.go).
 
 This is a useful integration point for a team that can test its mapping logic as
 a Go package before introducing kernel state. The shipped compressed RAM and
@@ -45,14 +45,14 @@ responsibility. A Handler is not a shortcut around flush or FUA semantics.
 Pure Go is a verifiable packaging property here: go.mod pins x/sys, and the
 repository implements its own rings and UAPI encoding. There is no cgo or
 liburing dependency in this source baseline. `CGO_ENABLED=0` compilation is part
-of the documentation check. This simplifies a Go application's build graph;
+for the source examples. This simplifies a Go application's build graph;
 it does not establish a stable C ABI or a performance advantage over another
 implementation.
 
 ## A concrete integration
 
 Use the existing
-[file exporter](https://gitlab.com/ehrlich-b/go-ublk/-/tree/b04d520a3f0fb6e4ddd825d52d78776f594a43a1/examples/ublk-loop)
+[file exporter](https://github.com/ehrlich-b/go-ublk/tree/b04d520a3f0fb6e4ddd825d52d78776f594a43a1/examples/ublk-loop)
 as the complete integration example. `loop.go` opens a scratch file, uses
 positional I/O and exposes Sync as Flush. `main.go` sets VolatileCache according
 to its buffered or O_DSYNC mode, calls CreateAndServe, handles signals and queue
@@ -69,7 +69,7 @@ metadata and cache coherency still belong to your implementation.
 Before attaching any kernel device, run the file backend tests and offline labs.
 Then use a separately authorized disposable guest to verify negotiated features,
 raw read/write/flush, failure handling and teardown. The
-[guest handoff](/learn/walkthrough/#guest-handoff-requirements-still-to-execute)
+[real-device checklist](/learn/walkthrough/#guest-handoff-requirements-still-to-execute)
 records the evidence still missing for this edition.
 
 ## Alternatives and tradeoffs
@@ -85,7 +85,7 @@ records the evidence still missing for this edition.
 
 The kernel's [ublk overview](https://docs.kernel.org/6.12/block/ublk.html)
 provides the framework context. Upstream libublksrv and libublk-rs are distinct
-projects; [lib-ublk](https://gitlab.com/ehrlich-b/lib-ublk) is the universal ublk library with an experimental ABI 0.2.
+projects; [lib-ublk](https://github.com/ehrlich-b/lib-ublk) is the universal ublk library with an experimental ABI 0.2.
 
 ## Limits you should decide on early
 

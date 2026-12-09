@@ -26,8 +26,6 @@ If any step fails, everything done so far is undone and the error is returned. N
 
 When `CreateAndServe` or `Start` returns, `/dev/ublkbN` exists. udev's work (permissions, `/dev/disk/by-*` links) follows asynchronously; wait for it with `udevadm settle` if you depend on it.
 
-**Unrun reference excerpt.** This is a declaration, sketch or sample output, rather than a standalone program.
-
 ```text
               Create                    Start(ctx)
   (none) ───────────────► created ───────────────────────► running ──── Detach ───► detached
@@ -44,7 +42,7 @@ When `CreateAndServe` or `Start` returns, `/dev/ublkbN` exists. udev's work (per
 
 The context given to `CreateAndServe` or `Start` (or `Options.Context`) bounds how long the device serves. **Cancelling it stops the device gracefully**, exactly as `Stop` does: the kernel drains in-flight I/O through the still-running queues, then the queues exit. Afterwards call `Close` to delete the device. Wiring a signal context straight into `CreateAndServe` is therefore safe:
 
-**Unrun kernel/guest example.** Requires a disposable guest; the offline check never executes it.
+Run device examples in a disposable Linux VM.
 
 ```go
 ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
@@ -106,7 +104,7 @@ Recovery lets a block device outlive the process serving it: for crash recovery,
 
 **`ublk.Recover(ctx, id, params, options)`** takes such a device over — after a `Detach`, or after the previous server crashed. Geometry and features come from the kernel; `params` supplies the backend and the data-plane options (`Inline`, `ThreadsPerQueue`, `CPUAffinity`), and the backend's size must match the device's. It waits (up to 30 seconds) for the kernel to finish releasing the previous server, sends `START_USER_RECOVERY`, starts the queues, and sends `END_USER_RECOVERY`, which makes the device live again and releases the held I/O.
 
-**Unrun kernel/guest example.** Requires a disposable guest; the offline check never executes it.
+Run device examples in a disposable Linux VM.
 
 ```go
 // New server process, upgraded binary:

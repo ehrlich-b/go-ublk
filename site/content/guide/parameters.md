@@ -9,8 +9,6 @@ weight: 50
 
 ## Layout and versioning
 
-**Unrun reference excerpt.** This is a declaration, sketch or sample output, rather than a standalone program.
-
 ```c
 struct ublk_params {
     __u32 len;     /* bytes of this structure the caller is passing */
@@ -40,8 +38,6 @@ The structure only grows at the end, so a server compiled against an older heade
 `len` must be non-zero, no larger than the control header's `len`, and `types` must be non-zero. `SET_PARAMS` is accepted only before the disk exists; after `START_DEV` it fails with `EACCES`. A validation failure returns `EINVAL` and clears every parameter, including ones that were valid.
 
 ## basic
-
-**Unrun reference excerpt.** This is a declaration, sketch or sample output, rather than a standalone program.
 
 ```c
 struct ublk_param_basic {
@@ -83,8 +79,6 @@ The last two define the [durability contract](/guide/io-operations/). If a compl
 
 ## discard
 
-**Unrun reference excerpt.** This is a declaration, sketch or sample output, rather than a standalone program.
-
 ```c
 struct ublk_param_discard {
     __u32 discard_alignment;
@@ -110,8 +104,6 @@ Advertise only what the backend implements. A server that advertises discard and
 
 ## devt
 
-**Unrun reference excerpt.** This is a declaration, sketch or sample output, rather than a standalone program.
-
 ```c
 struct ublk_param_devt {
     __u32 char_major, char_minor;   /* /dev/ublkcN */
@@ -122,8 +114,6 @@ struct ublk_param_devt {
 Read-only. Including `UBLK_PARAM_TYPE_DEVT` in a `SET_PARAMS` fails with `EINVAL`. `GET_PARAMS` always fills it. Useful for finding the device nodes inside a container or without udev.
 
 ## zoned
-
-**Unrun reference excerpt.** This is a declaration, sketch or sample output, rather than a standalone program.
 
 ```c
 struct ublk_param_zoned {
@@ -138,8 +128,6 @@ Valid only on a device created with `UBLK_F_ZONED`, and required on one. `max_zo
 
 ## dma_align
 
-**Unrun reference excerpt.** This is a declaration, sketch or sample output, rather than a standalone program.
-
 ```c
 struct ublk_param_dma_align {
     __u32 alignment;   /* a mask: required alignment minus one */
@@ -150,8 +138,6 @@ struct ublk_param_dma_align {
 The memory alignment the block layer must guarantee for request buffers, as a mask (`alignment + 1` must be a power of two, and `alignment` smaller than the page size). Without the block, the kernel uses a mask of 3 (4-byte alignment). It matters for [zero copy](/guide/data-copy/), where request pages are handed straight to the backend: a backend file opened `O_DIRECT` typically needs 512-byte alignment (mask 511).
 
 ## segment
-
-**Unrun reference excerpt.** This is a declaration, sketch or sample output, rather than a standalone program.
 
 ```c
 struct ublk_param_segment {
@@ -165,8 +151,6 @@ struct ublk_param_segment {
 Scatter-gather limits for the request, mostly to make zero-copy requests acceptable to the backend without being split again. `seg_boundary_mask + 1` must be a power of two and at least 4096 (`UBLK_MIN_SEGMENT_SIZE`); `max_segment_size` must be at least 4096. The header warns that setting any of the three to 0 is undefined. Without the block, the kernel allows up to 65535 segments of unlimited size.
 
 ## integrity
-
-**Unrun reference excerpt.** This is a declaration, sketch or sample output, rather than a standalone program.
 
 ```c
 struct ublk_param_integrity {
@@ -186,8 +170,6 @@ Valid only with `UBLK_F_INTEGRITY` (Linux 7.0). Describes per-block metadata and
 ## A worked example
 
 A 64 GiB device with 4096-byte logical and physical blocks, 1 MiB maximum requests, a write-back cache, discard and write-zeroes on a 4 KiB allocation unit:
-
-**Unrun reference excerpt.** This is a declaration, sketch or sample output, rather than a standalone program.
 
 ```c
 struct ublk_params p = {

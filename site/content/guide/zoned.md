@@ -30,8 +30,6 @@ Why user copy or zero copy: a zone append returns the sector it landed at, and t
 
 `struct ublk_param_zoned` is 32 bytes at offset 76 of `struct ublk_params` (see [Device parameters](/guide/parameters/)):
 
-**Unrun reference excerpt.** This is a declaration, sketch or sample output, rather than a standalone program.
-
 ```c
 struct ublk_param_zoned {
 	__u32 max_open_zones;           /* 0 = no limit; must be <= number of zones */
@@ -69,8 +67,6 @@ On a device created without `UBLK_F_ZONED` the kernel fails zone requests itself
 
 A zone append writes data at a zone's current write pointer and tells the caller where it went. The descriptor's `start_sector` is the start of the target zone, not the write position. Read the data as for a WRITE (with `pread()` on `/dev/ublkcN` in user-copy mode), write it at the zone's write pointer, advance the pointer, and commit with both the byte count and the landing sector:
 
-**Unrun reference excerpt.** This is a declaration, sketch or sample output, rather than a standalone program.
-
 ```c
 struct ublksrv_io_cmd *cmd = sqe_cmd(sqe);
 cmd->q_id   = q_id;
@@ -90,8 +86,6 @@ Zone reports are driver-internal requests: no application issues them as I/O. Th
 - `nr_zones` (the union member that is `nr_sectors` for other ops): the most zones to report.
 
 The server fills the request buffer with an array of `struct blk_zone` from `<linux/blkzoned.h>` (64 bytes each), one per zone starting at `start_sector`, and writes it into the request with `pwrite()` at offset 0 of the tag's user-copy position. To report fewer zones than asked, end the array with a zeroed entry; the kernel stops at the first zone whose `len` is 0. A large report may be split into several requests, each with its own `start_sector`.
-
-**Unrun reference excerpt.** This is a declaration, sketch or sample output, rather than a standalone program.
 
 ```c
 struct blk_zone z[nr_zones];

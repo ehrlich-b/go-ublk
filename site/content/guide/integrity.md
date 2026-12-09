@@ -34,8 +34,6 @@ The checksum type fixes the PI tuple size: 0 bytes for `NONE` (metadata without 
 
 A typical NVMe-style format with 8 bytes of T10-DIF PI per 512-byte sector:
 
-**Unrun reference excerpt.** This is a declaration, sketch or sample output, rather than a standalone program.
-
 ```c
 params.types |= UBLK_PARAM_TYPE_INTEGRITY;
 params.integrity = (struct ublk_param_integrity){
@@ -52,8 +50,6 @@ params.integrity = (struct ublk_param_integrity){
 A request that carries an integrity payload has `UBLK_IO_F_INTEGRITY` (`1 << 18`) set in its descriptor's `op_flags`. Not every request does; check the flag rather than assuming.
 
 The metadata length follows from the data length: one `metadata_size` chunk per protection interval, so `(nr_sectors << 9 >> interval_exp) * metadata_size` bytes. Address it exactly like the data, with `UBLKSRV_IO_INTEGRITY_FLAG` (`1ULL << 62`) ORed into the user-copy position. The direction rules are the data's: `pread` takes a WRITE's metadata out of the request, `pwrite` puts a READ's metadata into it. This is the selftest server's code, lightly condensed:
-
-**Unrun reference excerpt.** This is a declaration, sketch or sample output, rather than a standalone program.
 
 ```c
 if (desc->op_flags & UBLK_IO_F_INTEGRITY) {

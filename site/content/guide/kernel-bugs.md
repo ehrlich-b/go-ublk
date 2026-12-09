@@ -89,8 +89,6 @@ Three driver fixes from the 7.0 and 7.1 cycles harden what happens when a server
 
 **The one observed crash.** On x86_64 Ubuntu 6.17.0-14, a graceful stop of a busy device produced:
 
-**Unrun reference excerpt.** This is a declaration, sketch or sample output, rather than a standalone program.
-
 ```text
 BUG: kernel NULL pointer dereference, address: 0000000000000008
 RIP: io_req_uring_cleanup+0x18
@@ -117,8 +115,6 @@ Running one conformance suite under dozens of kernels turned up these. They affe
 **Provided-buffer rings cannot be registered on Ubuntu's 6.8 kernels.** On Ubuntu 6.8.0-146 (24.04 GA) and 6.8.0-138 (22.04 HWE), `IORING_REGISTER_PBUF_RING` fails with `-EINVAL` for every valid registration: user memory or `IOU_PBUF_RING_MMAP`, any ring size. A registration with a non-zero reserved field, which the kernel must reject, is accepted instead. The changelog for 6.8.0-146 includes a backport of "io_uring/kbuf: use mem_is_zero()", which replaced the reserved-field check, and the backported check is inverted. Mainline 6.8.12, 6.9, Ubuntu's 6.11 and 7.0 are not affected. ublk itself uses provided-buffer rings only for batch I/O, which needs 7.0, but a server whose backend uses them for its own io_uring I/O (liburing's `io_uring_setup_buf_ring`, for example) fails on these kernels.
 
 **UBSAN `array-index-out-of-bounds` in `io_buffer_register_bvec`.** Zero copy, through `UBLK_U_IO_REGISTER_IO_BUF` or automatic buffer registration, logs this on Fedora 42 (6.19.14) and Fedora 43 and 44 (7.2.8):
-
-**Unrun reference excerpt.** This is a declaration, sketch or sample output, rather than a standalone program.
 
 ```text
 UBSAN: array-index-out-of-bounds in io_uring/rsrc.c:1070:12

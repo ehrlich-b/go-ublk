@@ -1,36 +1,22 @@
+{{ define "bodyclass" }}home{{ end }}
 {{ define "main" }}
-{{- $toc := and (not .Params.notoc) (ge (len .Fragments.HeadingsMap) 3) -}}
-<details class="mobile-nav">
-  <summary>Menu</summary>
-  <nav aria-label="Site (mobile)">{{ partial "nav.html" . }}</nav>
-</details>
-<div class="layout{{ if $toc }} has-toc{{ end }}">
-  <aside class="sidebar">
-    <nav aria-label="Site">{{ partial "nav.html" . }}</nav>
-  </aside>
-  <main id="main" class="content">
-    <article class="prose ublk-overview">
-      <header class="page-header">
-        {{- with .Parent }}{{ if not .IsHome }}<p class="eyebrow"><a href="{{ .RelPermalink }}">{{ .Params.navTitle | default .LinkTitle }}</a></p>{{ end }}{{ end }}
-        <h1>{{ .Title }}</h1>
-        {{- with .Description }}<p class="lede">{{ . }}</p>{{ end }}
-      </header>
-      {{- if $toc }}
-      <details class="toc-inline">
-        <summary>On this page</summary>
-        {{ replace .TableOfContents `<nav id="TableOfContents">` `<nav aria-label="On this page">` | safeHTML }}
-      </details>
-      {{- end }}
-      {{ .Content }}
-      {{- block "after_content" . }}{{ end }}
-      <p class="edit-link"><a href="{{ site.Params.editBase }}{{ .File.Path }}">Edit this page on GitLab</a></p>
-    </article>
-  </main>
-  {{- if $toc }}
-  <aside class="toc" aria-label="On this page">
-    <p class="toc-title">On this page</p>
-    {{ .TableOfContents }}
-  </aside>
-  {{- end }}
-</div>
+{{ partial "mobile-nav.html" . }}
+<main id="main" class="home-main">
+  <header class="hero">
+    <h1>{{ .Title }}</h1>
+    <p class="hero-lede">{{ .Description }}</p>
+    <div class="prose">{{ .Content }}</div>
+    <a href="/why/">Why use ublk? <span aria-hidden="true">→</span></a>
+  </header>
+  <section aria-labelledby="language-heading">
+    <h2 id="language-heading">Pick a language</h2>
+    {{ partial "language-picker.html" . }}
+  </section>
+  <section class="peer-panel" aria-labelledby="go-heading">
+    <h2 id="go-heading">go-ublk</h2>
+    <p>A separate, pure-Go library for serving block devices without cgo or liburing.</p>
+    <p><code>go get ublk.ehrlich.dev/go-ublk</code></p>
+    <a href="/go-ublk/">Explore go-ublk <span aria-hidden="true">→</span></a>
+  </section>
+</main>
 {{ end }}

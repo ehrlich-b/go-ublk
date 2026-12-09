@@ -248,8 +248,8 @@ class ScopeControls(unittest.TestCase):
         (site / 'layouts/_default/single.html').write_text('{{ define "main" }}{{ .Content }}{{ end }}')
         (site / 'layouts/_default/list.html').write_text('{{ define "main" }}{{ .Content }}{{ end }}')
         (site / 'layouts/index.html').write_text('<html><body>Offline support fixture</body></html>')
-        # Only local stubs for the two existing internal links, never production.
-        for path in ('reference/benchmarks', 'lib-ublk/benchmarks'):
+        # Local stubs for the compatibility page's internal links.
+        for path in ('status', 'benchmark'):
             target = site / 'content' / (path + '.md')
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text('---\ntitle: Fixture link target\n---\nLocal link target only.\n')

@@ -102,7 +102,7 @@ For the non-batch protocol, think of a slot as a sequence of ownership transfers
 This ownership model is an explanation of the
 [v6.12 driver](https://github.com/torvalds/linux/blob/v6.12/drivers/block/ublk_drv.c),
 not a promise that every later mode uses identical commands. go-ublk's
-[Request contract](https://gitlab.com/ehrlich-b/go-ublk/-/blob/b04d520a3f0fb6e4ddd825d52d78776f594a43a1/request.go)
+[Request contract](https://github.com/ehrlich-b/go-ublk/blob/b04d520a3f0fb6e4ddd825d52d78776f594a43a1/request.go)
 ends the caller's access at Complete, which may precede transport submission.
 A Backend has an even shorter borrowed-buffer lifetime: just its method call.
 
@@ -152,7 +152,7 @@ A successful read returns the requested bytes. A short backend read with no
 error is not silent success; go-ublk's adapter converts it to an error. A
 successful ordinary write accepts the requested bytes according to the device's
 advertised cache policy. A short write must not be acknowledged as a full write.
-The go-ublk [adapter source](https://gitlab.com/ehrlich-b/go-ublk/-/blob/b04d520a3f0fb6e4ddd825d52d78776f594a43a1/internal/queue/adapter.go)
+The go-ublk [adapter source](https://github.com/ehrlich-b/go-ublk/blob/b04d520a3f0fb6e4ddd825d52d78776f594a43a1/internal/queue/adapter.go)
 normalizes these results before completion.
 
 With a volatile write cache, completion can precede persistence. Flush establishes

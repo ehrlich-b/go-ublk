@@ -239,16 +239,7 @@
     "role": "network",
     "reason": "Public network installation/source acquisition; UNRUN by the offline check.",
     "language": "sh",
-    "sha256": "85c95df7500839ea2446aac708ea67b6515833145f1f63ce49d25de0cda2b942"
-  },
-  "site/content/go-ublk/_index.md:2": {
-    "language": "sh",
-    "sha256": "d48f39ed9a4ecbb2d1eab285674ab31e67036d674dfc7de300e2fca7a0745400",
-    "role": "run-shell",
-    "reason": "Device-free shell example with explicit stdout and/or artifact oracle.",
-    "stdout_patterns": [
-      "^offline import: FLUSH$"
-    ]
+    "sha256": "9924f4d485056865f762df0927bd3f5faf3895ecffe3a3991a08d0f30b792bca"
   },
   "site/content/go-ublk/backends.md:1": {
     "language": "go",
@@ -368,7 +359,7 @@
     "role": "network",
     "reason": "Public network installation/source acquisition; UNRUN by the offline check.",
     "language": "sh",
-    "sha256": "720f5346db6f5ec8b1a05871bcc6fa7e81045d9d6fd7aee8faccd18c3c4c1759"
+    "sha256": "ad61a9f5bf5942e710631b2c123ee9aef1a1d11a565111c78266b867dc32f13b"
   },
   "site/content/go-ublk/getting-started.md:8": {
     "language": "sh",
@@ -423,7 +414,7 @@
   },
   "site/content/go-ublk/source-installation.md:1": {
     "language": "sh",
-    "sha256": "6dbc8019d973d8710430ea23e992d50024b4878b4de81bdab67a282797e23a50",
+    "sha256": "aea5ef0564493c72edcf1f3200d81b32b5d46b91294f770e66eaed16ca089ec6",
     "role": "run-shell",
     "reason": "Device-free shell example with explicit stdout and/or artifact oracle.",
     "stdout_patterns": [
@@ -705,7 +696,7 @@
   },
   "site/content/learn/walkthrough.md:1": {
     "language": "sh",
-    "sha256": "1c9a6f91623fa2651d2c8713964b83f18f58165da43113a9c49d2a1f61d34a95",
+    "sha256": "edfd63aad3c9bdf10f0dff16acf383c0fbdda22aec4f95f8f4b1b9670c655501",
     "role": "run-shell",
     "reason": "Device-free shell example with explicit stdout and/or artifact oracle.",
     "stdout_patterns": [
@@ -717,7 +708,7 @@
   },
   "site/content/learn/walkthrough.md:2": {
     "language": "sh",
-    "sha256": "6b5518d00a922f0a6f1a3d47450cf68a208a052c2e6da874472630a3c064b467",
+    "sha256": "d8764b317ee6a271ffb2ee849c1349f4eb1bb77fc46301e7c25dc504dbbe784a",
     "role": "run-shell",
     "reason": "Device-free shell example with explicit stdout and/or artifact oracle.",
     "artifacts": "compression",
@@ -728,7 +719,7 @@
   },
   "site/content/learn/walkthrough.md:3": {
     "language": "sh",
-    "sha256": "a2fcbfe3a64ea71eeead340f40b1dcb95a2abe8225f17a2a4487bfd1c0b76467",
+    "sha256": "4bc64a7aac7b685d100c3a511098cf2eab8a154d0b0d94001daa9702ed5bd81c",
     "role": "run-shell",
     "reason": "Device-free shell example with explicit stdout and/or artifact oracle.",
     "artifacts": "snapshots",
@@ -740,7 +731,7 @@
   },
   "site/content/learn/walkthrough.md:4": {
     "language": "sh",
-    "sha256": "a60d3cdaa92c50d8abe9802af17af23b350910bb1fc316ca2b49ef454196c65a",
+    "sha256": "5c776fcd29f73bd3adfc6aaa7297484e006d7211bfdf1459c5ced27045199997",
     "role": "run-shell",
     "reason": "Device-free shell example with explicit stdout and/or artifact oracle.",
     "artifacts": "site",
@@ -1068,23 +1059,12 @@
     "sha256": "d23967be80c5c5c8cd2e68dd67d8cf9e0714915ae327ad20fe98f75f522232c9",
     "language": "go"
   },
-  "site/content/lib-ublk/installation.md:1": {
+  "site/content/lib-ublk/compatibility.md:1": {
     "language": "sh",
-    "sha256": "84fa3a24aacb0bb0a68aa8a79181cdd79bf693c359985db1c5c630c53af817e7",
-    "role": "maintenance",
-    "reason": "Build requires the separate pinned lib-ublk checkout and Zig 0.15.2; checked against that source, not executed by this Go repository check."
-  },
-  "site/content/lib-ublk/installation.md:2": {
-    "language": "sh",
-    "sha256": "b580817e57c42410e200b42ebbcad522dd102b1a811538f6c6507958f431520f",
-    "role": "maintenance",
-    "reason": "Sanitizer script requires the separate pinned lib-ublk checkout and its toolchain; checked against that source, not executed by this Go repository check."
-  },
-  "site/content/lib-ublk/installation.md:3": {
-    "language": "sh",
-    "sha256": "ae09397656c5057b3c3ee9da6caa7ee557a344c5aef1b81b06b6490cc7397866",
-    "role": "guest",
-    "reason": "Creates a ublk device and requires a suitable disposable Linux guest; source-matched but UNRUN."
+    "sha256": "a596569e50ff9e5758203ccf5976bba3044c3053de0b2cf58f1bfe5cdf5d23a7",
+    "role": "run-shell",
+    "reason": "Device-free source/SDK map and complete documentation inventory audit; no source acquisition or measurements.",
+    "stdout": "PASS support map: two pinned repositories; release and measurements required-unrun; no parity claim\n"
   },
   "site/static/evidence/2026-10-10/bench-baseline-report.md:1": {
     "language": "json",
@@ -1239,7 +1219,7 @@
   },
   "site/content/go-ublk/performance.md:1": {
     "language": "sh",
-    "sha256": "b72a6a5500ae3f647bc24123ad895b72ce90bf7d4bbd9456525316137bd8ece8",
+    "sha256": "a596569e50ff9e5758203ccf5976bba3044c3053de0b2cf58f1bfe5cdf5d23a7",
     "role": "run-shell",
     "reason": "Device-free source/SDK map and complete documentation inventory audit; no source acquisition or measurements.",
     "stdout": "PASS support map: two pinned repositories; release and measurements required-unrun; no parity claim\n"

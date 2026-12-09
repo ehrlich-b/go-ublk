@@ -72,8 +72,6 @@ The new server is an ordinary process that knows the device ID. It does not send
 3. **Attach the queues.** Open `/dev/ublkcN` (only one open file is allowed at a time; a second open fails with `-EBUSY`). The process that opens it becomes the device's server. Map each queue's descriptor array, set up the per-queue rings, and issue `UBLK_U_IO_FETCH_REQ` for every tag of every queue, exactly as at first startup (see the [data plane](/guide/data-plane/)).
 4. **End recovery.** Send {{< uapi "UBLK_U_CMD_END_USER_RECOVERY" >}} with `data[0]` set to the server's PID, which must be the thread-group ID of the process that opened `/dev/ublkcN` or the command fails with `-EINVAL`. Like `START_DEV`, it waits until every tag has been fetched, so send it from a control thread while the queue threads prime, or after they have. A signal interrupts the wait with `-EINTR`. When it returns 0 the device is `LIVE` again and the kernel kicks the requeue list: waiting and reissued requests arrive as completions of the fetches you just submitted.
 
-**Unrun reference excerpt.** This is a declaration, sketch or sample output, rather than a standalone program.
-
 ```c
 /* new server, recovering device `id` */
 struct ublksrv_ctrl_dev_info info;

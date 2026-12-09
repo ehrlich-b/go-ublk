@@ -1,0 +1,66 @@
+{
+  "qualified": {
+    "revision": "13a08ed43cd265c4bff00bdcce255d712df577ea",
+    "date": "2026-11-24",
+    "kernel": "Debian 6.12.115+deb13.1-cloud-amd64",
+    "arch": "x86-64",
+    "bindings_passed": 7,
+    "bindings_total": 7,
+    "bindings": [
+      {
+        "name": "C",
+        "outcome": "Pass"
+      },
+      {
+        "name": "C++",
+        "outcome": "Pass"
+      },
+      {
+        "name": "Rust",
+        "outcome": "Pass"
+      },
+      {
+        "name": "Go (cgo)",
+        "outcome": "Pass"
+      },
+      {
+        "name": "Python",
+        "outcome": "Pass"
+      },
+      {
+        "name": "Zig",
+        "outcome": "Pass"
+      },
+      {
+        "name": "lang",
+        "outcome": "Pass"
+      }
+    ],
+    "documentation": "https://github.com/ehrlich-b/lib-ublk/blob/main/docs/QUALIFICATION.md"
+  },
+  "kernels": [
+    {
+      "distribution": "Ubuntu",
+      "kernel": "6.18.65-061865-generic",
+      "revision": "13a08ed43cd265c4bff00bdcce255d712df577ea",
+      "bindings_passed": 7,
+      "stages_passed": 33,
+      "outcome": "FAIL",
+      "blockers": [
+        "SIGKILL: shutdown-SIGKILL-02: leaked devices: ['/dev/ublkc0', '/sys/class/ublk-char/ublkc0']"
+      ]
+    },
+    {
+      "distribution": "Ubuntu",
+      "kernel": "7.4.0-070400rc4-generic",
+      "revision": "13a08ed43cd265c4bff00bdcce255d712df577ea",
+      "bindings_passed": 7,
+      "stages_passed": 33,
+      "outcome": "FAIL",
+      "blockers": [
+        "SIGKILL: shutdown-SIGKILL-02: leaked devices: ['/dev/ublkc0', '/sys/class/ublk-char/ublkc0']"
+      ]
+    }
+  ],
+  "conformance": null
+}

@@ -22,7 +22,6 @@ package() {
     exit 1
   fi
   if find public -type l | grep -q .; then echo 'Release cannot contain symlinks' >&2; exit 1; fi
-  rm -f public/build.json
   commit=$(git rev-parse HEAD 2>/dev/null || echo unknown)
   dirty=$(git status --porcelain -- . 2>/dev/null | grep -q . && echo true || echo false)
   hugo_version=$(hugo version 2>/dev/null | awk '{print $2}' || echo unknown)
@@ -32,7 +31,7 @@ from pathlib import Path
 root = Path("public")
 files = {}
 for p in sorted(root.rglob("*")):
-    if p.is_file():
+    if p.is_file() and p != root / "build.json":
         files[p.relative_to(root).as_posix()] = hashlib.sha256(p.read_bytes()).hexdigest()
 lines = "".join(f"{h}  {n}\n" for n, h in sorted(files.items()))
 release = hashlib.sha256(lines.encode()).hexdigest()

@@ -6,10 +6,8 @@ weight: 90
 ---
 
 go-ublk is pre-1.0. Source and release tags are on
-[GitLab](https://gitlab.com/ehrlich-b/go-ublk/-/tags). Current source uses the
+[GitHub](https://github.com/ehrlich-b/go-ublk/tags). Current source uses the
 module path `ublk.ehrlich.dev/go-ublk`; its first published tag is **v0.3.0**.
-The public tag metadata and direct Go module resolution were checked on
-**2026-11-14**. Neither check establishes kernel qualification.
 v0.1.0 and v0.2.0 retain their original GitHub module path; they are not
 releases of the new vanity module. A module-path change requires updating
 application imports together, rather than using `replace` to mix both paths.
@@ -22,22 +20,22 @@ Until 1.0 the public API can change between minor versions. Code written against
 
 Every tag passes the same gates, and the evidence ships with it:
 
-The optional [offline source acceptance](https://gitlab.com/ehrlich-b/go-ublk/-/blob/main/docs/OFFLINE_ACCEPTANCE.md)
+The optional [offline source acceptance](https://github.com/ehrlich-b/go-ublk/blob/main/docs/OFFLINE_ACCEPTANCE.md)
 produces a source-bound handoff for the device-free subset. It leaves every gate
 below outstanding and cannot approve a release or establish power-loss durability.
 
 1. **`make release-check`** — formatting, `go vet`, unit tests, the race detector, and a longer fuzzing pass over the UAPI decoders and the queue engine.
-2. **The kernel matrix** — `ublk-suite` booted under every kernel in [`test/matrix`](https://gitlab.com/ehrlich-b/go-ublk/-/tree/main/test/matrix): mainline 6.0–7.3-rc and the current kernels of the major distributions. A release requires every test to pass on every kernel that has ublk, except failures traced to a documented kernel bug. The results for the tagged commit are committed as `site/data/matrix.json` and published on the [compatibility matrix](/reference/matrix/).
+2. **The kernel matrix** — `ublk-suite` booted under every kernel in [`test/matrix`](https://github.com/ehrlich-b/go-ublk/tree/main/test/matrix): mainline 6.0–7.3-rc and the current kernels of the major distributions. A release requires every test to pass on every kernel that has ublk, except failures traced to a documented kernel bug. The results for the tagged commit are committed as `site/data/matrix.json` and published on the [compatibility matrix](/reference/matrix/).
 3. **Recovery under systemd** — the shipped units, a mounted filesystem, a verifying writer, a crash and an upgrade handoff, zero I/O errors.
-4. Publish the tag on GitLab and verify its exact commit and public availability. Check public module resolution separately. Offline staging and historical CI configuration do not prove publication or replace the kernel gates above.
+4. Publish the tag on GitHub and verify its exact commit and public availability. Check public module resolution separately. Offline staging and historical CI configuration do not prove publication or replace the kernel gates above.
 
 Bug fixes that affect data integrity or teardown are listed first in a release's notes.
 
 ## v0.3.0 (tag published 2026-11-01)
 
-The [public tag](https://gitlab.com/ehrlich-b/go-ublk/-/tags/v0.3.0) resolves to
-[`3cc01064d4b0a8a13387f2a9920e41cb2c9faf9c`](https://gitlab.com/ehrlich-b/go-ublk/-/commit/3cc01064d4b0a8a13387f2a9920e41cb2c9faf9c).
-It uses the vanity module path `ublk.ehrlich.dev/go-ublk` and GitLab source.
+The [public tag](https://github.com/ehrlich-b/go-ublk/releases/tag/v0.3.0) resolves to
+[`3cc01064d4b0a8a13387f2a9920e41cb2c9faf9c`](https://github.com/ehrlich-b/go-ublk/commit/3cc01064d4b0a8a13387f2a9920e41cb2c9faf9c).
+It uses the vanity module path `ublk.ehrlich.dev/go-ublk` and source is on GitHub.
 Update application imports together when moving from the older GitHub module.
 
 This site also documents later source work. Its current Go documentation base is
@@ -123,10 +121,3 @@ The first tag. Highlights, roughly in the order they landed:
 
 - `ublk-loop`, a losetup-style file exporter, and a compressed mode for `ublk-mem`, both on the public API only.
 - Integrity sweep, teardown churn, crash and power-fail oracles, the shutdown-storm test, and verified runs on arm64 and x86_64 with kernels 6.17 and 7.0. See [Testing and compatibility](/go-ublk/testing/).
-
-## Private candidate staging
-
-The [private distribution adapter](https://gitlab.com/ehrlich-b/go-ublk/-/blob/main/docs/release/CANDIDATE.md)
-creates SHA-bound source and artifact packets and rehearses external consumer
-installation through a local compatibility proxy. Local staging does not
-qualify an owned endpoint or replace any release criterion above.

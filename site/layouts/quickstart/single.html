@@ -1,0 +1,40 @@
+{{ define "main" }}
+{{ partial "mobile-nav.html" . }}
+<div class="layout">
+  <aside class="sidebar">
+    <nav aria-label="Site">{{ partial "nav.html" . }}</nav>
+  </aside>
+  <main id="main" class="content">
+    <article class="prose">
+      <header class="page-header">
+        <p class="eyebrow"><a href="/quickstart/">Quickstarts</a></p>
+        <h1>{{ .Title }}</h1>
+      </header>
+{{ $slug := .File.ContentBaseName }}
+{{ $page := index (where site.Data.quickstarts.pages "slug" $slug) 0 }}
+{{ if $page.files }}
+<h2>Run a RAM disk in 60 seconds</h2>
+<p>Use a disposable Linux VM with <code>ublk_drv</code> and io_uring. Check the <a href="/status/">kernel status</a> before you start.</p>
+<ol>
+  <li>Download the source archive and the SDK for your VM from <a href="{{ site.Params.libRepo }}/releases">lib-ublk releases</a>.</li>
+  <li>Extract both archives. The source tree contains <code>examples/quickstart/</code>. Use <code>include/</code> and <code>lib/</code> from the extracted SDK.</li>
+  <li>Build the example using the files below and the extracted SDK.</li>
+  <li>In the VM, load <code>ublk_drv</code> and run the example as root. Use the device path it prints. Stop the example when you finish. RAM disk contents are temporary.</li>
+</ol>
+<h2>Example files</h2>
+{{ range $page.files }}
+<h3>{{ strings.TrimPrefix "examples/quickstart/" .path }}</h3>
+<pre><code data-quickstart-file="{{ .path }}">{{ replace (htmlEscape .source) "\r" "&#13;" | safeHTML }}</code></pre>
+{{ end }}
+{{ else }}
+<p data-quickstart-pending>{{ site.Data.quickstarts.pending }}</p>
+{{ end }}
+{{ if eq $slug "go" }}
+<p>For a Go library without cgo, see <a href="/go-ublk/">go-ublk</a>.</p>
+{{ end }}
+      <p class="edit-link"><a href="{{ site.Params.editBase }}{{ .File.Path }}">Edit this page on GitHub</a></p>
+    </article>
+    {{ partial "pager.html" . }}
+  </main>
+</div>
+{{ end }}
