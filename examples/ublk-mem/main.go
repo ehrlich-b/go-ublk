@@ -45,7 +45,7 @@ func (l memLogger) Debugf(format string, args ...interface{}) {
 
 // Controller entry points are replaceable by device-free CLI tests.
 var (
-	createAndServe = ublk.CreateAndServe
+	createAndServe = startMemoryDevice
 	deleteDevice   = ublk.DeleteDevice
 	listDevices    = ublk.ListDevices
 	createProfile  = os.Create
@@ -210,15 +210,6 @@ func main() {
 		logger.Error("failed to create device", "error", err)
 		os.Exit(1)
 	}
-	defer func() {
-		logger.Info("stopping device")
-		if err := device.Close(); err != nil {
-			logger.Error("error stopping device", "error", err)
-		} else {
-			logger.Info("device stopped successfully")
-		}
-	}()
-
 	logger.Info("device created successfully",
 		"block_device", device.Path,
 		"char_device", device.CharPath,
@@ -265,7 +256,6 @@ func main() {
 		}
 	}()
 
-	// Wait for signal
 	// Handle every signal that can arrive during a shutdown, not just the first
 	// one. logind sends SIGTERM and then SIGHUP to a session's processes, and an
 	// unhandled SIGHUP kills the daemon while Close is still running STOP_DEV,
@@ -274,9 +264,12 @@ func main() {
 	signal.Ignore(syscall.SIGPIPE)
 	sigCh := make(chan os.Signal, 1)
 	signal.Notify(sigCh, syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP)
-	<-sigCh
-
-	logger.Info("received shutdown signal")
+	select {
+	case <-sigCh:
+		logger.Info("received shutdown signal")
+	case <-device.Done():
+		logger.Info("device stopped serving")
+	}
 
 	// Do NOT cancel the context before Close(): device.Close() must run STOP_DEV
 	// while the ioLoop goroutines are still processing, so the kernel can drain
@@ -291,27 +284,30 @@ func main() {
 	// and force-exited, LEAKING a registered device. The backstop only guards
 	// against a genuine wedge; if it ever fires, reap the leak with
 	// `ublk-mem --del=all`.
-	cleanupDone := make(chan bool)
-	go func() {
-		if err := device.Close(); err != nil {
-			logger.Error("error stopping device", "error", err)
-		} else {
-			logger.Info("device stopped successfully")
-		}
-		cleanupDone <- true
-	}()
+	cleanupDone := make(chan error, 1)
+	go func() { cleanupDone <- device.Close() }()
 
+	var closeErr error
 	select {
-	case <-cleanupDone:
-		// Cleanup completed
-	case <-time.After(15 * time.Second):
-		// Cleanup wedged well past the expected bound — exit anyway.
-		logger.Info("cleanup timeout, forcing exit (device may be left registered; reap with --del=all)")
+	case closeErr = <-cleanupDone:
+	case <-time.After(cleanupTimeout):
+		closeErr = fmt.Errorf("cleanup timeout after %s (device may be left registered; reap with --del=all)", cleanupTimeout)
+	}
+	if closeErr != nil {
+		logger.Error("error stopping device", "error", closeErr)
+	} else {
+		logger.Info("device stopped successfully")
 	}
 
-	// Report what the compressed device actually cost in RAM. Holes (all-zero
-	// chunks) are not stored, so an untouched device reports ~0.
-	if zipped != nil {
+	// Check even after a signal so a concurrent serving failure is reported.
+	serveErr := device.Err()
+	if serveErr != nil {
+		logger.Error("device serving failed", "error", serveErr)
+	}
+
+	// Report compressed RAM usage after a successful Close. A stuck request
+	// could still hold a chunk lock after a cleanup timeout.
+	if closeErr == nil && zipped != nil {
 		stored := zipped.compressedBytes()
 		ratio := "n/a (nothing stored)"
 		if stored > 0 {
@@ -344,6 +340,9 @@ func main() {
 		logger.Info("CPU profile written", "file", *cpuprofile)
 	}
 
+	if serveErr != nil || closeErr != nil {
+		os.Exit(1)
+	}
 	os.Exit(0)
 }
 

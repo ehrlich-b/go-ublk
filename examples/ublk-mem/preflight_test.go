@@ -26,8 +26,8 @@ func TestPreflightHelperProcess(t *testing.T) {
 		fmt.Fprintln(os.Stderr, "TEST_CONTROLLER_CALL", op)
 		return errors.New("fake controller: " + op)
 	}
-	createAndServe = func(context.Context, ublk.DeviceParams, *ublk.Options) (*ublk.Device, error) {
-		return nil, call("create")
+	createAndServe = func(context.Context, ublk.DeviceParams, *ublk.Options) (memoryDevice, error) {
+		return memoryDevice{}, call("create")
 	}
 	deleteDevice = func(uint32) error { return call("delete") }
 	listDevices = func() ([]uint32, error) { return nil, call("list") }
