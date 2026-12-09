@@ -13,14 +13,15 @@
 {{ $slug := .File.ContentBaseName }}
 {{ $page := index (where site.Data.quickstarts.pages "slug" $slug) 0 }}
 {{ if $page.files }}
+{{ $exampleDir := index (split (index $page.files 0).path "/") 2 }}
 <h2>Run a RAM disk in 60 seconds</h2>
-<p>Use a disposable Linux VM with <code>ublk_drv</code> and io_uring. Check the <a href="/status/">kernel status</a> before you start.</p>
+<p>Use a disposable Linux VM with io_uring and a <a href="/status/">qualified kernel</a>. Load the driver with <code>modprobe ublk_drv</code> in the VM’s root shell.</p>
 <ol>
   <li>Download the source archive and the SDK for your VM from <a href="{{ site.Params.libRepo }}/releases">lib-ublk releases</a>.</li>
-  <li>Extract both archives. The source tree contains <code>examples/quickstart/</code>. Use <code>include/</code> and <code>lib/</code> from the extracted SDK.</li>
-  <li>Build the example using the files below and the extracted SDK.</li>
-  <li>In the VM, load <code>ublk_drv</code> and run the example as root. Use the device path it prints. Stop the example when you finish. RAM disk contents are temporary.</li>
+  <li>Extract both downloads with <code>tar -xf</code>. Set <code>sdk</code> to the absolute path of the extracted SDK, then open <code>examples/quickstart/{{ $exampleDir }}/</code> in the extracted source.</li>
 </ol>
+{{ .Content }}
+<p>The example prints the device path. Stop it when you finish. RAM disk contents are temporary.</p>
 <h2>Example files</h2>
 {{ range $page.files }}
 <h3>{{ strings.TrimPrefix "examples/quickstart/" .path }}</h3>
