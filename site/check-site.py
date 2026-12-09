@@ -1,22 +1,21 @@
 #!/usr/bin/env python3
 """Check required routes, exact quickstart bytes and Go discovery on a built site."""
 import argparse
-import hashlib
 from html.parser import HTMLParser
-import json
+import os
 from pathlib import Path
 import subprocess
 import sys
 
+from quickstart_data import LANGUAGES, PENDING, quickstarts
+
 SITE = Path(__file__).resolve().parent
-SLUGS = ("c", "cpp", "rust", "zig", "go", "python", "node", "lang")
 REQUIRED_PAGES = (
     "/", "/why/", "/quickstart/", "/benchmark/", "/status/",
     "/go-ublk/", "/lib-ublk/", "/lib-ublk/bindings/go/",
-    *(f"/quickstart/{slug}/" for slug in SLUGS),
+    *(f"/quickstart/{slug}/" for slug, _ in LANGUAGES),
 )
 DENY = (b"nice -n", b".scratch", b"codex", b"forge2")
-PENDING = "This quickstart lands with lib-ublk 0.3.0."
 
 
 class Quickstart(HTMLParser):
@@ -68,24 +67,21 @@ def check_quickstart(path, files):
         if page.notice != PENDING or page.pre_count or page.blocks:
             raise ValueError("expected the 0.3.0 notice with no example code")
         return
-    if page.notice is not None or page.pre_count != len(files):
+    expected = {item["path"]: item["source"].encode("utf-8") for item in files}
+    if page.blocks.keys() != expected.keys():
+        raise ValueError("quickstart file list differs from the lib-ublk tree")
+    if page.notice is not None or page.pre_count != len(expected):
         raise ValueError("wrong number of example blocks or unexpected 0.3.0 notice")
-    expected = {item["path"]: item["sha256"] for item in files}
-    if len(expected) != len(files) or page.blocks.keys() != expected.keys():
-        raise ValueError("quickstart file list differs from generated data")
-    for name, source in page.blocks.items():
-        if hashlib.sha256(source).hexdigest() != expected[name]:
+    for name, source in expected.items():
+        if page.blocks[name] != source:
             raise ValueError(f"quickstart bytes differ: {name}")
 
 
-def check_site(root):
+def check_site(root, lib):
     for route in REQUIRED_PAGES:
         if not (root / route.strip("/") / "index.html").is_file():
             raise ValueError(f"missing page: {route}")
-    data = json.loads((SITE / "data/quickstarts.json").read_text(encoding="utf-8"))
-    if tuple(page["slug"] for page in data["pages"]) != SLUGS:
-        raise ValueError("expected all eight quickstart entries")
-    for page in data["pages"]:
+    for page in quickstarts(lib)["pages"]:
         path = root / "quickstart" / page["slug"] / "index.html"
         try:
             check_quickstart(path, page["files"])
@@ -98,15 +94,20 @@ def check_site(root):
                 if token in contents:
                     raise ValueError(f"{path.relative_to(root)}: forbidden text {token.decode()!r}")
     subprocess.run([sys.executable, "-B", str(SITE / "check-module-path.py"), str(root)], check=True)
-    print(f"PASS: {len(REQUIRED_PAGES)} required pages, {len(SLUGS)} quickstarts and public copy")
+    print(f"PASS: {len(REQUIRED_PAGES)} required pages and public copy; "
+          f"{len(LANGUAGES)} quickstarts match {lib}")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("public", type=Path)
+    parser.add_argument("--lib", type=Path, default=os.environ.get("LIB_UBLK_SOURCE") or None,
+                        help="lib-ublk reference tree (defaults to LIB_UBLK_SOURCE)")
     args = parser.parse_args()
+    if args.lib is None:
+        parser.error("provide the lib-ublk reference tree with --lib or LIB_UBLK_SOURCE")
     try:
-        check_site(args.public)
+        check_site(args.public, args.lib)
     except (OSError, ValueError) as error:
         raise SystemExit(str(error)) from error
     except subprocess.CalledProcessError as error:

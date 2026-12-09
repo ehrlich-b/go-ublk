@@ -714,7 +714,7 @@ HUGO ?= hugo
 SITE_DIR = site
 SITE_DEST ?= $(abspath $(SITE_DIR)/public)
 
-.PHONY: site site-serve site-check
+.PHONY: site site-serve site-check site-test
 
 # Build the static site. Any Hugo warning fails the build, and so does an
 # internal Markdown link to a page that does not exist.
@@ -727,9 +727,13 @@ site-serve:
 	@$(HUGO) server --source $(SITE_DIR) --bind 127.0.0.1 --port 1313
 
 # Build, then check links, required routes, Go discovery and quickstart content.
+# Set LIB_UBLK_SOURCE to the checkout used to generate the site data.
 site-check: site
 	@python3 $(SITE_DIR)/check-links.py "$(SITE_DEST)"
 	@python3 -B $(SITE_DIR)/check-site.py "$(SITE_DEST)"
+
+site-test:
+	PYTHONPATH=$(SITE_DIR)/test-support:$(SITE_DIR) python3 -B -m unittest $(SITE_DIR)/check_links_test.py $(SITE_DIR)/check_module_path_test.py $(SITE_DIR)/check_site_test.py
 
 #==============================================================================
 # Help
@@ -767,7 +771,8 @@ help:
 	@echo "Docs site:"
 	@echo "  make site           Build the Hugo site into site/public"
 	@echo "  make site-serve     Preview the site on http://localhost:1313/"
-	@echo "  make site-check     Build, then check internal links and anchors"
+	@echo "  make site-check     Validate the build with LIB_UBLK_SOURCE=/path/to/lib-ublk"
+	@echo "  make site-test      Run the site checker unit tests"
 	@echo "  make desk-docs-check Build pinned docs and run device-free examples"
 	@echo "  make desk-tutorial-check Report the incomplete disposable-guest journey"
 	@echo "  (deploy: bash site/deploy.sh, see the script header)"
