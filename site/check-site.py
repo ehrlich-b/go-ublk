@@ -102,7 +102,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("public", type=Path)
     parser.add_argument("--lib", type=Path, default=os.environ.get("LIB_UBLK_SOURCE") or None,
-                        help="lib-ublk reference tree (defaults to LIB_UBLK_SOURCE)")
+                        help="root of the lib-ublk checkout (defaults to LIB_UBLK_SOURCE)")
     args = parser.parse_args()
     if args.lib is None:
         parser.error("provide the lib-ublk reference tree with --lib or LIB_UBLK_SOURCE")

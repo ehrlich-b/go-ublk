@@ -79,7 +79,7 @@ def status(lib, results, kernels):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--lib", type=Path, required=True)
+    parser.add_argument("--lib", type=Path, required=True, help="root of the lib-ublk checkout")
     parser.add_argument("--results", type=Path, help="guest conformance results.json")
     parser.add_argument("--bench", type=Path, help="new BENCHMARK.md report")
     parser.add_argument("--kernels", type=Path, help="kernel-scope.json")

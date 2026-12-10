@@ -733,7 +733,7 @@ site-check: site
 	@python3 -B $(SITE_DIR)/check-site.py "$(SITE_DEST)"
 
 site-test:
-	PYTHONPATH=$(SITE_DIR)/test-support:$(SITE_DIR) python3 -B -m unittest $(SITE_DIR)/check_links_test.py $(SITE_DIR)/check_module_path_test.py $(SITE_DIR)/check_site_test.py
+	python3 -B -m unittest discover -s $(SITE_DIR) -p 'check*_test.py'
 
 #==============================================================================
 # Help
