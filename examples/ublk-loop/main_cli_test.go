@@ -2,12 +2,14 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"flag"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"golang.org/x/sys/unix"
 )
@@ -25,6 +27,9 @@ func TestLoopMainHelperProcess(t *testing.T) {
 		args = strings.Split(raw, "\x1f")
 	}
 	os.Args = append([]string{"ublk-loop"}, args...)
+	if mode := os.Getenv("GO_UBLK_LOOP_SHUTDOWN"); mode != "" {
+		fakeShutdown(t, mode)
+	}
 	main()
 }
 
@@ -40,7 +45,9 @@ func runLoopMain(t *testing.T, args ...string) (stdout, stderr string, code int)
 			childArgs = append(childArgs, "-test.gocoverdir="+dir)
 		}
 	}
-	cmd := exec.Command(os.Args[0], childArgs...)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, os.Args[0], childArgs...)
 	cmd.Env = append(os.Environ(),
 		"GO_UBLK_LOOP_MAIN_HELPER=1",
 		"GO_UBLK_LOOP_MAIN_ARGS="+strings.Join(args, "\x1f"),
@@ -50,6 +57,9 @@ func runLoopMain(t *testing.T, args ...string) (stdout, stderr string, code int)
 	cmd.Stderr = &errBuf
 
 	err := cmd.Run()
+	if ctx.Err() != nil {
+		t.Fatalf("main helper timed out (stdout %q, stderr %q)", outBuf.String(), errBuf.String())
+	}
 	if err != nil {
 		exitErr, ok := err.(*exec.ExitError)
 		if !ok {

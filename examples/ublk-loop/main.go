@@ -9,6 +9,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"log"
@@ -32,7 +33,17 @@ var (
 	getDeviceInfo  = ublk.GetDeviceInfo
 	recoverDevice  = ublk.Recover
 	openBacking    = openLoop
+	shutdownAfter  = time.After
 )
+
+type deviceLifecycle interface {
+	Done() <-chan struct{}
+	Err() error
+	Close() error
+	Detach() error
+}
+
+var lifecycleFor = func(device *ublk.Device) deviceLifecycle { return device }
 
 // Reject CLI mistakes before opening files or entering the control plane.
 func usageError(format string, args ...any) {
@@ -53,6 +64,12 @@ func validateQueues(depth, queues int) error {
 }
 
 func main() {
+	if err := run(); err != nil {
+		log.Fatal(err)
+	}
+}
+
+func run() error {
 	var (
 		path       = flag.String("file", "", "Backing file to export (required; created if missing)")
 		sizeStr    = flag.String("size", "", "Device size (e.g. 1G); default is the file's current size")
@@ -92,7 +109,7 @@ func main() {
 		if err := reapDevices(*delSpec); err != nil {
 			log.Fatalf("reap failed: %v", err)
 		}
-		return
+		return nil
 	}
 
 	if *path == "" {
@@ -198,43 +215,45 @@ func main() {
 	signal.Ignore(syscall.SIGPIPE)
 	sigCh := make(chan os.Signal, 1)
 	signal.Notify(sigCh, syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP, syscall.SIGUSR2)
+	lifecycle := lifecycleFor(device)
 	var sig os.Signal
 	select {
 	case sig = <-sigCh:
-	case <-device.Done():
-		log.Printf("device stopped serving: %v", device.Err())
+	case <-lifecycle.Done():
+		log.Printf("device stopped serving: %v", lifecycle.Err())
 	}
 	sdNotify("STOPPING=1")
 
 	// SIGUSR2 with -recovery hands the device to the next server instead of
 	// deleting it: the block device, and anything mounted on it, stays.
 	if sig == syscall.SIGUSR2 && *recovery {
-		if err := device.Detach(); err != nil {
+		if err := lifecycle.Detach(); err != nil {
 			log.Fatalf("detach: %v", err)
 		}
 		fmt.Printf("detached %s; start the new server to take it over\n", device.Path)
-		return
+		return nil
 	}
 	fmt.Println("\nreceived shutdown signal")
 
 	// Close runs STOP_DEV while the queues are still serving, so the kernel
 	// can drain in-flight I/O through them, then deletes the device.
-	done := make(chan struct{})
+	closeResult := make(chan error, 1)
 	go func() {
-		if err := device.Close(); err != nil {
-			log.Printf("error stopping device: %v", err)
-		}
-		close(done)
+		closeResult <- lifecycle.Close()
 	}()
 
 	// Close() is bounded, but aborting a lot of in-flight I/O legitimately
 	// takes a moment. This backstop only guards against a genuine wedge; if it
-	// fires, the device is still registered — reap it with -del=all.
+	// fires, the device may still be registered — reap it with -del=all.
 	select {
-	case <-done:
+	case err := <-closeResult:
+		if err != nil {
+			return fmt.Errorf("error stopping device: %w", err)
+		}
 		fmt.Println("device stopped")
-	case <-time.After(15 * time.Second):
-		fmt.Println("cleanup timeout, forcing exit (device may be left registered; reap with -del=all)")
+		return nil
+	case <-shutdownAfter(15 * time.Second):
+		return errors.New("cleanup timeout, forcing exit (device may be left registered; reap with -del=all)")
 	}
 }
 
