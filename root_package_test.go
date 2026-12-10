@@ -171,9 +171,7 @@ func TestGetDeviceInfoAndKernelInfo(t *testing.T) {
 }
 
 func TestListDevices(t *testing.T) {
-	if _, ok := sysfsDevices(); ok {
-		t.Skip("/sys/class/ublk-char exists; the scan fallback is not used")
-	}
+	installSysfsReader(t, nil, syscall.ENOENT)
 	t.Run("scan", func(t *testing.T) {
 		live := map[uint32]bool{1: true, 3: true}
 		opened := installRootController(t, func(op uint32, cmd *uapi.UblksrvCtrlCmd) (int32, error) {
@@ -218,9 +216,7 @@ func TestListDevices(t *testing.T) {
 }
 
 func TestFindDevices(t *testing.T) {
-	if _, ok := sysfsDevices(); ok {
-		t.Skip("/sys/class/ublk-char exists; the scan fallback is not used")
-	}
+	installSysfsReader(t, nil, syscall.ENOENT)
 	tags := map[uint32]uint64{2: 7, 5: 9}
 	var infoCalls map[uint32]int
 	installRootController(t, func(op uint32, cmd *uapi.UblksrvCtrlCmd) (int32, error) {

@@ -17,11 +17,16 @@ import (
 // available. The kernel offers no "list devices" control command.
 const maxScanDeviceID = 64
 
+const sysfsDeviceClass = "/sys/class/ublk-char"
+
+var readSysfsDir = os.ReadDir
+
 // ListDevices returns the IDs of every ublk device currently registered with
 // the kernel, including devices with no live server behind them (for example
 // one left over from a daemon that was killed ungracefully). Requires root or
-// CAP_SYS_ADMIN. A query failure other than an absent device returns an error;
-// callers must not treat an incomplete scan as an empty device list.
+// CAP_SYS_ADMIN. If the sysfs class is missing, only IDs 0 through 63 are
+// probed. Other directory errors and query errors for reasons other than an
+// absent device are returned to the caller.
 func ListDevices() ([]uint32, error) {
 	c, err := createController()
 	if err != nil {
@@ -29,30 +34,22 @@ func ListDevices() ([]uint32, error) {
 	}
 	defer func() { _ = c.Close() }()
 	getInfo := func(id uint32) (*uapi.UblksrvCtrlDevInfo, error) { return c.GetDevInfo(context.Background(), id) }
-	// Every registered device has a ublkcN entry in the ublk-char class, so
-	// sysfs lists them all, whatever their IDs; fall back to probing IDs
-	// where sysfs is not mounted.
-	if ids, ok := sysfsDevices(); ok {
-		var live []uint32
-		for _, id := range ids {
-			if _, err := getInfo(id); err == nil {
-				live = append(live, id)
-			} else if !errors.Is(err, syscall.ENODEV) {
-				return nil, fmt.Errorf("query device %d: %w", id, err)
-			}
-		}
-		return live, nil
+	entries, err := readSysfsDir(sysfsDeviceClass)
+	if errors.Is(err, os.ErrNotExist) {
+		return scanDevices(getInfo)
 	}
-	return scanDevices(getInfo)
-}
-
-// sysfsDevices lists device IDs from /sys/class/ublk-char.
-func sysfsDevices() ([]uint32, bool) {
-	ents, err := os.ReadDir("/sys/class/ublk-char")
 	if err != nil {
-		return nil, false
+		return nil, fmt.Errorf("read device class %s: %w", sysfsDeviceClass, err)
 	}
-	return sysfsDeviceIDs(ents), true
+	var live []uint32
+	for _, id := range sysfsDeviceIDs(entries) {
+		if _, err := getInfo(id); err == nil {
+			live = append(live, id)
+		} else if !errors.Is(err, syscall.ENODEV) {
+			return nil, fmt.Errorf("query device %d: %w", id, err)
+		}
+	}
+	return live, nil
 }
 
 // parseSysfsDeviceName accepts only complete decimal ublk character device names.
