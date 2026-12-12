@@ -1096,6 +1096,7 @@ func (e *engine) prepBufCmd(nr uint32, kind uint64, i int, flags uint8) error {
 // pages are (or get) registered in the ring's buffer table, and a fixed-buffer
 // operation on the backing file moves the data. No goroutine, no copy.
 func (e *engine) dispatchZeroCopy(i int, r *Request) {
+	r.zcDone = 0
 	r.zcManual = false
 	if r.Op != OpRead && r.Op != OpWrite {
 		e.startFileIO(i, r)
@@ -1131,17 +1132,44 @@ func (e *engine) registered(i int, res int32) {
 // startFileIO submits the backing-file operation for a zero-copy request.
 func (e *engine) startFileIO(i int, r *Request) {
 	zc := e.cfg.zeroCopy
+	file := zc.fd
+	r.zcLength = r.Length
+	if h, ok := e.cfg.handler.(ZeroCopyHandler); ok {
+		remaining := r.Length - r.zcDone
+		fd, n, err := h.ResolveExtent(r.Op, r.Offset+r.zcDone, remaining)
+		if err == nil {
+			switch r.Op {
+			case OpRead, OpWrite:
+				if n <= 0 || n > remaining || (r.Op == OpWrite && n != remaining) {
+					err = syscall.EINVAL
+				}
+			case OpFlush:
+			default:
+				err = syscall.EOPNOTSUPP
+			}
+			if int(int32(fd)) != fd || fd < 0 {
+				err = syscall.EBADF
+			}
+		}
+		if err != nil {
+			e.tags[i] = tagHandling
+			r.state.Store(reqAsync)
+			r.Complete(err)
+			return
+		}
+		file, r.zcLength = fd, n
+	}
 	sqe, err := e.getSQE()
 	if err != nil {
 		e.fail(err)
 		return
 	}
-	fd := int32(zc.fd)
-	off := uint64(zc.base + r.Offset)
-	n := uint64(r.Length)
+	fd := int32(file)
+	off := uint64(zc.base + r.Offset + r.zcDone)
+	n := uint64(r.zcLength)
 	switch r.Op {
 	case OpRead:
-		uring.PrepReadFixed(sqe, fd, 0, uint32(n), off, r.Tag)
+		uring.PrepReadFixed(sqe, fd, uint64(r.zcDone), uint32(n), off, r.Tag)
 	case OpWrite:
 		uring.PrepWriteFixed(sqe, fd, 0, uint32(n), off, r.Tag)
 		if r.Flags&FlagFUA != 0 {
@@ -1184,6 +1212,21 @@ func (e *engine) fileIODone(i int, res int32) {
 			uint64(zc.base+r.Offset), uint64(r.Length))
 		sqe.UserData = kindZC | uint64(r.Tag)
 		return
+	}
+	if h, ok := e.cfg.handler.(ZeroCopyHandler); ok && res >= 0 && (r.Op == OpRead || r.Op == OpWrite) {
+		if int64(res) != r.zcLength {
+			res = -int32(syscall.EIO)
+		} else {
+			r.zcDone += r.zcLength
+			if r.zcDone < r.Length {
+				e.startFileIO(i, r)
+				return
+			}
+			if r.Op == OpWrite {
+				h.Written(r.Offset, r.Length)
+			}
+			res = int32(r.Length)
+		}
 	}
 	r.zcPunched = false
 	e.tags[i] = tagHandling

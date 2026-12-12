@@ -499,13 +499,23 @@ func TestEngineNoLostWakeup(t *testing.T) {
 
 func startZeroCopyEngine(t *testing.T, k *fakeKernel, auto bool) *engine {
 	t.Helper()
+	return startRoutedEngine(t, k, auto, nil)
+}
+
+func startRoutedEngine(t *testing.T, k *fakeKernel, auto bool, h ZeroCopyHandler) *engine {
+	t.Helper()
 	k.zcAuto = auto
+	base := int64(1 << 20)
+	if h != nil {
+		base = 0
+	}
 	e := newEngine(engineConfig{
+		handler:  h,
 		capacity: testCapacity, logicalBlockSize: 512,
 		tagLo: 0, tagHi: k.depth, charFd: 99,
 		desc: unsafe.Pointer(&k.desc[0]), descStride: 24,
 		bufSize:      testBufSize,
-		zeroCopy:     &zeroCopyConfig{fd: 77, base: 1 << 20, auto: auto},
+		zeroCopy:     &zeroCopyConfig{fd: 77, base: base, auto: auto},
 		waitInterval: 20 * time.Millisecond,
 		newRing:      func(uint32) (ring, error) { return k, nil },
 	})
@@ -719,5 +729,71 @@ func TestEngineZeroCopyWriteZeroesFallsBackToPunch(t *testing.T) {
 	last := k.fileOps[len(k.fileOps)-1]
 	if last.mode&unix.FALLOC_FL_PUNCH_HOLE == 0 {
 		t.Fatalf("last file op %+v is not a hole punch", last)
+	}
+}
+
+type extentHandler struct {
+	Handler
+	written atomic.Int64
+}
+
+func (h *extentHandler) ResolveExtent(op Op, off, remaining int64) (int, int64, error) {
+	if op == OpWrite || op == OpFlush {
+		return 42, remaining, nil
+	}
+	switch off {
+	case 0:
+		return 41, 4096, nil
+	case 4096:
+		return 42, remaining, nil
+	case 8192:
+		return 41, 0, nil
+	default:
+		return 0, 0, syscall.ENOENT
+	}
+}
+
+func (h *extentHandler) Written(off, n int64) { h.written.Store(off + n) }
+
+func TestZeroCopyExtents(t *testing.T) {
+	k := newFakeKernel(t, 1, testBufSize)
+	h := new(extentHandler)
+	startRoutedEngine(t, k, false, h)
+	for i, req := range []fkReq{
+		{op: uapi.UBLK_IO_OP_READ, nr: 16},
+		{op: uapi.UBLK_IO_OP_READ, sector: 16, nr: 8},
+		{op: uapi.UBLK_IO_OP_READ, sector: 24, nr: 8},
+		{op: uapi.UBLK_IO_OP_WRITE, sector: 8, nr: 8},
+		{op: uapi.UBLK_IO_OP_FLUSH},
+	} {
+		req.id = i + 1
+		k.inject(0, req)
+	}
+	want := []int32{8192, -int32(syscall.EINVAL), -int32(syscall.ENOENT), 4096, 0}
+	for i, c := range k.waitCommits(len(want), 5*time.Second) {
+		if c.result != want[i] {
+			t.Errorf("commit %d: got %d, want %d", i, c.result, want[i])
+		}
+	}
+	if got := h.written.Load(); got != 8192 {
+		t.Errorf("write ended at %d", got)
+	}
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	ops := k.fileOps
+	if len(ops) != 4 || ops[0].fd != 41 || ops[0].addr != 0 || ops[0].length != 4096 ||
+		ops[1].fd != 42 || ops[1].off != 4096 || ops[1].addr != 4096 || ops[1].length != 4096 ||
+		ops[2].fd != 42 || ops[2].addr != 0 || ops[2].off != 4096 {
+		t.Errorf("file operations: %+v", ops)
+	}
+}
+
+func TestZeroCopyShortExtent(t *testing.T) {
+	k := newFakeKernel(t, 1, testBufSize)
+	k.fileShortBy = 512
+	startRoutedEngine(t, k, true, new(extentHandler))
+	k.inject(0, fkReq{op: uapi.UBLK_IO_OP_READ, nr: 16, id: 1})
+	if got := k.waitCommits(1, 5*time.Second)[0].result; got != -int32(syscall.EIO) {
+		t.Errorf("short extent committed %d", got)
 	}
 }

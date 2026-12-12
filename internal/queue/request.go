@@ -67,6 +67,12 @@ const (
 	FlagSharedMemory      RequestFlags = 1 << 19 // UBLK_IO_F_SHMEM_ZC
 )
 
+type ZeroCopyHandler interface {
+	Handler
+	ResolveExtent(op Op, offset, remaining int64) (fd int, length int64, err error)
+	Written(offset, length int64)
+}
+
 // Handler serves block requests. HandleRequest must arrange for exactly one
 // of the Request's Complete methods to be called exactly once — before it
 // returns or later, from any goroutine.
@@ -120,6 +126,8 @@ type Request struct {
 	next       *Request
 	generation uint64 // batch ledger generation; never inferred from a reused pointer
 
+	zcDone        int64
+	zcLength      int64
 	zcManual      bool // zero copy: we registered the request's buffer and must unregister it
 	zcUnsupported bool // zero copy: the op has no file equivalent
 	zcPunched     bool // zero copy: write-zeroes retried as a hole punch

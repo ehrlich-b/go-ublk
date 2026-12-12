@@ -116,7 +116,7 @@ type DeviceParams struct {
 	Recovery RecoveryMode
 
 	// Feature flags
-	EnableZeroCopy     bool // Serve requests zero-copy against a ZeroCopyBackend's file (kernel 6.15+)
+	EnableZeroCopy     bool // Use ZeroCopyBackend or ZeroCopyHandler (kernel 6.15+)
 	EnableUnprivileged bool // Create the device as an unprivileged user (UBLK_F_UNPRIVILEGED_DEV)
 	EnableUserCopy     bool // Move data with pread/pwrite on /dev/ublkcN (UBLK_F_USER_COPY)
 	EnableZoned        bool // A zoned block device served by a Handler (kernel 6.6+); see Zoned
@@ -318,19 +318,25 @@ func validateParams(params *DeviceParams) error {
 	}
 	if params.EnableZeroCopy {
 		zc, ok := params.Backend.(ZeroCopyBackend)
-		if !ok {
-			return fmt.Errorf("EnableZeroCopy needs a Backend that implements ZeroCopyBackend")
+		_, routed := params.Handler.(ZeroCopyHandler)
+		if !ok && !routed {
+			return fmt.Errorf("EnableZeroCopy needs a ZeroCopyBackend or ZeroCopyHandler")
+		}
+		if routed && (params.HandlerDiscard || params.HandlerWriteZeroes) {
+			return fmt.Errorf("ZeroCopyHandler does not support discard or write-zeroes")
 		}
 		if params.EnableUserCopy || params.NeedGetData || params.EnableUnprivileged {
 			return fmt.Errorf("EnableZeroCopy cannot be combined with EnableUserCopy, NeedGetData or EnableUnprivileged")
 		}
-		fd, base := zc.ZeroCopyFile()
-		var st syscall.Stat_t
-		if err := syscall.Fstat(fd, &st); err != nil {
-			return fmt.Errorf("ZeroCopyFile: %w", err)
-		}
-		if st.Mode&syscall.S_IFMT == syscall.S_IFREG && st.Size < base+params.size() {
-			return fmt.Errorf("ZeroCopyFile is %d bytes; it must cover base %d + size %d", st.Size, base, params.size())
+		if ok {
+			fd, base := zc.ZeroCopyFile()
+			var st syscall.Stat_t
+			if err := syscall.Fstat(fd, &st); err != nil {
+				return fmt.Errorf("ZeroCopyFile: %w", err)
+			}
+			if st.Mode&syscall.S_IFMT == syscall.S_IFREG && st.Size < base+params.size() {
+				return fmt.Errorf("ZeroCopyFile is %d bytes; it must cover base %d + size %d", st.Size, base, params.size())
+			}
 		}
 	}
 	if params.EnableZoned {
