@@ -205,6 +205,8 @@ func (k *fakeKernel) batchCmd(sqe *uring.SQE) {
 }
 
 type fkFileOp struct {
+	fd       int32
+	addr     uint64
 	opcode   uint8
 	bufIndex uint16
 	off      uint64
@@ -400,7 +402,7 @@ func (k *fakeKernel) consume() int {
 			if !k.registered[idx] {
 				k.violate("fixed-buffer op on unregistered slot %d", idx)
 			}
-			k.fileOps = append(k.fileOps, fkFileOp{opcode: sqe.Opcode, bufIndex: sqe.BufIndex, off: sqe.Off,
+			k.fileOps = append(k.fileOps, fkFileOp{fd: sqe.Fd, addr: sqe.Addr, opcode: sqe.Opcode, bufIndex: sqe.BufIndex, off: sqe.Off,
 				length: uint64(sqe.Len), rwFlags: sqe.OpFlags})
 			res := int32(sqe.Len)
 			if sqe.Opcode == uring.IORING_OP_READ_FIXED {

@@ -110,7 +110,8 @@ func NewQueue(cfg QueueConfig) (*Queue, error) {
 	if cfg.MaxIOSize < 1 {
 		return nil, fmt.Errorf("max I/O size must be positive, got %d", cfg.MaxIOSize)
 	}
-	zeroCopy := cfg.ZeroCopyFile >= 0 && cfg.Flags&uapi.UBLK_F_SUPPORT_ZERO_COPY != 0
+	_, routed := cfg.Handler.(ZeroCopyHandler)
+	zeroCopy := (routed || cfg.ZeroCopyFile >= 0) && cfg.Flags&uapi.UBLK_F_SUPPORT_ZERO_COPY != 0
 	if cfg.Handler == nil && !zeroCopy {
 		return nil, errors.New("nil handler")
 	}

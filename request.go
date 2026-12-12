@@ -44,6 +44,19 @@ var (
 // concurrent calls, up to QueueDepth times per queue, including in adaptive mode.
 type Handler = queue.Handler
 
+// ZeroCopyHandler routes reads across files and writes to a single overlay.
+// Set DeviceParams.Handler, Size and EnableZeroCopy. In copy mode HandleRequest
+// serves requests as usual. In zero-copy mode the engine calls these methods
+// synchronously on queue threads, which may run concurrently.
+//
+// ResolveExtent returns an open file and a positive byte count at the given
+// file offset, at most remaining. For reads it is called again at the next
+// offset until the request is covered. Writes must cover the entire request.
+// For OpFlush return the writable file and ignore offset and length.
+// Keep files open until the device stops. Written runs after a successful
+// write and before the kernel sees completion.
+type ZeroCopyHandler = queue.ZeroCopyHandler
+
 // HandlerFunc adapts a function to Handler.
 //
 // Deprecated: use RequestHandlerFunc for checked generation-bound values.
