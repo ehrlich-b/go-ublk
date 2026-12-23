@@ -7,6 +7,7 @@ import (
 	"sync"
 	"syscall"
 
+	"ublk.ehrlich.dev/go-ublk/internal/kmodel"
 	"ublk.ehrlich.dev/go-ublk/internal/uapi"
 	"ublk.ehrlich.dev/go-ublk/internal/uring"
 )
@@ -31,6 +32,8 @@ type fakeKernel struct {
 	unknownOpErrno syscall.Errno
 	callerUnpriv   bool // the caller lacks CAP_SYS_ADMIN
 	nextReg        int32
+
+	model *modelBackend // answers instead of dispatch's own switch, see kmodel_test.go
 }
 
 type fakeDev struct {
@@ -76,6 +79,13 @@ func (k *fakeKernel) dispatch(op uint32, h *uapi.UblksrvCtrlCmd) int32 {
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	k.ops = append(k.ops, op)
+	if k.model == nil && kmodel.Enabled() {
+		k.model = newModelBackend(k)
+	}
+	if k.model != nil {
+		defer func() { k.model.sync(k.devs) }()
+		return k.model.dispatch(op, h)
+	}
 	if (op>>8)&0xff != 'u' {
 		return neg(syscall.EOPNOTSUPP) // ublk_check_cmd_op
 	}
@@ -191,9 +201,6 @@ func (k *fakeKernel) dispatch(op uint32, h *uapi.UblksrvCtrlCmd) int32 {
 		}
 		if !dev.started || dev.info.State == uapi.UBLK_S_DEV_DEAD {
 			return neg(syscall.ENODEV)
-		}
-		if h.Data != 0 && h.Data < 10 {
-			return neg(syscall.EBUSY) // "timed out"
 		}
 		dev.info.State = uapi.UBLK_S_DEV_QUIESCED
 	case uapi.UBLK_CMD_REG_BUF:

@@ -40,7 +40,17 @@ func TestCommandLifecycleAgainstFakeKernel(t *testing.T) {
 		t.Run(fmt.Sprintf("unprivileged=%v", unpriv), func(t *testing.T) {
 			k := newFakeKernel()
 			k.callerUnpriv = unpriv
-			c := newTestController(k.ring())
+			ring := k.ring()
+			inner := ring.submit
+			// The driver answers EBUSY only if some queue has no idle request
+			// for the whole timeout, which no device-free test arranges.
+			ring.submit = func(op uint32, cmd *uapi.UblksrvCtrlCmd) (uring.Result, error) {
+				if op == uapi.UBLK_U_CMD_QUIESCE_DEV && cmd.Data == 5 {
+					return controlTestResult(neg(syscall.EBUSY)), nil
+				}
+				return inner(op, cmd)
+			}
+			c := newTestController(ring)
 			flags := uint64(uapi.UBLK_F_USER_RECOVERY | uapi.UBLK_F_QUIESCE | uapi.UBLK_F_SHMEM_ZC)
 			if unpriv {
 				flags = uapi.UBLK_F_UNPRIVILEGED_DEV | uapi.UBLK_F_SHMEM_ZC

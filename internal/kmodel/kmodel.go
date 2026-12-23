@@ -449,7 +449,18 @@ func (k *Kernel) Spawn() *Process {
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	k.nextPID++
-	p := &Process{PID: k.nextPID, k: k, calls: map[*call]bool{}}
+	return k.spawn(k.nextPID)
+}
+
+// SpawnPID starts a process with a chosen pid.
+func (k *Kernel) SpawnPID(pid int32) *Process {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	return k.spawn(pid)
+}
+
+func (k *Kernel) spawn(pid int32) *Process {
+	p := &Process{PID: pid, k: k, calls: map[*call]bool{}}
 	k.procs[p.PID] = p
 	return p
 }
