@@ -58,7 +58,7 @@ The shapes match `io.ReaderAt` and `io.WriterAt`, and so do the rules, with one 
 
 ## Size
 
-`Size` is read when the device is created, to validate the parameters and to set the capacity the kernel exports. It must be positive and a multiple of `LogicalBlockSize`. The device does not track later changes: go-ublk does not implement the kernel's resize command yet.
+`Size` is read when the device is created, to validate the parameters and to set the capacity the kernel exports. It must be positive and a multiple of `LogicalBlockSize`. The device does not follow later changes by itself: serve the new size from the backend, then call [`Device.Resize`](/go-ublk/lifecycle/) (kernel 6.16+).
 
 ## Flush and durability
 
@@ -80,7 +80,7 @@ By default FUA (Force Unit Access) is not advertised, and the block layer emulat
 
 ## Close
 
-go-ublk does not call `Close`. `Device.Close` tears down the kernel device and leaves the backend alone, because the program that created the backend owns it. Close the backend yourself after `Device.Close` returns, when no more calls can arrive:
+go-ublk does not call `Close`. `Device.Close` tears down the kernel device and leaves the backend alone, because the program that created the backend owns it. Close the backend yourself once `Device.Close` has returned nil, when no more calls can arrive (after an error the device may still be serving):
 
 Run device examples in a disposable Linux VM.
 
@@ -88,7 +88,7 @@ Run device examples in a disposable Linux VM.
 defer backend.Close()          // runs second
 device, err := ublk.CreateAndServe(ctx, ublk.DefaultParams(backend), nil)
 // ...
-device.Close()                 // runs first: no backend calls after this returns
+device.Close()                 // runs first: once it succeeds, no more backend calls
 ```
 
 For a buffered file backend, `Close` is the last chance to `Sync`.
@@ -188,7 +188,7 @@ A `Request` carries the operation (`OpRead`, `OpWrite`, `OpFlush`, `OpDiscard`, 
 
 - Call exactly one `Complete` method exactly once — `Complete(err)`, `CompleteN(n, err)` for a partial read, or `CompleteZoneAppend(sector, err)`. Calling twice panics. Not calling at all leaves the request in flight until the device is torn down.
 - `Data` and the `Request` itself are valid only until that call; the next request on the same tag reuses them.
-- Only a read can complete partially (the kernel resubmits the rest). A short write must be reported as an error, because the kernel treats any non-negative result for a write as complete success; `CompleteN` enforces this.
+- Only a copy-mode read can complete partially (the kernel resubmits the rest). A short write must be reported as an error, because the kernel treats any non-negative result for a write as complete success; `CompleteN` enforces this.
 - Discard and write-zeroes are only sent if you set `HandlerDiscard` / `HandlerWriteZeroes`; FUA only if you set `EnableFUA`.
 - For a zoned device (`EnableZoned`), the handler also gets the zone operations: answer `OpReportZones` with `r.ReportZones(zones)` (a short list ends the report), and `OpZoneAppend` with `r.CompleteZoneAppend(sector, err)` giving where the data landed. The conformance suite's `zonedMem` (`test/suite/tests_v1.go`) is a complete host-managed example in about eighty lines.
 

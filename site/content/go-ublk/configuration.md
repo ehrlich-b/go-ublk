@@ -19,7 +19,7 @@ params.Recovery = ublk.RecoveryReissue
 device, err := ublk.CreateAndServe(ctx, params, &ublk.Options{Logger: myLogger})
 ```
 
-Invalid values are rejected before anything is sent to the kernel, with a plain error describing the field. Features the running kernel lacks are rejected before the device is created, with an error matching `syscall.EOPNOTSUPP` that names them; go-ublk never quietly creates a device without a feature you asked for. `ublk.Probe()` tells you up front what the kernel has.
+Invalid values are rejected before anything is sent to the kernel, with a plain error describing the field. Features the running kernel lacks are rejected before the device is created, with an error matching `syscall.EOPNOTSUPP` that names them; go-ublk never quietly creates a device without a feature you asked for, except that for a privileged caller the kernel clears `UNPRIVILEGED_DEV`. `ublk.Probe()` tells you up front what the kernel has.
 
 ## DeviceParams
 
@@ -127,7 +127,7 @@ type Options struct {
 | `Logger` | Receives the library's messages and its internal control-plane and queue diagnostics. Without it the library logs nothing. Control-plane logging is process-wide: the most recent call with a `Logger` sets it |
 | `Debug` | Enables debug logging. The I/O hot path never logs, but debug output elsewhere can change timing |
 | `Observer` | Called for every read, write, discard and flush with size, latency and success. If you supply one, `Device.Metrics()` stays empty |
-| `StopTimeout` | How long `Stop`/`Close` wait for the kernel's `STOP_DEV` (which first drains in-flight I/O through the backend) and `DEL_DEV`. On timeout the call fails and the device keeps serving |
+| `StopTimeout` | How long `Stop`/`Close` wait for the kernel's `STOP_DEV` (which first drains in-flight I/O through the backend) and `DEL_DEV`. On timeout the call fails: after a `STOP_DEV` timeout the device keeps serving, but `DEL_DEV` runs after it has stopped |
 
 ## Exported constants
 

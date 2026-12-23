@@ -61,7 +61,7 @@ _ = dev.Close()    // delete it
 
 **`device.Done()`** is a channel closed when the device stops serving for any reason: `Stop`, `Close`, `Detach`, the context being cancelled, or a queue failing. **`device.Err()`** says why: `nil` after an orderly stop, or the queue's error. A queue fails only on something unexpected from the kernel; it then commits what its backend calls still hold, closes its ring (so the kernel fails or requeues that queue's outstanding requests), and the device enters state `failed`. **`device.Wait(ctx)`** blocks for either.
 
-A long-running server should watch `Done` and treat a non-nil `Err` as fatal for that device: `Close` it and, with recovery enabled, let a fresh process [take over](#detach-and-recover).
+A long-running server should watch `Done` and treat a non-nil `Err` as fatal for that device. `Close` deletes it; to keep a device with recovery enabled, exit without `Close` and let a fresh process [take over](#detach-and-recover).
 
 ## Shutting down
 
@@ -100,7 +100,7 @@ Recovery lets a block device outlive the process serving it: for crash recovery,
 
 `RecoveryReissue` is the right choice for nearly everything: no I/O error ever reaches the application. A reissued write may reach the backend twice, which block-device semantics allow.
 
-**`device.Detach()`** lets go of a running device without deleting it. On kernels with `QUIESCE` (6.16+) it first drains in-flight I/O with `QUIESCE_DEV`; on older kernels the kernel requeues it. The process can then exit; applications keep `/dev/ublkbN` open and their I/O waits.
+**`device.Detach()`** lets go of a running device without deleting it. On kernels with `QUIESCE` (6.16+) it first drains in-flight I/O with `QUIESCE_DEV`; without it (before 6.16, or with batch I/O) `RecoveryReissue` requeues outstanding requests and the other modes fail them. The process can then exit; applications keep `/dev/ublkbN` open, and new I/O waits (`RecoveryFailIO` fails it instead).
 
 **`ublk.Recover(ctx, id, params, options)`** takes such a device over — after a `Detach`, or after the previous server crashed. Geometry and features come from the kernel; `params` supplies the backend and the data-plane options (`Inline`, `ThreadsPerQueue`, `CPUAffinity`), and the backend's size must match the device's. It waits (up to 30 seconds) for the kernel to finish releasing the previous server, sends `START_USER_RECOVERY`, starts the queues, and sends `END_USER_RECOVERY`, which makes the device live again and releases the held I/O.
 
@@ -162,7 +162,7 @@ An `Observer` receives the same events (`ObserveRead`, `ObserveWrite`, `ObserveD
 
 ## Devices you do not own
 
-**`ublk.ListDevices()`** returns the IDs of every registered ublk device, including orphans left by dead servers. The kernel has no list command, so it asks for the info of IDs 0 through 63 in turn and collects the ones that exist. Devices with higher IDs are not found. A query that fails for any reason other than "no such device" fails the whole call, so an error never masquerades as an empty list.
+**`ublk.ListDevices()`** returns the IDs of every registered ublk device, including orphans left by dead servers. The kernel has no list command, so it reads the IDs from `/sys/class/ublk-char`; only if that directory is unavailable does it probe IDs 0 through 63. A query that fails for any reason other than "no such device" fails the whole call, so an error never masquerades as an empty list.
 
 **`ublk.FindDevices(tag)`** narrows that to the devices created with a given `Tag`.
 

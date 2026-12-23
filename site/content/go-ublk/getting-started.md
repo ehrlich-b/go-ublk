@@ -232,7 +232,7 @@ for _, id := range ids {
 }
 ```
 
-`DeleteDevice` is for devices nobody is serving. A device your process still owns should be closed with `Device.Close`, which drains I/O first. `ListDevices` probes IDs 0 through 63 only; see [Troubleshooting](/go-ublk/troubleshooting/).
+`DeleteDevice` is for devices nobody is serving. A device your process still owns should be closed with `Device.Close`, which drains I/O first. `ListDevices` reads `/sys/class/ublk-char`; see [Troubleshooting](/go-ublk/troubleshooting/).
 
 ## Next steps
 

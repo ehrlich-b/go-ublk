@@ -96,7 +96,7 @@ This one block enables two independent operations. `max_discard_sectors` > 0 ena
 |---|---|---|
 | `discard_granularity` | the backend's allocation unit in bytes; discards are aligned and sized to it | non-zero whenever the block is present, even for write-zeroes only |
 | `discard_alignment` | offset in bytes of the first granularity-aligned unit | |
-| `max_discard_sectors` | largest discard in 512-byte sectors; 0 disables discard | `0xffffffff` means "as large as the block layer allows" |
+| `max_discard_sectors` | largest discard in 512-byte sectors; 0 disables discard | keep at or below `UINT32_MAX >> 9`, rounded down to a logical block: kernels before 6.11 truncate larger requests ([kernel bugs](/guide/kernel-bugs/)) |
 | `max_write_zeroes_sectors` | largest write-zeroes; 0 disables it | |
 | `max_discard_segments` | ranges per discard request | must be exactly 1 when discard is enabled |
 
@@ -186,8 +186,8 @@ struct ublk_params p = {
     },
     .discard = {
         .discard_granularity      = 4096,
-        .max_discard_sectors      = 0xffffffff,
-        .max_write_zeroes_sectors = 0xffffffff,
+        .max_discard_sectors      = 0x7ffff8,
+        .max_write_zeroes_sectors = 0x7ffff8,
         .max_discard_segments     = 1,
     },
 };

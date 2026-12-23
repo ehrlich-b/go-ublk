@@ -20,7 +20,7 @@ weight: 80
 : You asked for a feature the running kernel does not have (for example `RecoveryFailIO` before 6.13, or `NoPartitionScan` before 7.0). The error names the missing features; `ublk.Probe()` lists what the kernel supports. go-ublk never silently creates a device without a feature you asked for.
 
 **Every command fails with `no such device` on an old kernel**
-: Kernels before 6.4 do not understand ioctl-encoded control commands, which go-ublk always uses. go-ublk documents 6.8 as its minimum; see the [compatibility matrix](/reference/matrix/).
+: Kernels before 6.4 do not understand ioctl-encoded control commands, which go-ublk always uses. go-ublk's minimum is 6.4; see the [compatibility matrix](/reference/matrix/).
 
 **`file exists`**
 : `DeviceID` names an ID that is already registered, often an orphan from a crashed run. Reap it (below) or use `AutoAssignDeviceID`.
@@ -72,13 +72,13 @@ weight: 80
 : `START_USER_RECOVERY` returns `EBUSY` until the kernel has released the previous server's `/dev/ublkcN`, which happens after that process has fully exited. `Recover` retries for 30 seconds. A previous server stuck in an uninterruptible wait (an `fsync` on a slow disk, for example) can take longer to exit.
 
 **`ListDevices` does not show a device I can see in `/dev`**
-: It probes IDs 0 through 63 only. Devices with higher IDs are not listed, though `DeleteDevice` works for any ID.
+: It reads `/sys/class/ublk-char`; only if that is unavailable does it probe IDs 0 through 63. Then devices with higher IDs are not listed, though `DeleteDevice` works for any ID.
 
 **The machine hangs during reboot with "blocked for more than 122 seconds" for the server and `iou-wrk` threads**
 : The server was not running as a systemd unit ordered before the filesystem's unmount, so it died while the filesystem still needed it. See [Deployment](/go-ublk/deployment/).
 
 **Processes stuck in `D` state on `/dev/ublkbN`**
-: A request was delivered and never committed: a backend call (or a `Handler` that never calls `Complete`) is stuck. For a privileged device the kernel never times requests out. With a recovery mode, I/O issued while no server is attached also waits, by design, until `Recover`. Killing the server process fails the outstanding requests and releases the waiters. If the server is already gone and tasks remain stuck, capture `/proc/<pid>/stack` for the stuck tasks and the kernel log before rebooting; that is worth a bug report.
+: A request was delivered and never committed: a backend call (or a `Handler` that never calls `Complete`) is stuck. For a privileged device the kernel never times requests out. With a recovery mode, I/O issued while no server is attached also waits, by design, until `Recover`. Without a recovery mode, killing the server process fails the outstanding requests and releases the waiters; with one, `RecoveryReissue` keeps them queued, and `RecoveryReissue` and `RecoveryQueue` hold new I/O. If the server is already gone and tasks remain stuck, capture `/proc/<pid>/stack` for the stuck tasks and the kernel log before rebooting; that is worth a bug report.
 
 ## Building
 
@@ -89,7 +89,7 @@ weight: 80
 : No. Builds work with `CGO_ENABLED=0`, and the binary has no runtime dependencies beyond the kernel.
 
 **Can I run more than one device in a process?**
-: Yes; each `Create` or `CreateAndServe` makes an independent device with its own queues. Logging configuration is process-wide, so the most recent call's `Options.Logger` and `Debug` apply to all of them. A process that creates and closes many devices over time leaks a few io_uring mappings per cycle until that defect is fixed.
+: Yes; each `Create` or `CreateAndServe` makes an independent device with its own queues. Logging configuration is process-wide, so the most recent call's `Options.Logger` and `Debug` apply to all of them.
 
 **Can a backend serve a device over the network?**
-: Yes, a backend can do anything. Keep in mind that calls are synchronous per queue, that a call must not block indefinitely, and that a server crash takes the device with it until user recovery is implemented.
+: Yes, a backend can do anything. Keep in mind that calls run concurrently unless `Inline` is set, that a call must not block indefinitely, and that a server crash takes the device with it unless it was created with a recovery mode.
