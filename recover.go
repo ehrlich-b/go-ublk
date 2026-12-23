@@ -183,6 +183,8 @@ func FindDevices(tag uint64) ([]uint32, error) {
 
 // Resize changes the device's size (UPDATE_SIZE, kernel 6.16+). The backend
 // must already serve the new size. The device must be running.
+// If the completion is lost, Size still reports the last confirmed size.
+// Keep the backend able to serve both ranges until the size is confirmed.
 func (d *Device) Resize(newSize int64) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
@@ -205,16 +207,42 @@ func (d *Device) Resize(newSize int64) error {
 		return err
 	}
 	defer func() { _ = c.Close() }()
+
+	// The kernel can dispatch requests in the new range before UPDATE_SIZE
+	// returns. Widen every queue first, but keep the old range on a shrink
+	// until the kernel has accepted it.
+	oldLimit := max(d.Size(), d.pendingGrowth)
+	if newSize > oldLimit {
+		d.setQueueCapacity(newSize)
+	}
 	if err := c.UpdateSize(context.Background(), d.ID, uint64(newSize/uapi.SectorSize)); err != nil {
+		if newSize > oldLimit {
+			// A lost completion can still mean the grow took effect. A
+			// failed prerequisite GET_DEV_INFO never submitted UPDATE_SIZE.
+			var cmd *ctrl.Error
+			if errors.As(err, &cmd) && cmd.Op == "UPDATE_SIZE" && cmd.Unreaped {
+				d.pendingGrowth = newSize
+			} else {
+				d.setQueueCapacity(oldLimit)
+			}
+		}
 		return fmt.Errorf("resize device %d: %w", d.ID, err)
 	}
+	if newSize < oldLimit {
+		d.setQueueCapacity(newSize)
+	}
+	d.pendingGrowth = 0
 	d.params.Size = newSize
+	d.capacity.Store(newSize)
+	return nil
+}
+
+func (d *Device) setQueueCapacity(size int64) {
 	for _, runner := range d.runners {
 		if q, ok := runner.(interface{ SetCapacity(int64) }); ok {
-			q.SetCapacity(newSize)
+			q.SetCapacity(size)
 		}
 	}
-	return nil
 }
 
 // quiesceTimeout bounds QUIESCE_DEV in Detach: how long in-flight I/O may take
@@ -453,6 +481,7 @@ func Recover(ctx context.Context, id uint32, params DeviceParams, options *Optio
 	}
 
 	d := newDevice(id, params, options, info.Flags)
+	d.capacity.Store(devSize)
 	d.descSize = descSizeOf(info)
 	d.mu.Lock()
 	defer d.mu.Unlock()

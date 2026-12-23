@@ -39,6 +39,8 @@ type Device struct {
 
 	mu             sync.Mutex
 	state          DeviceState
+	capacity       atomic.Int64 // last size confirmed by the kernel
+	pendingGrowth  int64        // larger queue limit if UPDATE_SIZE lost its reply
 	queues         int
 	depth          int
 	blockSize      int
@@ -729,6 +731,9 @@ func createWithPreflightContext(ctx context.Context, params DeviceParams, option
 	if err := applyNegotiatedDeviceInfo(&params, &ctrlParams, deviceInfo); err != nil {
 		return nil, cleanupCreationError(controller, deviceID, err)
 	}
+	// Resolve the backend default once for SET_PARAMS and all queues. The
+	// backend may already have grown by the time Resize is called.
+	ctrlParams.Size = params.size()
 	err = controller.SetDeviceParams(ctx, deviceID, &ctrlParams)
 	// An unprivileged device's commands are checked against access to its
 	// /dev/ublkcN node, which devtmpfs creates root-owned and udev then hands
@@ -764,6 +769,7 @@ func createWithPreflightContext(ctx context.Context, params DeviceParams, option
 	}
 
 	d := newDevice(deviceID, params, options, deviceInfo.Flags)
+	d.capacity.Store(ctrlParams.Size)
 	d.descSize = descSizeOf(deviceInfo)
 	if options.Logger != nil {
 		options.Logger.Printf("Device created: %s (ID: %d) - call Start() to begin I/O", d.Path, d.ID)
@@ -1212,7 +1218,7 @@ func (d *Device) startQueuesContext(ctx context.Context) error {
 			}
 		}
 	}
-	capacity := d.params.size()
+	capacity := d.Size()
 	for i := 0; i < d.queues; i++ {
 		if err := ctx.Err(); err != nil {
 			return errors.Join(err, d.abandonQueues())
@@ -1696,8 +1702,11 @@ func (d *Device) DeviceID() uint32 {
 	return d.ID
 }
 
-// Size returns the size of the device in bytes
+// Size returns the last confirmed device size in bytes.
 func (d *Device) Size() int64 {
+	if size := d.capacity.Load(); size != 0 {
+		return size
+	}
 	return d.params.size()
 }
 

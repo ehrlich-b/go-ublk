@@ -6,9 +6,12 @@ import (
 	"fmt"
 	"reflect"
 	"strings"
+	"syscall"
 	"testing"
 
 	"ublk.ehrlich.dev/go-ublk/internal/uapi"
+	"ublk.ehrlich.dev/go-ublk/internal/uring"
+	"ublk.ehrlich.dev/go-ublk/internal/validation"
 )
 
 type recoveryBackend struct {
@@ -130,6 +133,10 @@ func TestRecoverCapacityBoundary(t *testing.T) {
 				t.Fatalf("calls: %v", *calls)
 			}
 			close(d.unwatch)
+			b.size += 512
+			if got := d.Size(); got != tc.device {
+				t.Errorf("backend growth changed recovered device size to %d, want %d", got, tc.device)
+			}
 		})
 	}
 }
@@ -169,5 +176,123 @@ func TestResizeCapacityPrecedence(t *testing.T) {
 	}
 	if len(*calls) != 0 {
 		t.Fatalf("unexpected calls: %v", *calls)
+	}
+}
+
+type resizeQueue struct {
+	deviceQueue
+	capacity int64
+}
+
+func (q *resizeQueue) SetCapacity(size int64) { q.capacity = size }
+
+func TestResizeQueueCapacity(t *testing.T) {
+	const small, large = 4096, 8192
+	for _, tc := range []struct {
+		name        string
+		old, next   int64
+		backendSize int64
+		wantErr     error
+	}{
+		{"grow prefix", small, large, large, nil},
+		{"grow backend", small, large, small, nil},
+		{"reject growth", small, large, small, syscall.EIO},
+		{"shrink", large, small, large, nil},
+		{"reject shrink", large, small, large, syscall.EIO},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			b := NewMockBackend(tc.backendSize)
+			p := DefaultParams(b)
+			if tc.old < tc.backendSize {
+				p.Size = tc.old
+			}
+			useCreationFake(t, &creationFake{})
+			d, err := Create(p, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			d.flags = uapi.UBLK_F_UPDATE_SIZE
+			d.state = DeviceStateRunning
+			queues := []*resizeQueue{{capacity: tc.old}, {capacity: tc.old}}
+			d.runners = []deviceQueue{queues[0], queues[1]}
+			if tc.next > tc.backendSize {
+				if err := b.Resize(tc.next); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			check := func(phase string, want int64) {
+				t.Helper()
+				for i, q := range queues {
+					_, err := validation.ValidateRequestRange(validation.RequestParams{
+						Op: uapi.UBLK_IO_OP_READ, StartSector: small / uapi.SectorSize, Sectors: 1,
+						Limits: validation.RequestLimits{Capacity: q.capacity, LogicalBlockSize: 512, MaxPayload: 4096},
+					})
+					if q.capacity != want || (err == nil) != (want == large) {
+						t.Errorf("%s queue %d: capacity %d, want %d, read at %d: %v", phase, i, q.capacity, want, small, err)
+					}
+				}
+			}
+			updated := false
+			installRootController(t, func(op uint32, cmd *uapi.UblksrvCtrlCmd) (int32, error) {
+				switch op {
+				case uapi.UBLK_U_CMD_GET_DEV_INFO:
+					rootWriteDevInfo(cmd, uapi.UblksrvCtrlDevInfo{DevID: cmd.DevID, State: uapi.UBLK_S_DEV_LIVE})
+				case uapi.UBLK_U_CMD_UPDATE_SIZE:
+					updated = true
+					if got := d.Size(); got != tc.old {
+						t.Errorf("size before reply %d, want %d", got, tc.old)
+					}
+					// A grow can already be visible, and a shrink can still fail.
+					check("before reply", max(tc.old, tc.next))
+					if tc.wantErr != nil {
+						return -int32(syscall.EIO), nil
+					}
+				}
+				return 0, nil
+			})
+			err = d.Resize(tc.next)
+			if !updated || !errors.Is(err, tc.wantErr) {
+				t.Fatalf("UPDATE_SIZE called = %t, Resize = %v, want %v", updated, err, tc.wantErr)
+			}
+			want := tc.next
+			if tc.wantErr != nil {
+				want = tc.old
+			}
+			check("after reply", want)
+			if got := d.Size(); got != want {
+				t.Errorf("device size %d, want %d", got, want)
+			}
+		})
+	}
+}
+
+func TestResizeLostReply(t *testing.T) {
+	const small, large = 4096, 8192
+	q := &resizeQueue{capacity: small}
+	d := newDevice(3, DefaultParams(NewMockBackend(large)), &Options{}, uapi.UBLK_F_UPDATE_SIZE)
+	d.params.Size = small
+	d.state = DeviceStateRunning
+	d.runners = []deviceQueue{q}
+	loseReply := uint32(uapi.UBLK_U_CMD_GET_DEV_INFO)
+	installRootController(t, func(op uint32, cmd *uapi.UblksrvCtrlCmd) (int32, error) {
+		if op == loseReply {
+			return 0, uring.ErrCtrlTimeout
+		}
+		if op == uapi.UBLK_U_CMD_GET_DEV_INFO {
+			rootWriteDevInfo(cmd, uapi.UblksrvCtrlDevInfo{DevID: cmd.DevID, State: uapi.UBLK_S_DEV_LIVE})
+		}
+		return 0, nil
+	})
+	if err := d.Resize(large); !errors.Is(err, uring.ErrCtrlTimeout) || q.capacity != small {
+		t.Fatalf("lost probe reply: %v, queue limit %d", err, q.capacity)
+	}
+	loseReply = uapi.UBLK_U_CMD_UPDATE_SIZE
+	if err := d.Resize(large); !errors.Is(err, uring.ErrCtrlTimeout) || q.capacity != large || d.Size() != small {
+		t.Fatalf("lost update reply: %v, queue limit %d, size %d", err, q.capacity, d.Size())
+	}
+	loseReply = 0
+	if err := d.Resize(small); err != nil || q.capacity != small {
+		t.Fatalf("confirmed original size: %v, queue limit %d", err, q.capacity)
 	}
 }

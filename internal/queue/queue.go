@@ -259,7 +259,7 @@ func NewQueue(cfg QueueConfig) (*Queue, error) {
 	return q, nil
 }
 
-// SetCapacity updates request validation after a successful UPDATE_SIZE.
+// SetCapacity updates the range accepted by all engines during a live resize.
 func (q *Queue) SetCapacity(size int64) { q.capacity.Store(size) }
 
 // Start runs the queue's engines and returns once each has submitted a FETCH
