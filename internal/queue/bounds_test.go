@@ -47,6 +47,7 @@ func TestEngineFlushIgnoresSectorRange(t *testing.T) {
 		} {
 			t.Run(mode, func(t *testing.T) {
 				k := newFakeKernel(t, 1, 4096)
+				k.userCopy = strings.Contains(mode, "user-copy")
 				backend := &flushBackend{boundsBackend: boundsBackend{t}}
 				adapter := BackendHandler(backend, nil)
 				cfg := engineConfig{

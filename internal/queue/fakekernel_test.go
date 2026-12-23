@@ -33,6 +33,7 @@ type fakeKernel struct {
 	cq          []uring.CQE
 	tags        []fkTag
 	needGetData bool
+	userCopy    bool // the device has UBLK_F_USER_COPY, even without a ufile
 	stopping    bool
 	wakeFd      int
 	wakeArmed   bool
@@ -161,6 +162,7 @@ func (k *fakeKernel) batchCmd(sqe *uring.SQE) {
 				k.violate("PREP_IO_CMDS: bad tag %d", tag)
 				continue
 			}
+			k.refusedByModel(int(tag), uapi.UBLK_IO_FETCH_REQ, addr)
 			k.tags[tag].state, k.tags[tag].addr = fkWaiting, addr
 			k.deliver(int(tag))
 		}
@@ -178,6 +180,9 @@ func (k *fakeKernel) batchCmd(sqe *uring.SQE) {
 			}
 			tag, result, addr := elem(i)
 			ts := &k.tags[tag]
+			if k.refusedByModel(int(tag), uapi.UBLK_IO_COMMIT_AND_FETCH_REQ, addr) != 0 {
+				break
+			}
 			if ts.state != fkOwned {
 				k.violate("COMMIT_IO_CMDS: tag %d not owned (state %d)", tag, ts.state)
 				break
@@ -455,6 +460,10 @@ func (k *fakeKernel) uringCmd(sqe *uring.SQE) {
 		if sqe.Addr != want {
 			k.violate("tag %d: sqe->addr %#x, want auto-buf-reg %#x", tag, sqe.Addr, want)
 		}
+	}
+	if res := k.refusedByModel(tag, nr, cmd.Addr); res != 0 {
+		k.post(sqe.UserData, res)
+		return
 	}
 	switch nr {
 	case uapi.UBLK_IO_REGISTER_IO_BUF:
