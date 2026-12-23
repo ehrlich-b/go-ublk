@@ -73,6 +73,7 @@ func testEngineScript(t *testing.T, script []byte, dispatch dispatchCase) {
 		}
 	})
 	e := newEngine(engineConfig{
+		capacity: testCapacity, logicalBlockSize: 512,
 		tagLo: 0, tagHi: depth, charFd: -1,
 		desc: unsafe.Pointer(&k.desc[0]), descStride: 24,
 		bufs: unsafe.Pointer(&k.bufs[0]), bufSize: testBufSize,

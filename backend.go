@@ -1212,6 +1212,7 @@ func (d *Device) startQueuesContext(ctx context.Context) error {
 			}
 		}
 	}
+	capacity := d.params.size()
 	for i := 0; i < d.queues; i++ {
 		if err := ctx.Err(); err != nil {
 			return errors.Join(err, d.abandonQueues())
@@ -1230,19 +1231,22 @@ func (d *Device) startQueuesContext(ctx context.Context) error {
 			zcFile, zcBase = zc.ZeroCopyFile()
 		}
 		config := queue.QueueConfig{
-			QueueID:      uint16(i),
-			Depth:        d.depth,
-			MaxIOSize:    d.maxIO,
-			CharFd:       fd,
-			Flags:        d.flags,
-			Handler:      d.handler,
-			Inline:       d.params.Inline,
-			Dispatch:     d.params.Dispatch,
-			Threads:      threads,
-			CPUs:         cpus,
-			Logger:       d.options.Logger,
-			ZeroCopyFile: zcFile,
-			ZeroCopyBase: zcBase,
+			NumQueues:        d.queues,
+			Capacity:         capacity,
+			LogicalBlockSize: d.blockSize,
+			QueueID:          uint16(i),
+			Depth:            d.depth,
+			MaxIOSize:        d.maxIO,
+			CharFd:           fd,
+			Flags:            d.flags,
+			Handler:          d.handler,
+			Inline:           d.params.Inline,
+			Dispatch:         d.params.Dispatch,
+			Threads:          threads,
+			CPUs:             cpus,
+			Logger:           d.options.Logger,
+			ZeroCopyFile:     zcFile,
+			ZeroCopyBase:     zcBase,
 
 			DescSize:          d.descSize,
 			IntegrityInterval: d.integrityInterval(),

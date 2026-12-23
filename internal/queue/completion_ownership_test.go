@@ -27,6 +27,7 @@ func TestCompletionOwnershipDuplicatePreservesResultAndUserCopy(t *testing.T) {
 	k.ufile = int(f.Fd())
 	panics := 0
 	e := newEngine(engineConfig{
+		capacity: testCapacity, logicalBlockSize: 512,
 		tagHi:  1,
 		charFd: k.ufile, userCopy: true, inline: true, batch: true,
 		desc: unsafe.Pointer(&k.desc[0]), descStride: 24,
@@ -71,7 +72,8 @@ func TestCompletionOwnershipDuplicatePreservesResultAndUserCopy(t *testing.T) {
 }
 
 func TestCompletionOwnershipDuplicatePreservesAppendLBA(t *testing.T) {
-	e := newEngine(engineConfig{tagHi: 1})
+	e := newEngine(engineConfig{
+		capacity: testCapacity, logicalBlockSize: 512, tagHi: 1})
 	r := &e.reqs[0]
 	r.Op, r.Length = OpZoneAppend, 512
 	r.state.Store(reqDispatching)
@@ -117,7 +119,8 @@ func TestCompletionOwnershipConcurrentCallsHaveOnePublishedResult(t *testing.T) 
 }
 
 func TestInlineReturnWhileCompleting(t *testing.T) {
-	e := newEngine(engineConfig{tagHi: 1})
+	e := newEngine(engineConfig{
+		capacity: testCapacity, logicalBlockSize: 512, tagHi: 1})
 	r := &e.reqs[0]
 	r.state.Store(reqDispatching)
 	r.claimCompletion()

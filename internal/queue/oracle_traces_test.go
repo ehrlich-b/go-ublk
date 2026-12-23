@@ -15,7 +15,8 @@ import (
 func oracleEngine(t *testing.T, h Handler) (*engine, *fakeKernel) {
 	t.Helper()
 	k := newFakeKernel(t, 4, 512)
-	e := newEngine(engineConfig{tagLo: 1, tagHi: 4, desc: unsafe.Pointer(&k.desc[0]),
+	e := newEngine(engineConfig{
+		capacity: testCapacity, logicalBlockSize: 512, tagLo: 1, tagHi: 4, desc: unsafe.Pointer(&k.desc[0]),
 		descStride: 24, bufs: unsafe.Pointer(&k.bufs[0]), bufSize: 512, handler: h, inline: true})
 	e.ring = k
 	return e, k

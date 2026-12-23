@@ -105,6 +105,7 @@ func newDispatchBenchmark(tb testing.TB, inline bool, mode DispatchMode) (*engin
 		desc[i].NrSectors = dispatchBenchBytes / uapi.SectorSize
 	}
 	e := newEngine(engineConfig{
+		capacity: testCapacity, logicalBlockSize: 512,
 		tagHi: dispatchBenchDepth, charFd: -1,
 		desc: unsafe.Pointer(&desc[0]), descStride: unsafe.Sizeof(desc[0]),
 		bufs: unsafe.Pointer(&data[0]), bufSize: dispatchBenchBytes,

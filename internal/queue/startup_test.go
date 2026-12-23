@@ -34,6 +34,7 @@ func testQueueStartupFailure(t *testing.T, mode dispatchCase) {
 			calls := 0
 			injected := errors.New("fake io_uring setup failure")
 			q, err := NewQueue(QueueConfig{
+				NumQueues: 1, Capacity: 8192, LogicalBlockSize: 512,
 				Depth: 3, Threads: 3, MaxIOSize: 4096,
 				CharFd: int(file.Fd()), ZeroCopyFile: -1,
 				Handler:  mode.handler(HandlerFunc(func(h *Request) { h.Complete(nil) })),

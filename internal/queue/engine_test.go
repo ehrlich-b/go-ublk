@@ -20,6 +20,10 @@ import (
 
 const testBufSize = 64 << 10
 
+// The fake device advertises a sparse 8 GiB capacity; its small backing slices
+// are touched only by data operations. Range-op tests exercise 4 GiB discard.
+func testCapacity() int64 { return 8 << 30 }
+
 type dispatchCase struct {
 	name     string
 	inline   bool
@@ -68,6 +72,7 @@ func startEngine(t *testing.T, k *fakeKernel, h Handler, mode dispatchCase) *eng
 func startEngineWait(t *testing.T, k *fakeKernel, h Handler, mode dispatchCase, wait time.Duration) *engine {
 	t.Helper()
 	e := newEngine(engineConfig{
+		capacity: testCapacity, logicalBlockSize: 512,
 		queueID:      0,
 		tagLo:        0,
 		tagHi:        k.depth,
@@ -472,6 +477,7 @@ func TestEngineNoLostWakeup(t *testing.T) {
 		pending := make(chan *Request, 1)
 		fired := false
 		e := newEngine(engineConfig{
+			capacity: testCapacity, logicalBlockSize: 512,
 			tagLo: 0, tagHi: 1, charFd: -1,
 			desc: unsafe.Pointer(&k.desc[0]), descStride: 24,
 			bufs: unsafe.Pointer(&k.bufs[0]), bufSize: testBufSize,
@@ -504,6 +510,7 @@ func startZeroCopyEngine(t *testing.T, k *fakeKernel, auto bool) *engine {
 	t.Helper()
 	k.zcAuto = auto
 	e := newEngine(engineConfig{
+		capacity: testCapacity, logicalBlockSize: 512,
 		tagLo: 0, tagHi: k.depth, charFd: 99,
 		desc: unsafe.Pointer(&k.desc[0]), descStride: 24,
 		bufSize:      testBufSize,
@@ -586,6 +593,7 @@ func TestEngineZeroCopyShortReadFails(t *testing.T) {
 func startBatchEngine(t *testing.T, k *fakeKernel, h Handler, mode dispatchCase) *engine {
 	t.Helper()
 	e := newEngine(engineConfig{
+		capacity: testCapacity, logicalBlockSize: 512,
 		tagLo: 0, tagHi: k.depth, charFd: k.ufile,
 		desc: unsafe.Pointer(&k.desc[0]), descStride: 24,
 		bufs: unsafe.Pointer(&k.bufs[0]), bufSize: testBufSize,
@@ -675,6 +683,7 @@ func TestEngineSharedMemory(t *testing.T) {
 			r.Complete(nil)
 		})
 		e := newEngine(engineConfig{
+			capacity: testCapacity, logicalBlockSize: 512,
 			tagLo: 0, tagHi: 2, charFd: -1, desc: unsafe.Pointer(&k.desc[0]), descStride: 24,
 			bufs: unsafe.Pointer(&k.bufs[0]), bufSize: testBufSize, shmem: shm,
 			handler: mode.handler(h), inline: mode.inline, dispatch: mode.dispatch, waitInterval: 20 * time.Millisecond,

@@ -209,6 +209,11 @@ func (d *Device) Resize(newSize int64) error {
 		return fmt.Errorf("resize device %d: %w", d.ID, err)
 	}
 	d.params.Size = newSize
+	for _, runner := range d.runners {
+		if q, ok := runner.(interface{ SetCapacity(int64) }); ok {
+			q.SetCapacity(newSize)
+		}
+	}
 	return nil
 }
 
