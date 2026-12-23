@@ -59,6 +59,9 @@ type fakeKernel struct {
 	batchQ      []uint16 // delivered tags not yet posted to the fetch
 	tagRing     *fakeTagRing
 	commitLimit int // consume at most this many elements per COMMIT_IO_CMDS (0: all)
+	// commitErrs fails the next COMMIT_IO_CMDS commands with these errnos, one
+	// each, consuming nothing.
+	commitErrs []syscall.Errno
 }
 
 // fakeTagRing is the provided-buffer ring the engine registers for batch I/O.
@@ -163,6 +166,11 @@ func (k *fakeKernel) batchCmd(sqe *uring.SQE) {
 		}
 		k.post(sqe.UserData, 0)
 	case uapi.UBLK_U_IO_COMMIT_IO_CMDS:
+		if len(k.commitErrs) > 0 {
+			k.post(sqe.UserData, -int32(k.commitErrs[0]))
+			k.commitErrs = k.commitErrs[1:]
+			return
+		}
 		consumed := 0
 		for i := 0; i < int(h.NrElem); i++ {
 			if k.commitLimit > 0 && i == k.commitLimit {

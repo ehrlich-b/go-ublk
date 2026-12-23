@@ -487,6 +487,9 @@ func (e *engine) committed(slot int, res int32) {
 		}
 		if res < 0 && done == 0 && res != -int32(syscall.EBUSY) {
 			e.fail(fmt.Errorf("queue %d: COMMIT_IO_CMDS failed: %w", e.cfg.queueID, syscall.Errno(-res)))
+			// The queue is stopping: resending would fail again and keep
+			// finished() false. Closing the ring returns these requests.
+			return
 		}
 		// Not consumed: still owned by us; send them again.
 		e.pendingCommit = append(append([]*Request(nil), sent[done:]...), e.pendingCommit...)
