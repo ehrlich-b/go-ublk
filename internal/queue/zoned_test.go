@@ -40,7 +40,7 @@ func TestReportZonesWireFormat(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			k := newFakeKernel(t, 1, testBufSize)
-			startEngine(t, k, HandlerFunc(func(r *Request) { r.ReportZones(tc.zones) }), true)
+			startEngine(t, k, HandlerFunc(func(r *Request) { r.ReportZones(tc.zones) }), dispatchCase{inline: true})
 			k.inject(0, fkReq{op: uapi.UBLK_IO_OP_REPORT_ZONES, nr: tc.nr, id: 1})
 
 			c := k.waitCommits(1, 5*time.Second)
@@ -75,7 +75,7 @@ func TestReportZonesWireFormat(t *testing.T) {
 // fails with EINVAL instead of overwriting the request's data buffer.
 func TestReportZonesRejectsWrongOp(t *testing.T) {
 	k := newFakeKernel(t, 1, testBufSize)
-	startEngine(t, k, HandlerFunc(func(r *Request) { r.ReportZones(nil) }), true)
+	startEngine(t, k, HandlerFunc(func(r *Request) { r.ReportZones(nil) }), dispatchCase{inline: true})
 	k.inject(0, fkReq{op: uapi.UBLK_IO_OP_FLUSH, id: 1})
 
 	c := k.waitCommits(1, 5*time.Second)

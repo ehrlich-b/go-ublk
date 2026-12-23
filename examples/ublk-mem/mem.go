@@ -92,6 +92,10 @@ func (m *memoryBackend) WriteAt(p []byte, off int64) (int, error) {
 	return n, nil
 }
 
+// NonBlocking permits inline dispatch for the plain RAM disk. Operations
+// use only memory and shard locks. Compression makes no such promise.
+func (*memoryBackend) NonBlocking() bool { return true }
+
 func (m *memoryBackend) Size() int64 {
 	return m.size
 }
@@ -136,7 +140,8 @@ func (m *memoryBackend) WriteZeroes(offset, length int64) error {
 
 // Compile-time interface checks
 var (
-	_ ublk.Backend            = (*memoryBackend)(nil)
-	_ ublk.DiscardBackend     = (*memoryBackend)(nil)
-	_ ublk.WriteZeroesBackend = (*memoryBackend)(nil)
+	_ ublk.NonBlockingDeclarer = (*memoryBackend)(nil)
+	_ ublk.Backend             = (*memoryBackend)(nil)
+	_ ublk.DiscardBackend      = (*memoryBackend)(nil)
+	_ ublk.WriteZeroesBackend  = (*memoryBackend)(nil)
 )

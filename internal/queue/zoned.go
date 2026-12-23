@@ -47,6 +47,7 @@ func (r *Request) ReportZones(zones []BlkZone) {
 		r.Complete(fmt.Errorf("ReportZones on a %s request: %w", r.Op, syscall.EINVAL))
 		return
 	}
+	r.claimCompletion()
 	clear(r.Data)
 	max := len(r.Data) / BlkZoneSize
 	if uint64(r.NrZones) < uint64(max) {
@@ -74,5 +75,5 @@ func (r *Request) ReportZones(zones []BlkZone) {
 		}
 		binary.LittleEndian.PutUint64(b[32:], uint64(capacity>>9))
 	}
-	r.Complete(nil)
+	r.publish(int32(r.Length))
 }

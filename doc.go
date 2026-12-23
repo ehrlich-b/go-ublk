@@ -26,8 +26,8 @@
 // a context. [Device.Done] and [Device.Err] report when and why serving ended.
 // A stopped device cannot be started again; create a new one.
 //
-// Backends are called concurrently: each request runs on its own goroutine
-// unless [DeviceParams].Inline is set.
+// Backends must support concurrent calls. By default each request runs on
+// its own goroutine. See [DispatchMode] and [DeviceParams].Inline.
 //
 // # Recovery
 //

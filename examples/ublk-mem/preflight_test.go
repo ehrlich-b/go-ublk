@@ -81,6 +81,7 @@ func TestPreflightPreservation(t *testing.T) {
 		{"minimal-conflict", []string{"-minimal", "-queues", "2"}, "-minimal", 1},
 		{"delete-create", []string{"-del", "all"}, "-del", 1},
 		{"queue-int-overflow", []string{"-queues", "999999999999999999999999999"}, "invalid value", 2},
+		{"bad-dispatch", []string{"-dispatch", "fast"}, "-dispatch", 1},
 		{"bad-cpus", []string{"-cpus", "-1"}, "CPU", 1},
 	}
 	selected := 0
@@ -151,6 +152,18 @@ func TestPreflightControllerCounter(t *testing.T) {
 		out, code := runPreflight(t, args)
 		if code != 1 || strings.Count(out, "TEST_CONTROLLER_CALL") != 1 || !strings.Contains(out, "fake controller") {
 			t.Fatalf("fake boundary not exercised: args=%q exit=%d output=%s", args, code, out)
+		}
+	}
+}
+
+func TestDispatchFlags(t *testing.T) {
+	for name, want := range map[string]ublk.DispatchMode{
+		"goroutine": ublk.DispatchGoroutine, "pool": ublk.DispatchPool,
+		"auto": ublk.DispatchAuto, "adaptive": ublk.DispatchAdaptive,
+	} {
+		got, err := parseDispatch(name)
+		if err != nil || got != want {
+			t.Fatalf("-dispatch %s: got %d, %v, want %d", name, got, err, want)
 		}
 	}
 }

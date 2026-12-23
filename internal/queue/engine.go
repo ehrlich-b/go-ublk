@@ -24,6 +24,7 @@ type ring interface {
 	Submit() (int, error)
 	SubmitAndWait(minComplete uint32, timeout time.Duration) (int, error)
 	PeekCQE() *uring.CQE
+	CQReady() uint32
 	CQAdvance(n uint32)
 	Close() error
 }
@@ -112,6 +113,7 @@ type engineConfig struct {
 	integMeta     int
 	handler       Handler
 	inline        bool
+	dispatch      DispatchMode
 	cpus          []int // CPUs to run on; empty: no affinity
 	logger        interfaces.Logger
 	newRing       func(entries uint32) (ring, error)
@@ -158,6 +160,13 @@ type engine struct {
 	testBeforeSleep func()
 	err             error
 	done            chan struct{}
+	// Keep pool-only state after the existing completion handoff fields so
+	// opting in does not change their placement in goroutine/inline engines.
+	work       chan *Request // pool jobs; allocated once, sized to the tag range
+	workClosed bool          // engine-owned teardown guard
+	autoInline bool          // sampled handler declaration; excludes user copy
+	crowded    bool          // current CQE batch contains multiple ready requests
+	cqeBatch   []uring.CQE   // adaptive CQE snapshot, allocated once per engine
 }
 
 func newEngine(cfg engineConfig) *engine {
@@ -178,6 +187,7 @@ func newEngine(cfg engineConfig) *engine {
 	if e.cfg.waitInterval == 0 {
 		e.cfg.waitInterval = time.Second
 	}
+	e.startDispatch()
 	return e
 }
 
@@ -485,6 +495,7 @@ func (e *engine) committed(slot int, res int32) {
 // Data buffers are not touched here: the Queue frees them only once every
 // engine has exited and no handler holds a request.
 func (e *engine) teardown() {
+	e.stopDispatch()
 	e.retireWake()
 	e.wakeMu.Lock()
 	if e.wakeFd >= 0 {
@@ -563,15 +574,7 @@ func (e *engine) loop() {
 			e.fail(fmt.Errorf("queue %d: io_uring wait: %w", e.cfg.queueID, err))
 			return
 		}
-		for {
-			cqe := e.ring.PeekCQE()
-			if cqe == nil {
-				break
-			}
-			ud, res, flags := cqe.UserData, cqe.Res, cqe.Flags
-			e.ring.CQAdvance(1)
-			e.handleCQE(ud, res, flags)
-		}
+		e.drainCQEs()
 	}
 }
 
@@ -688,6 +691,7 @@ func (e *engine) buffer(tag int) unsafe.Pointer {
 
 func (e *engine) dispatch(i int) {
 	tag := i + e.cfg.tagLo
+	inline := e.dispatchInline()
 	d := e.descriptor(tag)
 	r := &e.reqs[i]
 	r.Op = Op(d.OpFlags & 0xff)
@@ -752,15 +756,21 @@ func (e *engine) dispatch(i int) {
 		r.Integrity = unsafe.Slice((*byte)(unsafe.Add(e.cfg.integ, tag*e.cfg.integSize)), n)
 	}
 
-	if e.cfg.inline {
+	if inline {
 		r.state.Store(reqDispatching)
 		e.call(r)
-		if !r.state.CompareAndSwap(reqDispatching, reqAsync) {
+		if r.returnInline() {
 			e.commit(r) // completed before the handler returned
 		}
 		return
 	}
 	r.state.Store(reqAsync)
+	if e.work != nil {
+		// A tag has at most one queued job, so the depth-sized handoff
+		// always has space, even when every worker is busy.
+		e.work <- r
+		return
+	}
 	go e.call(r)
 }
 

@@ -22,8 +22,8 @@ import (
 type Request = queue.Request
 
 // Handler serves raw block requests: see Request and DeviceParams.Handler.
-// Unless DeviceParams.Inline is set, every request runs on its own goroutine,
-// so a handler is called concurrently, up to QueueDepth times per queue.
+// A handler must support concurrent calls, up to QueueDepth per queue.
+// DeviceParams.Dispatch and Inline select how it is called.
 type Handler = queue.Handler
 
 // HandlerFunc adapts a function to Handler.

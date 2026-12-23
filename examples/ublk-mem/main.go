@@ -69,6 +69,21 @@ func validateQueues(depth, queues int) error {
 	return nil
 }
 
+func parseDispatch(name string) (ublk.DispatchMode, error) {
+	switch name {
+	case "goroutine":
+		return ublk.DispatchGoroutine, nil
+	case "pool":
+		return ublk.DispatchPool, nil
+	case "auto":
+		return ublk.DispatchAuto, nil
+	case "adaptive":
+		return ublk.DispatchAdaptive, nil
+	default:
+		return 0, fmt.Errorf("invalid -dispatch %q, use goroutine, pool, auto or adaptive", name)
+	}
+}
+
 func main() {
 	var (
 		demo       = flag.Bool("demo", false, "Run the fixed 32 MiB in-memory backend demo without a device")
@@ -79,6 +94,9 @@ func main() {
 		minimal    = flag.Bool("minimal", false, "Use minimal resource parameters for debugging")
 		numQueues  = flag.Int("queues", 0, "Number of I/O queues (0 = auto-detect based on CPU count)")
 		queueDepth = flag.Int("depth", 64, "Queue depth (number of concurrent I/Os per queue)")
+		inline     = flag.Bool("inline", false, "Run handlers on the queue's I/O thread")
+		dispatch   = flag.String("dispatch", "goroutine",
+			"Handler dispatch: goroutine, pool, auto or adaptive (ignored with -inline)")
 		cpuList    = flag.String("cpus", "", "Pin queue threads round-robin to this comma-separated CPU list")
 		unpriv     = flag.Bool("unprivileged", false, "Create an unprivileged device using administrator-installed udev permissions")
 		cpuprofile = flag.String("cpuprofile", "", "Write CPU profile to file")
@@ -90,10 +108,14 @@ func main() {
 	if err := validateQueues(*queueDepth, *numQueues); err != nil {
 		usageError("%v", err)
 	}
+	mode, err := parseDispatch(*dispatch)
+	if err != nil {
+		usageError("%v", err)
+	}
 	explicit := map[string]bool{}
 	flag.Visit(func(f *flag.Flag) { explicit[f.Name] = true })
 	if *delSpec != "" {
-		for _, name := range []string{"demo", "demo-dir", "size", "zip", "minimal", "queues", "depth", "cpus", "unprivileged", "cpuprofile", "memprofile"} {
+		for _, name := range []string{"demo", "demo-dir", "size", "zip", "minimal", "queues", "depth", "cpus", "inline", "dispatch", "unprivileged", "cpuprofile", "memprofile"} {
 			if explicit[name] {
 				usageError("-del cannot be combined with -%s", name)
 			}
@@ -184,6 +206,8 @@ func main() {
 	}
 	params.EnableUnprivileged = *unpriv
 	params.CPUAffinity = cpus
+	params.Inline = *inline
+	params.Dispatch = mode
 
 	// Override the library's fail-safe default: a completed write to RAM is
 	// already as durable as this backend can ever make it, so there is no cache
@@ -199,7 +223,8 @@ func main() {
 	if *minimal {
 		logger.Info("using minimal queue depth for faster initialization", "depth", params.QueueDepth)
 	}
-	logger.Info("creating memory disk", "size", formatSize(size), "size_bytes", size, "compressed", *zip)
+	logger.Info("creating memory disk", "size", formatSize(size), "size_bytes", size,
+		"compressed", *zip, "inline", *inline, "dispatch", *dispatch)
 
 	// Create and serve the device
 	ctx, cancel := context.WithCancel(context.Background())

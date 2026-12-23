@@ -117,7 +117,7 @@ type Request struct {
 }
 
 // Request completion states. A request is handed to the handler in
-// reqDispatching (inline mode) or reqAsync (goroutine mode); Complete moves it
+// reqDispatching (inline mode) or reqAsync (goroutine/pool mode); Complete moves it
 // to reqDone (inline: the engine commits it when the handler returns) or
 // reqQueued (pushed to the engine's completion list).
 const (
@@ -126,6 +126,8 @@ const (
 	reqAsync
 	reqDone
 	reqQueued
+	reqCompletingInline
+	reqCompletingAsync
 )
 
 // Complete finishes the request. On success a data operation reports its full
@@ -175,28 +177,44 @@ func (r *Request) CompleteZoneAppend(sector uint64, err error) {
 		r.finish(-int32(syscall.EINVAL))
 		return
 	}
+	r.claimCompletion()
 	r.lba = sector
-	r.finish(int32(r.Length))
+	r.publish(int32(r.Length))
 }
 
 func (r *Request) finish(res int32) {
+	r.claimCompletion()
+	r.publish(res)
+}
+
+// Claim the request before touching the result, LBA or borrowed buffers.
+// A second completion must not change what the engine is already committing.
+func (r *Request) claimCompletion() {
+	if r.state.CompareAndSwap(reqDispatching, reqCompletingInline) ||
+		r.state.CompareAndSwap(reqAsync, reqCompletingAsync) {
+		return
+	}
+	panic(fmt.Sprintf("ublk: request queue %d tag %d completed twice", r.Queue, r.Tag))
+}
+
+func (r *Request) publish(res int32) {
 	r.result = res
 	r.e.beforeCommit(r)
-	for {
-		switch s := r.state.Load(); s {
-		case reqDispatching:
-			if r.state.CompareAndSwap(reqDispatching, reqDone) {
-				return // the engine commits it when the handler returns
-			}
-		case reqAsync:
-			if r.state.CompareAndSwap(reqAsync, reqQueued) {
-				r.e.push(r)
-				return
-			}
-		default:
-			panic(fmt.Sprintf("ublk: request queue %d tag %d completed twice", r.Queue, r.Tag))
-		}
+	if r.state.CompareAndSwap(reqCompletingInline, reqDone) {
+		return // the engine commits it when the handler returns
 	}
+	r.state.Store(reqQueued)
+	r.e.push(r)
+}
+
+// returnInline hands off a deferred completion, even if its goroutine has
+// already claimed the request and is still copying data. Only reqDone is
+// ready for the engine to commit here.
+func (r *Request) returnInline() bool {
+	if r.state.CompareAndSwap(reqDispatching, reqAsync) {
+		return false
+	}
+	return !r.state.CompareAndSwap(reqCompletingInline, reqCompletingAsync)
 }
 
 // Errno maps a handler's error to the errno reported to the kernel. A
@@ -205,10 +223,19 @@ func (r *Request) finish(res int32) {
 // Kernels before errno_to_blk_status support in ublk report every failure to
 // the block layer as EIO regardless.
 func Errno(err error) int32 {
+	if err == nil {
+		return 0
+	}
+	// Plain errno values are common handler failures. Avoid allocating the
+	// errors.As target unless the error actually needs unwrapping.
+	if errno, ok := err.(syscall.Errno); ok {
+		if errno > 0 && errno < 4096 {
+			return int32(errno)
+		}
+		return int32(syscall.EIO)
+	}
 	var errno syscall.Errno
 	switch {
-	case err == nil:
-		return 0
 	case errors.As(err, &errno) && errno > 0 && errno < 4096:
 		return int32(errno)
 	case errors.Is(err, context.DeadlineExceeded), errors.Is(err, os.ErrDeadlineExceeded):

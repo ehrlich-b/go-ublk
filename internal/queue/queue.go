@@ -30,6 +30,7 @@ type QueueConfig struct {
 	DescSize  int    // bytes per I/O descriptor (dev_info.io_desc_size); 0 means 24
 	Handler   Handler
 	Inline    bool
+	Dispatch  DispatchMode
 	Threads   int   // engines (OS threads) per queue; >1 needs UBLK_F_PER_IO_DAEMON
 	CPUs      []int // CPUs to pin the queue's threads to; empty: no affinity
 	// ZeroCopyFile, if >= 0, serves every request zero-copy against this
@@ -99,6 +100,9 @@ func pageRound(n int) int {
 
 // NewQueue maps the queue's memory and prepares its engines; Start runs them.
 func NewQueue(cfg QueueConfig) (*Queue, error) {
+	if cfg.Dispatch > DispatchAdaptive {
+		return nil, fmt.Errorf("invalid dispatch mode %d", cfg.Dispatch)
+	}
 	if cfg.Depth < 1 || cfg.Depth > uapi.UBLK_MAX_QUEUE_DEPTH {
 		return nil, fmt.Errorf("queue depth %d outside 1..%d", cfg.Depth, uapi.UBLK_MAX_QUEUE_DEPTH)
 	}
@@ -197,6 +201,7 @@ func NewQueue(cfg QueueConfig) (*Queue, error) {
 			integMeta:     cfg.IntegrityMetadata,
 			handler:       cfg.Handler,
 			inline:        cfg.Inline,
+			dispatch:      cfg.Dispatch,
 			cpus:          cfg.CPUs,
 			logger:        cfg.Logger,
 			newRing:       cfg.newRing,
@@ -217,20 +222,24 @@ func (q *Queue) Start() error {
 		}
 		started++
 	}
-	go func() {
-		for _, e := range q.engines[:started] {
-			<-e.done
-		}
-		close(q.done)
-	}()
 	if err != nil {
 		for _, e := range q.engines[:started] {
 			e.abandon()
 		}
+		// The failed engine already tore down before reporting its error.
+		// Later engines never ran, but NewQueue created their pool workers.
+		for _, e := range q.engines[started+1:] {
+			e.stopDispatch()
+		}
 		q.engines = q.engines[:started]
-		return err
 	}
-	return nil
+	go func() {
+		for _, e := range q.engines {
+			<-e.done
+		}
+		close(q.done)
+	}()
+	return err
 }
 
 // Done is closed once every engine has exited: normally after STOP_DEV aborts

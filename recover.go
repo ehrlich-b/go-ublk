@@ -344,7 +344,7 @@ func recoveryTransportUnknown(err error) bool {
 // kernel; Recover opens the control plane and reads existing device information
 // and parameters before validating capacity, but does not start recovery or
 // serve backend I/O until validation succeeds. params supplies the backend and
-// data-plane options (Inline, ThreadsPerQueue, CPUAffinity). The effective
+// data-plane options (Inline, Dispatch, ThreadsPerQueue, CPUAffinity). The effective
 // size must equal the device's and fit within the backend,
 // and it must implement what the device needs (ZeroCopyBackend,
 // IntegrityBackend, FUA support when advertised, or a Handler for a zoned device). Shared-memory regions
