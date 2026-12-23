@@ -91,7 +91,7 @@ var Transitions = []Transition{
 
 	// One tag, and the requests on it.
 	{"fetch", "tag idle", "tag ACTIVE", "FETCH_REQ",
-		[3]Src{{1760, "ublk_fill_io_cmd("}, {2295, "ublk_fill_io_cmd("}, {3381, "ublk_fill_io_cmd("}}},
+		[3]Src{{1760, "ublk_fill_io_cmd("}, {2295, "ublk_fill_io_cmd("}, {3383, "ublk_fill_io_cmd("}}},
 	{"dispatch", "tag ACTIVE", "tag OWNED_BY_SRV", "a request arrives",
 		[3]Src{{1076, "UBLK_IO_FLAG_OWNED_BY_SRV"}, {1162, "UBLK_IO_FLAG_OWNED_BY_SRV"}, {1647, "UBLK_IO_FLAG_OWNED_BY_SRV"}}},
 	{"ask-data", "tag ACTIVE", "tag OWNED_BY_SRV, NEED_GET_DATA", "a write arrives, UBLK_F_NEED_GET_DATA",

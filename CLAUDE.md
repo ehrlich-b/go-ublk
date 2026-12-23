@@ -7,6 +7,7 @@
 - `STYLE.md` - Code style and visual consistency rules
 - `CLAUDE.md` - This file
 - `docs/INTERNALS.md` - io_uring and ublk struct reference
+- `docs/KERNEL-MODEL.md` - Model of the driver the tests run against, with source lines
 - `docs/VM_TESTING.md` - VM test setup and troubleshooting
 
 ## Project Status: v0.2.0 overhaul (2026-10-04) — production-oriented, verified across a kernel matrix
@@ -76,6 +77,7 @@ go-ublk/
     ├── queue/         # Data plane (I/O processing)
     ├── uring/         # io_uring implementation
     ├── uapi/          # Kernel UAPI structs
+    ├── kmodel/        # Model of the ublk driver, for tests only (GOUBLK_KMODEL=1)
     ├── interfaces/    # Internal interfaces (Backend)
     ├── logging/       # Structured logger
     └── constants/     # Shared constants
