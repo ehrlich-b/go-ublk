@@ -75,6 +75,9 @@ func run() error {
 		sizeStr    = flag.String("size", "", "Device size (e.g. 1G); default is the file's current size")
 		numQueues  = flag.Int("queues", 0, "Number of I/O queues (0 = auto-detect based on CPU count)")
 		queueDepth = flag.Int("depth", 64, "Queue depth (number of concurrent I/Os per queue)")
+		inline     = flag.Bool("inline", false, "Run handlers on the queue's I/O thread (file I/O can stall the queue)")
+		dispatch   = flag.String("dispatch", "goroutine",
+			"Handler dispatch: goroutine, pool, auto or adaptive (ignored with -inline or -zero-copy)")
 		syncWrites = flag.Bool("sync", false, "Open the file O_DSYNC and advertise a write-through device")
 		readOnly   = flag.Bool("read-only", false, "Export the file read-only")
 		verbose    = flag.Bool("v", false, "Verbose output")
@@ -88,10 +91,20 @@ func run() error {
 	if err := validateQueues(*queueDepth, *numQueues); err != nil {
 		usageError("%v", err)
 	}
+	// Validate before opening or resizing the backing file. The file backend
+	// can block, so auto and adaptive keep it on goroutines.
+	modes := map[string]ublk.DispatchMode{
+		"goroutine": ublk.DispatchGoroutine, "pool": ublk.DispatchPool,
+		"auto": ublk.DispatchAuto, "adaptive": ublk.DispatchAdaptive,
+	}
+	mode, ok := modes[*dispatch]
+	if !ok {
+		usageError("invalid -dispatch %q, use goroutine, pool, auto or adaptive", *dispatch)
+	}
 	explicit := map[string]bool{}
 	flag.Visit(func(f *flag.Flag) { explicit[f.Name] = true })
 	if *delSpec != "" {
-		for _, name := range []string{"file", "size", "queues", "depth", "sync", "read-only", "id", "zero-copy", "recovery"} {
+		for _, name := range []string{"file", "size", "queues", "depth", "inline", "dispatch", "sync", "read-only", "id", "zero-copy", "recovery"} {
 			if explicit[name] {
 				usageError("-del cannot be combined with -%s", name)
 			}
@@ -165,6 +178,8 @@ func run() error {
 	params.ReadOnly = *readOnly
 	params.DeviceID = int32(*devID)
 	params.EnableZeroCopy = *zeroCopy
+	params.Inline = *inline
+	params.Dispatch = mode
 
 	// The durability contract, stated once, in the one place that knows the
 	// answer. Buffered writes to a file are in the page cache when WriteAt

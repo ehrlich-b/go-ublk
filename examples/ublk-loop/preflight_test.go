@@ -78,6 +78,7 @@ func TestPreflightPreservation(t *testing.T) {
 		{"negative-depth", []string{"-depth", "-1"}, "QueueDepth is -1", 1},
 		{"large-depth", []string{"-depth", "4097"}, "QueueDepth is 4097", 1},
 		{"large-queues", []string{"-queues", "4097"}, "NumQueues is 4097", 1},
+		{"bad-dispatch", []string{"-dispatch", "fast"}, "-dispatch", 1},
 		{"invalid-size", []string{"-size", "not-a-size"}, "size", 1},
 		{"zero-size", []string{"-size", "0"}, "size", 1},
 		{"negative-size", []string{"-size", "-512"}, "size", 1},
