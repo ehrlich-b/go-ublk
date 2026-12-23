@@ -400,6 +400,16 @@ func TestRecoverDuringWindow(t *testing.T) {
 	}
 }
 
+// TestRecoverOutlastsRequestTimeout: with every tag in flight at the crash, the
+// v6.12 driver learns that the server is gone from ublk_timeout() alone (the
+// model's "timeout" transition), so Recover may not give up before that.
+func TestRecoverOutlastsRequestTimeout(t *testing.T) {
+	const blockLayerDefault = 30 * time.Second // the driver sets no timeout of its own
+	if recoverWait < blockLayerDefault+10*time.Second {
+		t.Errorf("Recover waits %v, too short for a request timeout of %v", recoverWait, blockLayerDefault)
+	}
+}
+
 // TestRecoverDeadDevice asks for a device whose server died before starting it.
 // The kernel answers EBUSY for as long as the device exists, so waiting for the
 // old server to go is no use and Recover has to say so at once.

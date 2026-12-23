@@ -306,8 +306,11 @@ func (d *Device) Detach() error {
 
 // recoverWait bounds how long Recover waits for the previous server to be
 // gone (START_USER_RECOVERY returns EBUSY until the kernel has released its
-// /dev/ublkcN, which happens asynchronously after that process exits).
-const recoverWait = 30 * time.Second
+// /dev/ublkcN, which happens asynchronously after that process exits). Older
+// drivers, v6.12's among them, notice a server that died with every tag of its
+// queues in use only when one of those requests times out, which the block
+// layer does after 30 seconds by default; the wait has to outlast that.
+const recoverWait = time.Minute
 
 // recoveryController and the queue hooks isolate recovery's control and data
 // plane for device-free tests. Production uses the ordinary controller and queues.

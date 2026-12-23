@@ -108,7 +108,7 @@ default: // leftover from a server without recovery: cannot be taken over
 }
 ```
 
-`Recover` waits (up to 30 seconds) for the kernel to finish releasing the previous process, so it can run the moment systemd restarts the service. A reissued write may reach the backend twice, which block semantics allow; a backend must not depend on seeing each write exactly once.
+`Recover` waits (up to a minute) for the kernel to finish releasing the previous process, so it can run the moment systemd restarts the service. A reissued write may reach the backend twice, which block semantics allow; a backend must not depend on seeing each write exactly once.
 
 ## Signal handling in the server
 

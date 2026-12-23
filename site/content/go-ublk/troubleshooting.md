@@ -69,7 +69,7 @@ weight: 80
 : Expected: the kernel keeps the device registered. With a recovery mode, take it over with `ublk.Recover`. Without one, reap it with `ublk.DeleteDevice` (or either example's `--del=all`). See [Deployment](/go-ublk/deployment/#crashes-and-upgrades-without-downtime).
 
 **`Recover` fails with "is its previous server still running?"**
-: `START_USER_RECOVERY` returns `EBUSY` until the kernel has released the previous server's `/dev/ublkcN`, which happens after that process has fully exited. `Recover` retries for 30 seconds. A previous server stuck in an uninterruptible wait (an `fsync` on a slow disk, for example) can take longer to exit.
+: `START_USER_RECOVERY` returns `EBUSY` until the kernel has released the previous server's `/dev/ublkcN`, which happens after that process has fully exited. `Recover` retries for a minute. A previous server stuck in an uninterruptible wait (an `fsync` on a slow disk, for example) can take longer to exit.
 
 **`ListDevices` does not show a device I can see in `/dev`**
 : It reads `/sys/class/ublk-char`; only if that is unavailable does it probe IDs 0 through 63. Then devices with higher IDs are not listed, though `DeleteDevice` works for any ID.
