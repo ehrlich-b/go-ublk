@@ -387,8 +387,9 @@ func sdNotify(state string) {
 
 // recoverOrCreate takes over device id if a previous server left it behind
 // with recovery enabled (crashed, or detached for an upgrade), and otherwise
-// creates it. A leftover device without recovery cannot be taken over, so it
-// is deleted first.
+// creates it. A leftover device without recovery cannot be taken over, nor can
+// a dead one, whose server went away before starting it or after stopping it:
+// those are deleted first.
 func recoverOrCreate(ctx context.Context, id int, params ublk.DeviceParams, options *ublk.Options) (*ublk.Device, error) {
 	if id < 0 {
 		return createAndServe(ctx, params, options)
@@ -397,11 +398,11 @@ func recoverOrCreate(ctx context.Context, id int, params ublk.DeviceParams, opti
 	if err != nil {
 		return createAndServe(ctx, params, options) // no such device
 	}
-	if info.Features.Has(ublk.FeatureUserRecovery) {
+	if info.Features.Has(ublk.FeatureUserRecovery) && info.State != ublk.KernelStateDead {
 		log.Printf("taking over device %d (kernel state %s)", id, info.State)
 		return recoverDevice(ctx, uint32(id), params, options)
 	}
-	log.Printf("deleting leftover device %d, which has no recovery", id)
+	log.Printf("deleting leftover device %d, which cannot be recovered (kernel state %s, features %v)", id, info.State, info.Features)
 	if err := deleteDevice(uint32(id)); err != nil {
 		return nil, err
 	}

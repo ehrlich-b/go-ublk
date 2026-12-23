@@ -162,3 +162,47 @@ func TestRecoverOrCreateValidationFailure(t *testing.T) {
 		t.Errorf("recoverOrCreate error = %q, want a Backend validation error", err)
 	}
 }
+
+// A server killed between ADD_DEV and START_DEV, or between STOP_DEV and
+// DEL_DEV, leaves a dead device behind. The kernel never lets one be recovered
+// (docs/KERNEL-MODEL.md), so it has to be deleted and created again.
+func TestRecoverOrCreateByKernelState(t *testing.T) {
+	for _, tc := range []struct {
+		state    ublk.KernelDeviceState
+		features ublk.Features
+		want     string
+	}{
+		{ublk.KernelStateDead, ublk.FeatureUserRecovery, "delete create"},
+		{ublk.KernelStateLive, ublk.FeatureUserRecovery, "recover"}, // server gone, not yet noticed
+		{ublk.KernelStateQuiesced, ublk.FeatureUserRecovery, "recover"},
+		{ublk.KernelStateFailIO, ublk.FeatureUserRecovery, "recover"},
+		{ublk.KernelStateDead, 0, "delete create"},
+	} {
+		t.Run(fmt.Sprintf("%s/%v", tc.state, tc.features), func(t *testing.T) {
+			info, recov, del, create := getDeviceInfo, recoverDevice, deleteDevice, createAndServe
+			t.Cleanup(func() { getDeviceInfo, recoverDevice, deleteDevice, createAndServe = info, recov, del, create })
+			var calls []string
+			getDeviceInfo = func(uint32) (ublk.KernelDeviceInfo, error) {
+				return ublk.KernelDeviceInfo{State: tc.state, Features: tc.features}, nil
+			}
+			recoverDevice = func(context.Context, uint32, ublk.DeviceParams, *ublk.Options) (*ublk.Device, error) {
+				calls = append(calls, "recover")
+				return nil, nil
+			}
+			deleteDevice = func(uint32) error {
+				calls = append(calls, "delete")
+				return nil
+			}
+			createAndServe = func(context.Context, ublk.DeviceParams, *ublk.Options) (*ublk.Device, error) {
+				calls = append(calls, "create")
+				return nil, nil
+			}
+			if _, err := recoverOrCreate(context.Background(), 7, ublk.DeviceParams{}, nil); err != nil {
+				t.Fatal(err)
+			}
+			if got := strings.Join(calls, " "); got != tc.want {
+				t.Errorf("calls = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
