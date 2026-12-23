@@ -701,7 +701,9 @@ func (e *engine) armTag(i int) {
 	e.tags[i] = tagFetching
 	r := &e.reqs[i]
 	r.fetchLimit = e.cfg.capacity()
+	r.reuse.Lock()
 	r.fetchID.Add(1)
+	r.reuse.Unlock()
 }
 
 func (e *engine) dispatch(i int) {
@@ -813,14 +815,15 @@ func (e *engine) dispatchValidated(i int, r *Request, d uapi.UblksrvIODesc, inli
 // the handler fails the request with EIO instead of killing the server with
 // I/O in flight.
 func (e *engine) call(r *Request) {
+	// Read before the handler runs: once it completes the request, the
+	// Request may be carrying the tag's next delivery.
+	delivery, queue, tag, op := r.fetchID.Load(), r.Queue, r.Tag, r.Op
 	defer func() {
 		if p := recover(); p != nil {
 			if e.cfg.logger != nil {
-				e.cfg.logger.Printf("ublk: handler panic on queue %d tag %d %s: %v", r.Queue, r.Tag, r.Op, p)
+				e.cfg.logger.Printf("ublk: handler panic on queue %d tag %d %s: %v", queue, tag, op, p)
 			}
-			if s := r.state.Load(); s == reqDispatching || s == reqAsync {
-				r.finish(-int32(syscall.EIO))
-			}
+			r.failDelivery(delivery, -int32(syscall.EIO))
 		}
 	}()
 	if e.cfg.userCopy && r.Data != nil && r.Flags&FlagSharedMemory == 0 && (r.Op == OpWrite || r.Op == OpZoneAppend) {

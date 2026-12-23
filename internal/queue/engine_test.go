@@ -71,7 +71,13 @@ func startEngine(t *testing.T, k *fakeKernel, h Handler, mode dispatchCase) *eng
 // startEngineWait is startEngine with an explicit bound on each kernel wait.
 func startEngineWait(t *testing.T, k *fakeKernel, h Handler, mode dispatchCase, wait time.Duration) *engine {
 	t.Helper()
-	e := newEngine(engineConfig{
+	return startEngineConfig(t, k, h, mode, func(cfg *engineConfig) { cfg.waitInterval = wait })
+}
+
+// startEngineConfig is startEngine with a hook that adjusts the configuration.
+func startEngineConfig(t *testing.T, k *fakeKernel, h Handler, mode dispatchCase, adjust func(*engineConfig)) *engine {
+	t.Helper()
+	cfg := engineConfig{
 		capacity: testCapacity, logicalBlockSize: 512,
 		queueID:      0,
 		tagLo:        0,
@@ -86,8 +92,10 @@ func startEngineWait(t *testing.T, k *fakeKernel, h Handler, mode dispatchCase, 
 		inline:       mode.inline,
 		dispatch:     mode.dispatch,
 		newRing:      func(uint32) (ring, error) { return k, nil },
-		waitInterval: wait,
-	})
+		waitInterval: 20 * time.Millisecond,
+	}
+	adjust(&cfg)
+	e := newEngine(cfg)
 	if err := e.start(); err != nil {
 		t.Fatalf("start: %v", err)
 	}

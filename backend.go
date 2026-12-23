@@ -65,6 +65,9 @@ type Device struct {
 	// kernel, whose queues may then exit before the request returns; the
 	// supervisors must not mistake that for a failure.
 	leaving atomic.Bool
+	// lateStops counts STOP commands that outlived their caller and whose
+	// outcome awaitLateStop is still waiting for. Guarded by mu.
+	lateStops int
 
 	// done is closed and err set (at most once) when serving ends.
 	doneOnce sync.Once
@@ -1479,7 +1482,9 @@ func (d *Device) stopTimeout() time.Duration {
 // running queues, removes the block device, and the queues exit. The device
 // stays registered until Close. A stopped device cannot be started again.
 // If the kernel refuses to stop (SafeStop with the device open, or a timeout)
-// the error is returned and the device keeps serving.
+// the error is returned and the device keeps serving. After a timeout the
+// kernel may still finish the stop; the Device then releases its queues and
+// closes Done, with a nil Err.
 func (d *Device) Stop() error {
 	if d == nil {
 		return ErrInvalidParameters
@@ -1515,17 +1520,29 @@ func (d *Device) stopLocked() error {
 	if d.params.SafeStop {
 		err = controller.TryStopDev(ctx, d.ID)
 		if errors.Is(err, syscall.EBUSY) {
-			d.leaving.Store(false)
+			if d.lateStops == 0 {
+				d.leaving.Store(false)
+			}
 			return fmt.Errorf("%w: %s is open", ErrDeviceBusy, d.Path)
 		}
 	} else {
 		err = controller.StopDev(ctx, d.ID)
 	}
 	if err != nil {
-		d.leaving.Store(false)
+		if stopMayStillComplete(err) {
+			// Stay leaving: queues exiting now are doing what was asked.
+			d.lateStops++
+			go d.awaitLateStop(err, append([]deviceQueue(nil), d.runners...), d.unwatch)
+		} else if d.lateStops == 0 {
+			d.leaving.Store(false)
+		}
 		return fmt.Errorf("failed to stop device: %w", err)
 	}
+	return d.completeStopLocked()
+}
 
+// completeStopLocked releases a device whose STOP_DEV has taken effect.
+func (d *Device) completeStopLocked() error {
 	close(d.unwatch)
 	if d.metrics != nil {
 		d.metrics.Stop()
@@ -1542,6 +1559,87 @@ func (d *Device) stopLocked() error {
 		d.options.Logger.Printf("Device %s stopped", d.Path)
 	}
 	return nil
+}
+
+// stopMayStillComplete reports whether a failed STOP_DEV was abandoned by its
+// caller rather than answered by the kernel.
+func stopMayStillComplete(err error) bool {
+	var command *ctrl.Error
+	if errors.As(err, &command) {
+		return command.Unreaped
+	}
+	return errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) ||
+		errors.Is(err, uring.ErrCtrlTimeout)
+}
+
+// awaitLateStop follows a STOP_DEV that outlived its caller. The command's
+// result decides the outcome where there is one; otherwise every queue exiting
+// cleanly shows that the stop happened. unwatch closing means Stop, Close or
+// Detach has taken over.
+func (d *Device) awaitLateStop(cause error, queues []deviceQueue, unwatch chan struct{}) {
+	var receipt interface {
+		Done() <-chan struct{}
+		Result() error
+	}
+	stopped, failed := false, false
+	if errors.As(cause, &receipt) {
+		select {
+		case <-receipt.Done():
+		case <-unwatch:
+			return
+		}
+		err := receipt.Result()
+		stopped = err == nil
+		failed = err != nil && !stopMayStillComplete(err)
+	}
+	if !stopped && !failed {
+		for _, q := range queues {
+			select {
+			case <-q.Done():
+			case <-unwatch:
+				return
+			}
+		}
+	}
+
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.lateStops--
+	if d.unwatch != unwatch || d.state != DeviceStateRunning {
+		return
+	}
+	select {
+	case <-unwatch:
+		return
+	default:
+	}
+	if failed {
+		if d.lateStops != 0 {
+			return
+		}
+		d.leaving.Store(false)
+		// The supervisors of queues that already exited have returned.
+		for i, q := range queues {
+			select {
+			case <-q.Done():
+				if q.Err() == nil {
+					d.finish(fmt.Errorf("ublk device %d failed: queue %d stopped unexpectedly", d.ID, i))
+				}
+			default:
+			}
+		}
+		return
+	}
+	if !stopped {
+		for _, q := range queues {
+			if q.Err() != nil {
+				return // the supervisor reports it
+			}
+		}
+	}
+	if err := d.completeStopLocked(); err != nil && d.options != nil && d.options.Logger != nil {
+		d.options.Logger.Printf("Device %s: %v", d.Path, err)
+	}
 }
 
 // Close performs full cleanup: stops the device if it is running, then deletes

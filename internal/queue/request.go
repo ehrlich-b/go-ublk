@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"sync"
 	"sync/atomic"
 	"syscall"
 
@@ -118,6 +119,8 @@ type Request struct {
 	// Engine-owned range for the outstanding FETCH, including NEED_GET_DATA.
 	fetchLimit int64
 	fetchID    atomic.Uint64 // read by the resize path when it snapshots the slot
+	// reuse holds fetchID still while panic recovery claims a delivery.
+	reuse sync.Mutex
 }
 
 // Request completion states. A request is handed to the handler in
@@ -194,11 +197,26 @@ func (r *Request) finish(res int32) {
 // Claim the request before touching the result, LBA or borrowed buffers.
 // A second completion must not change what the engine is already committing.
 func (r *Request) claimCompletion() {
-	if r.state.CompareAndSwap(reqDispatching, reqCompletingInline) ||
-		r.state.CompareAndSwap(reqAsync, reqCompletingAsync) {
-		return
+	if !r.tryClaim() {
+		panic(fmt.Sprintf("ublk: request queue %d tag %d completed twice", r.Queue, r.Tag))
 	}
-	panic(fmt.Sprintf("ublk: request queue %d tag %d completed twice", r.Queue, r.Tag))
+}
+
+func (r *Request) tryClaim() bool {
+	return r.state.CompareAndSwap(reqDispatching, reqCompletingInline) ||
+		r.state.CompareAndSwap(reqAsync, reqCompletingAsync)
+}
+
+// failDelivery fails the delivery identified by id (its fetchID) unless it
+// has been completed. The handler may have completed it and the engine reused
+// the Request since, so a later delivery must be left alone.
+func (r *Request) failDelivery(id uint64, res int32) {
+	r.reuse.Lock()
+	claimed := r.fetchID.Load() == id && r.tryClaim()
+	r.reuse.Unlock()
+	if claimed {
+		r.publish(res)
+	}
 }
 
 func (r *Request) publish(res int32) {
