@@ -196,9 +196,9 @@ func TestResizeQueueCapacity(t *testing.T) {
 	}{
 		{"grow prefix", small, large, large, nil},
 		{"grow backend", small, large, small, nil},
-		{"reject growth", small, large, small, syscall.EIO},
+		{"reject growth", small, large, small, syscall.EPERM},
 		{"shrink", large, small, large, nil},
-		{"reject shrink", large, small, large, syscall.EIO},
+		{"reject shrink", large, small, large, syscall.EPERM},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			b := NewMockBackend(tc.backendSize)
@@ -246,7 +246,7 @@ func TestResizeQueueCapacity(t *testing.T) {
 					// A grow can already be visible, and a shrink can still fail.
 					check("before reply", max(tc.old, tc.next))
 					if tc.wantErr != nil {
-						return -int32(syscall.EIO), nil
+						return -int32(syscall.EPERM), nil
 					}
 				}
 				return 0, nil

@@ -100,7 +100,7 @@ func CheckCreationFailure(t *testing.T, report func(context.Context, error) erro
 				wantDeletes = 2
 			}
 			n, d, _, a, b = l.snapshot()
-			if !errors.Is(got, context.Canceled) || !strings.Contains(fmt.Sprint(got), "cleanup complete; device deleted") || c.Result().State != CreationCleanupDeleted || n != 0 || d != wantDeletes || a != b || (retry && !errors.Is(got, syscall.EBUSY)) {
+			if !errors.Is(got, context.Canceled) || !strings.Contains(fmt.Sprint(got), "cleanup complete; device deleted") || c.Result().State != CreationCleanupDeleted || n != 0 || d != wantDeletes || a != b || (retry && !errors.Is(got, syscall.EINTR)) {
 				t.Fatalf("consumer handoff: error=%v receipt=%+v devices=%d deletes=%d resources=%d/%d", got, c.Result(), n, d, a, b)
 			}
 			t.Logf("expected/observed: real CreationError passed through CreationFailure, cancellation preserved, deletes=%d devices=0 owners=0 resources=%d/%d; error=%v", d, a, b, got)

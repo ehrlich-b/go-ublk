@@ -1,6 +1,15 @@
 package kmodel
 
-import "fmt"
+import (
+	"fmt"
+	"slices"
+	"strings"
+	"syscall"
+
+	"golang.org/x/sys/unix"
+
+	"ublk.ehrlich.dev/go-ublk/internal/uapi"
+)
 
 // Src is a line of drivers/block/ublk_drv.c in one driver version. Text is
 // part of that line, so a citation can be checked against the file.
@@ -123,30 +132,51 @@ func Names() []string {
 // Command is a control command go-ublk sends, with its case in the driver's
 // dispatch switch.
 type Command struct {
+	Nr    uint32
 	Name  string
 	Doc   string
 	Case  [3]Src
-	Errno string // errno values the handler itself can return
+	Errno string // errno values the handler itself can return, in any version
 }
 
 // Commands is every control command go-ublk sends.
 var Commands = []Command{
-	{"GET_FEATURES", "UBLK_F_ALL of the driver", [3]Src{{2916, "GET_FEATURES"}, {3811, "GET_FEATURES"}, {5978, "GET_FEATURES"}}, "EINVAL"},
-	{"ADD_DEV", "allocate a device", [3]Src{{2943, "ADD_DEV"}, {3838, "ADD_DEV"}, {6006, "ADD_DEV"}}, "EINVAL EPERM EACCES EEXIST ENOMEM"},
-	{"SET_PARAMS", "store the disk's parameters", [3]Src{{2958, "SET_PARAMS"}, {3853, "SET_PARAMS"}, {6021, "SET_PARAMS"}}, "EINVAL EACCES"},
-	{"GET_PARAMS", "read them back, with device numbers", [3]Src{{2955, "GET_PARAMS"}, {3850, "GET_PARAMS"}, {6018, "GET_PARAMS"}}, "EINVAL"},
-	{"GET_DEV_INFO", "state, pid, geometry, flags", [3]Src{{2939, "GET_DEV_INFO"}, {3834, "GET_DEV_INFO"}, {6002, "GET_DEV_INFO"}}, "EINVAL"},
-	{"GET_DEV_INFO2", "the same, with a path to check permission on", [3]Src{{2940, "GET_DEV_INFO2"}, {3835, "GET_DEV_INFO2"}, {6003, "GET_DEV_INFO2"}}, "EINVAL EPERM"},
-	{"GET_QUEUE_AFFINITY", "CPUs of one queue", [3]Src{{2952, "GET_QUEUE_AFFINITY"}, {3847, "GET_QUEUE_AFFINITY"}, {6015, "GET_QUEUE_AFFINITY"}}, "EINVAL"},
-	{"START_DEV", "wait for every FETCH_REQ, then add the disk", [3]Src{{2933, "START_DEV"}, {3828, "START_DEV"}, {5995, "START_DEV"}}, "EINVAL EINTR EEXIST; v7.4 also EBUSY"},
-	{"STOP_DEV", "remove the disk; waits for every request", [3]Src{{2936, "STOP_DEV"}, {3831, "STOP_DEV"}, {5998, "STOP_DEV"}}, "none"},
-	{"TRY_STOP_DEV", "STOP_DEV unless the disk is open", [3]Src{{}, {}, {6036, "TRY_STOP_DEV"}}, "ENODEV EBUSY"},
-	{"DEL_DEV", "stop, unregister, wait for the number to be free", [3]Src{{2946, "DEL_DEV"}, {3841, "DEL_DEV"}, {6009, "DEL_DEV"}}, "EINTR"},
-	{"DEL_DEV_ASYNC", "the same without the wait", [3]Src{{2949, "DEL_DEV_ASYNC"}, {3844, "DEL_DEV_ASYNC"}, {6012, "DEL_DEV_ASYNC"}}, "none"},
-	{"START_USER_RECOVERY", "accept a new server", [3]Src{{2961, "START_USER_RECOVERY"}, {3856, "START_USER_RECOVERY"}, {6024, "START_USER_RECOVERY"}}, "EINVAL EBUSY"},
-	{"END_USER_RECOVERY", "wait for every FETCH_REQ, then go live", [3]Src{{2964, "END_USER_RECOVERY"}, {3859, "END_USER_RECOVERY"}, {6027, "END_USER_RECOVERY"}}, "EINVAL EINTR EBUSY"},
-	{"UPDATE_SIZE", "change the capacity", [3]Src{{}, {3862, "UPDATE_SIZE"}, {6030, "UPDATE_SIZE"}}, "ENODEV"},
-	{"QUIESCE_DEV", "stop dispatching to the server", [3]Src{{}, {3865, "QUIESCE_DEV"}, {6033, "QUIESCE_DEV"}}, "EOPNOTSUPP ENODEV EINTR EBUSY"},
-	{"REG_BUF", "register shared memory", [3]Src{{}, {}, {6039, "REG_BUF"}}, "EOPNOTSUPP EINVAL EFAULT ENOMEM"},
-	{"UNREG_BUF", "unregister it", [3]Src{{}, {}, {6042, "UNREG_BUF"}}, "EOPNOTSUPP EINVAL ENOENT"},
+	{uapi.UBLK_CMD_GET_FEATURES, "GET_FEATURES", "UBLK_F_ALL of the driver", [3]Src{{2916, "GET_FEATURES"}, {3811, "GET_FEATURES"}, {5978, "GET_FEATURES"}}, "EINVAL"},
+	{uapi.UBLK_CMD_ADD_DEV, "ADD_DEV", "allocate a device", [3]Src{{2943, "ADD_DEV"}, {3838, "ADD_DEV"}, {6006, "ADD_DEV"}}, "EINVAL EPERM EACCES EINTR EEXIST ENOMEM"},
+	{uapi.UBLK_CMD_SET_PARAMS, "SET_PARAMS", "store the disk's parameters", [3]Src{{2958, "SET_PARAMS"}, {3853, "SET_PARAMS"}, {6021, "SET_PARAMS"}}, "EINVAL EACCES"},
+	{uapi.UBLK_CMD_GET_PARAMS, "GET_PARAMS", "read them back, with device numbers", [3]Src{{2955, "GET_PARAMS"}, {3850, "GET_PARAMS"}, {6018, "GET_PARAMS"}}, "EINVAL"},
+	{uapi.UBLK_CMD_GET_DEV_INFO, "GET_DEV_INFO", "state, pid, geometry, flags", [3]Src{{2939, "GET_DEV_INFO"}, {3834, "GET_DEV_INFO"}, {6002, "GET_DEV_INFO"}}, "EINVAL"},
+	{uapi.UBLK_CMD_GET_DEV_INFO2, "GET_DEV_INFO2", "the same, with a path to check permission on", [3]Src{{2940, "GET_DEV_INFO2"}, {3835, "GET_DEV_INFO2"}, {6003, "GET_DEV_INFO2"}}, "EINVAL EPERM"},
+	{uapi.UBLK_CMD_GET_QUEUE_AFFINITY, "GET_QUEUE_AFFINITY", "CPUs of one queue", [3]Src{{2952, "GET_QUEUE_AFFINITY"}, {3847, "GET_QUEUE_AFFINITY"}, {6015, "GET_QUEUE_AFFINITY"}}, "EINVAL"},
+	{uapi.UBLK_CMD_START_DEV, "START_DEV", "wait for every FETCH_REQ, then add the disk", [3]Src{{2933, "START_DEV"}, {3828, "START_DEV"}, {5995, "START_DEV"}}, "EINVAL EINTR EEXIST EBUSY"},
+	{uapi.UBLK_CMD_STOP_DEV, "STOP_DEV", "remove the disk; waits for every request", [3]Src{{2936, "STOP_DEV"}, {3831, "STOP_DEV"}, {5998, "STOP_DEV"}}, ""},
+	{uapi.UBLK_CMD_TRY_STOP_DEV, "TRY_STOP_DEV", "STOP_DEV unless the disk is open", [3]Src{{}, {}, {6036, "TRY_STOP_DEV"}}, "ENODEV EBUSY"},
+	{uapi.UBLK_CMD_DEL_DEV, "DEL_DEV", "stop, unregister, wait for the number to be free", [3]Src{{2946, "DEL_DEV"}, {3841, "DEL_DEV"}, {6009, "DEL_DEV"}}, "EINTR"},
+	{uapi.UBLK_CMD_DEL_DEV_ASYNC, "DEL_DEV_ASYNC", "the same without the wait", [3]Src{{2949, "DEL_DEV_ASYNC"}, {3844, "DEL_DEV_ASYNC"}, {6012, "DEL_DEV_ASYNC"}}, "EINTR"},
+	{uapi.UBLK_CMD_START_USER_RECOVERY, "START_USER_RECOVERY", "accept a new server", [3]Src{{2961, "START_USER_RECOVERY"}, {3856, "START_USER_RECOVERY"}, {6024, "START_USER_RECOVERY"}}, "EINVAL EBUSY"},
+	{uapi.UBLK_CMD_END_USER_RECOVERY, "END_USER_RECOVERY", "wait for every FETCH_REQ, then go live", [3]Src{{2964, "END_USER_RECOVERY"}, {3859, "END_USER_RECOVERY"}, {6027, "END_USER_RECOVERY"}}, "EINVAL EINTR EBUSY"},
+	{uapi.UBLK_CMD_UPDATE_SIZE, "UPDATE_SIZE", "change the capacity", [3]Src{{}, {3862, "UPDATE_SIZE"}, {6030, "UPDATE_SIZE"}}, "ENODEV"},
+	{uapi.UBLK_CMD_QUIESCE_DEV, "QUIESCE_DEV", "stop dispatching to the server", [3]Src{{}, {3865, "QUIESCE_DEV"}, {6033, "QUIESCE_DEV"}}, "EOPNOTSUPP ENODEV EINTR EBUSY"},
+	{uapi.UBLK_CMD_REG_BUF, "REG_BUF", "register shared memory", [3]Src{{}, {}, {6039, "REG_BUF"}}, "EOPNOTSUPP EINVAL EFAULT ENOMEM"},
+	{uapi.UBLK_CMD_UNREG_BUF, "UNREG_BUF", "unregister it", [3]Src{{}, {}, {6042, "UNREG_BUF"}}, "EOPNOTSUPP EINVAL ENOENT"},
+}
+
+// CanAnswer reports whether some modelled driver version answers control
+// command op with errno e: from its handler, from the lookup and permission
+// check every command goes through, or because it does not know the command.
+func CanAnswer(op uint32, e syscall.Errno) bool {
+	i := slices.IndexFunc(Commands, func(c Command) bool { return c.Nr == op&0xff })
+	if i < 0 {
+		return false
+	}
+	switch c := Commands[i]; e {
+	case syscall.ENODEV:
+		return c.Name != "ADD_DEV" // GET_FEATURES too: before v6.5 it is looked up as a device
+	case syscall.EFAULT, syscall.EPERM, syscall.EINVAL, syscall.EACCES:
+		return true // copying the arguments, or the permission check
+	case syscall.EOPNOTSUPP, enotsupp:
+		return c.Nr >= uapi.UBLK_CMD_GET_FEATURES // newer than the driver
+	default:
+		return slices.Contains(strings.Fields(c.Errno), unix.ErrnoName(e))
+	}
 }

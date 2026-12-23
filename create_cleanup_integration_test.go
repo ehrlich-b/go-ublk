@@ -13,6 +13,7 @@ import (
 	"unsafe"
 
 	"ublk.ehrlich.dev/go-ublk/internal/ctrl"
+	"ublk.ehrlich.dev/go-ublk/internal/kmodel"
 	"ublk.ehrlich.dev/go-ublk/internal/logging"
 	"ublk.ehrlich.dev/go-ublk/internal/uapi"
 	"ublk.ehrlich.dev/go-ublk/internal/uring"
@@ -48,6 +49,7 @@ type cleanupLedger struct {
 	probeCount                             atomic.Int32
 	cleanupTimeout                         time.Duration
 	probeAbandoned                         chan struct{}
+	model                                  *kmodel.Process // GOUBLK_KMODEL=1
 }
 type cleanupRing struct {
 	uring.Ring
@@ -74,12 +76,15 @@ func (r *cleanupRing) SubmitCtrlCmd(op uint32, cmd *uapi.UblksrvCtrlCmd, _ uint6
 	if op == l.unknown {
 		return nil, uring.ErrCtrlTimeout
 	}
+	if kmodel.Enabled() {
+		return l.fromModel(op, cmd)
+	}
 	switch op {
 	case uapi.UBLK_U_CMD_GET_FEATURES:
 		binary.LittleEndian.PutUint64(cleanupBuffer(cmd), ^uint64(0))
 	case uapi.UBLK_U_CMD_ADD_DEV:
 		if l.failAdd {
-			return cleanupResult(-int32(syscall.EBUSY)), nil
+			return cleanupResult(-int32(l.fault(op))), nil
 		}
 		buf := cleanupBuffer(cmd)
 		var info uapi.UblksrvCtrlDevInfo
@@ -90,7 +95,7 @@ func (r *cleanupRing) SubmitCtrlCmd(op uint32, cmd *uapi.UblksrvCtrlCmd, _ uint6
 	case uapi.UBLK_U_CMD_SET_PARAMS:
 		l.sets++
 		if l.failSet {
-			return cleanupResult(-int32(syscall.EBUSY)), nil
+			return cleanupResult(-int32(l.fault(op))), nil
 		}
 		l.params = append([]byte(nil), cleanupBuffer(cmd)...)
 	case uapi.UBLK_U_CMD_GET_PARAMS:
@@ -99,12 +104,57 @@ func (r *cleanupRing) SubmitCtrlCmd(op uint32, cmd *uapi.UblksrvCtrlCmd, _ uint6
 		l.dels++
 		if l.failDel > 0 {
 			l.failDel--
-			return cleanupResult(-int32(syscall.EBUSY)), nil
+			return cleanupResult(-int32(l.fault(op))), nil
 		}
 		l.devices--
 	}
 	return cleanupResult(0), nil
 }
+
+// fromModel answers a command from the kernel model and keeps the counts the
+// tests read. The injected faults still come first.
+func (l *cleanupLedger) fromModel(op uint32, cmd *uapi.UblksrvCtrlCmd) (uring.Result, error) {
+	if l.model == nil {
+		l.model = kmodel.New(kmodel.Config{Version: kmodel.V7_4}).Spawn()
+	}
+	fault := syscall.Errno(0)
+	switch op {
+	case uapi.UBLK_U_CMD_ADD_DEV:
+		if l.failAdd {
+			fault = l.fault(op)
+		}
+	case uapi.UBLK_U_CMD_SET_PARAMS:
+		l.sets++
+		if l.failSet {
+			fault = l.fault(op)
+		}
+	case uapi.UBLK_U_CMD_DEL_DEV:
+		l.dels++
+		if l.failDel > 0 {
+			l.failDel--
+			fault = l.fault(op)
+		}
+	}
+	if fault != 0 {
+		return cleanupResult(-int32(fault)), nil
+	}
+	ring, err := l.model.ControlRing()
+	if err != nil {
+		return nil, err
+	}
+	res, err := ring.SubmitCtrlCmd(op, cmd, 0)
+	l.devices = len(l.model.Kernel().DeviceIDs())
+	return res, err
+}
+
+// fault is the errno an injected failure of op carries, one the driver returns.
+func (l *cleanupLedger) fault(op uint32) syscall.Errno {
+	if op == uapi.UBLK_U_CMD_SET_PARAMS {
+		return syscall.EACCES
+	}
+	return syscall.EINTR // ADD_DEV and DEL_DEV sleep killably
+}
+
 func (l *cleanupLedger) snapshot() (int, int, int, int, int) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -222,11 +272,11 @@ func TestCreateCleanupPublicController(t *testing.T) {
 			close(l.release)
 			r := awaitReceipt(t, c)
 			if tc.failAdd {
-				if r.State != CreationCleanupNoDevice || !errors.Is(r.Err, syscall.EBUSY) {
+				if r.State != CreationCleanupNoDevice || !errors.Is(r.Err, syscall.EINTR) {
 					t.Fatalf("ADD %+v", r)
 				}
 			} else if tc.failDel {
-				if r.State != CreationCleanupFailed || !errors.Is(r.Err, syscall.EBUSY) {
+				if r.State != CreationCleanupFailed || !errors.Is(r.Err, syscall.EINTR) {
 					t.Fatalf("DEL %+v", r)
 				}
 				n, d, _, _, _ = l.snapshot()

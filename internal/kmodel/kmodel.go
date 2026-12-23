@@ -465,6 +465,9 @@ func (k *Kernel) spawn(pid int32) *Process {
 	return p
 }
 
+// Kernel returns the kernel the process runs on.
+func (p *Process) Kernel() *Kernel { return p.k }
+
 // Kill is SIGKILL. The pid is gone when it returns; what the exit then does to
 // the ring and the open files is deferred work: "cancel" returns the active
 // commands, "close" drops /dev/ublkcN, and the driver may queue its own.

@@ -37,7 +37,7 @@ func TestConsumerCreationReceipts(t *testing.T) {
 				t.Fatal(err)
 			}
 			got := consumer.CreationFailure(ctx, fixture.Err)
-			if !errors.Is(got, context.Canceled) || !strings.Contains(got.Error(), tc.message) || (tc.cleanupCause && !errors.Is(got, syscall.EBUSY)) {
+			if !errors.Is(got, context.Canceled) || !strings.Contains(got.Error(), tc.message) || (tc.cleanupCause && !errors.Is(got, syscall.EINTR)) {
 				t.Fatalf("reported: %v", got)
 			}
 			if r := ce.Cleanup.Result(); r.State != tc.state {

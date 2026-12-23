@@ -12,6 +12,7 @@ import (
 	"unsafe"
 
 	"ublk.ehrlich.dev/go-ublk/internal/ctrl"
+	"ublk.ehrlich.dev/go-ublk/internal/kmodel"
 	"ublk.ehrlich.dev/go-ublk/internal/uapi"
 	"ublk.ehrlich.dev/go-ublk/internal/uring"
 )
@@ -21,6 +22,7 @@ import (
 // succeeds with result 0.
 type rootFakeRing struct {
 	uring.Ring
+	t      testing.TB // set: scripted errors must be ones the driver can return
 	handle func(op uint32, cmd *uapi.UblksrvCtrlCmd) (int32, error)
 }
 
@@ -37,6 +39,9 @@ func (r *rootFakeRing) SubmitCtrlCmd(op uint32, cmd *uapi.UblksrvCtrlCmd, _ uint
 	}
 	if err != nil {
 		return nil, err
+	}
+	if r.t != nil && kmodel.Enabled() && res < 0 && !kmodel.CanAnswer(op, syscall.Errno(-res)) {
+		r.t.Errorf("scripted answer %v to control command %#x: no driver version returns it", syscall.Errno(-res), op)
 	}
 	return cleanupResult(res), nil
 }
@@ -59,7 +64,7 @@ func installRootController(t *testing.T, handler func(op uint32, cmd *uapi.Ublks
 	createController = func() (*ctrl.Controller, error) {
 		opened++
 		return ctrl.NewFakeController(func() (uring.Ring, error) {
-			return &rootFakeRing{handle: handler}, nil
+			return &rootFakeRing{t: t, handle: handler}, nil
 		}, nil)
 	}
 	t.Cleanup(func() { createController = old })
@@ -112,11 +117,11 @@ func TestProbe(t *testing.T) {
 	t.Run("command error", func(t *testing.T) {
 		installRootController(t, func(op uint32, _ *uapi.UblksrvCtrlCmd) (int32, error) {
 			if op == uapi.UBLK_U_CMD_GET_FEATURES {
-				return -int32(syscall.EIO), nil
+				return -int32(syscall.EFAULT), nil
 			}
 			return 0, nil
 		})
-		if _, err := Probe(); !errors.Is(err, syscall.EIO) {
+		if _, err := Probe(); !errors.Is(err, syscall.EFAULT) {
 			t.Fatalf("Probe error = %v", err)
 		}
 	})
@@ -198,11 +203,11 @@ func TestListDevices(t *testing.T) {
 				return 0, nil
 			}
 			if cmd.DevID == 2 {
-				return -int32(syscall.EIO), nil
+				return -int32(syscall.EFAULT), nil
 			}
 			return -int32(syscall.ENODEV), nil
 		})
-		if _, err := ListDevices(); !errors.Is(err, syscall.EIO) {
+		if _, err := ListDevices(); !errors.Is(err, syscall.EFAULT) {
 			t.Fatalf("ListDevices error = %v", err)
 		}
 	})
@@ -279,12 +284,12 @@ func TestFindDevices(t *testing.T) {
 		}
 		infoCalls[cmd.DevID]++
 		if infoCalls[cmd.DevID] == 2 {
-			return -int32(syscall.EIO), nil
+			return -int32(syscall.EFAULT), nil
 		}
 		rootWriteDevInfo(cmd, uapi.UblksrvCtrlDevInfo{DevID: cmd.DevID, UblksrvFlags: tags[cmd.DevID]})
 		return 0, nil
 	})
-	if _, err := FindDevices(7); !errors.Is(err, syscall.EIO) {
+	if _, err := FindDevices(7); !errors.Is(err, syscall.EFAULT) {
 		t.Fatalf("FindDevices error = %v", err)
 	}
 }
@@ -342,13 +347,13 @@ func TestDeleteDevice(t *testing.T) {
 					case uapi.UBLK_U_CMD_GET_DEV_INFO:
 						rootWriteDevInfo(cmd, uapi.UblksrvCtrlDevInfo{DevID: cmd.DevID})
 					case uapi.UBLK_U_CMD_STOP_DEV:
-						return -int32(syscall.EBUSY), nil
+						return -int32(syscall.ENODEV), nil
 					case deleteOp:
-						return -int32(syscall.EIO), nil
+						return -int32(syscall.EINTR), nil
 					}
 					return 0, nil
 				})
-				if err := call(3); !errors.Is(err, syscall.EIO) {
+				if err := call(3); !errors.Is(err, syscall.EINTR) {
 					t.Fatalf("error = %v", err)
 				}
 			})
@@ -546,7 +551,7 @@ func TestResize(t *testing.T) {
 		err  syscall.Errno
 	}{
 		{"info error", uapi.UBLK_U_CMD_GET_DEV_INFO, syscall.ENODEV},
-		{"update error", uapi.UBLK_U_CMD_UPDATE_SIZE, syscall.EIO},
+		{"update error", uapi.UBLK_U_CMD_UPDATE_SIZE, syscall.EPERM},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			installRootController(t, func(op uint32, cmd *uapi.UblksrvCtrlCmd) (int32, error) {
