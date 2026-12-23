@@ -12,9 +12,10 @@ import (
 //
 //   - Complete(err): success reports the full Length for a data operation and
 //     zero for anything else; a non-nil err fails the request with Errno(err).
-//   - CompleteN(n, err): a read that transferred only n bytes (the kernel
-//     resubmits the rest). Any other short transfer fails with EIO, because
-//     the kernel would otherwise treat it as complete success.
+//   - CompleteN(n, err): for a partial read in default copy mode, the kernel
+//     resubmits the remaining sectors. A handler returning a whole-sector
+//     prefix can receive a tail starting inside a logical block. Other
+//     short transfers fail with EIO.
 //   - CompleteZoneAppend(sector, err): a zone append that wrote at sector.
 //
 // Exactly one Complete call must be made, exactly once, from any goroutine,

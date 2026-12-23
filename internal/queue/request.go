@@ -114,6 +114,10 @@ type Request struct {
 	zcManual      bool // zero copy: we registered the request's buffer and must unregister it
 	zcUnsupported bool // zero copy: the op has no file equivalent
 	zcPunched     bool // zero copy: write-zeroes retried as a hole punch
+
+	// Engine-owned range for the outstanding FETCH, including NEED_GET_DATA.
+	fetchLimit int64
+	fetchID    atomic.Uint64 // read by the resize path when it snapshots the slot
 }
 
 // Request completion states. A request is handed to the handler in

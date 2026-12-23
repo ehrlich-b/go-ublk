@@ -183,8 +183,10 @@ func FindDevices(tag uint64) ([]uint32, error) {
 
 // Resize changes the device's size (UPDATE_SIZE, kernel 6.16+). The backend
 // must already serve the new size. The device must be running.
-// If the completion is lost, Size still reports the last confirmed size.
-// Keep the backend able to serve both ranges until the size is confirmed.
+// A shrink does not drain outstanding requests. Keep the old backing range
+// available until all I/O issued against it has completed. If the completion
+// is lost, Size reports the last confirmed size and both ranges must remain
+// available until the kernel size is known.
 func (d *Device) Resize(newSize int64) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()

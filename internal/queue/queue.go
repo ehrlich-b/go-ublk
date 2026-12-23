@@ -259,8 +259,41 @@ func NewQueue(cfg QueueConfig) (*Queue, error) {
 	return q, nil
 }
 
+// A snapshot is immutable once published. Each engine needs only the
+// latest snapshot, even if several resizes race a single slow delivery.
+type shrinkSnapshot struct {
+	tags []pendingDescriptor
+}
+
+type pendingDescriptor struct {
+	desc    uapi.UblksrvIODesc
+	limit   int64
+	fetchID uint64
+}
+
 // SetCapacity updates the range accepted by all engines during a live resize.
-func (q *Queue) SetCapacity(size int64) { q.capacity.Store(size) }
+// UPDATE_SIZE does not drain deliveries. Before narrowing the limit, preserve
+// the old range only for the descriptor currently in each slot. Do not read
+// the engine-owned completion ring or wait for handlers while resizing.
+func (q *Queue) SetCapacity(size int64) {
+	if old := q.capacity.Load(); size < old {
+		for _, e := range q.engines {
+			prev := e.shrink.Load()
+			s := &shrinkSnapshot{tags: make([]pendingDescriptor, len(e.reqs))}
+			for i := range s.tags {
+				id := e.reqs[i].fetchID.Load()
+				d := e.descriptor(e.cfg.tagLo + i)
+				limit := old
+				if prev != nil && prev.tags[i].fetchID == id && prev.tags[i].desc == d {
+					limit = max(limit, prev.tags[i].limit)
+				}
+				s.tags[i] = pendingDescriptor{desc: d, limit: limit, fetchID: id}
+			}
+			e.shrink.Store(s)
+		}
+	}
+	q.capacity.Store(size)
+}
 
 // Start runs the queue's engines and returns once each has submitted a FETCH
 // for every tag it serves. On error the engines that did start are abandoned;

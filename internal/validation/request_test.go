@@ -202,7 +202,8 @@ func FuzzRequestRange(f *testing.F) {
 		for i := range w {
 			w[i] = binary.LittleEndian.Uint64(b[i*8:])
 		}
-		p := RequestParams{uint8(w[0]), w[1], w[2], RequestLimits{Capacity: int64(w[3]), FileBase: int64(w[6]), LogicalBlockSize: w[4], MaxPayload: w[5]}}
+		p := RequestParams{Op: uint8(w[0]), StartSector: w[1], Sectors: w[2],
+			Limits: RequestLimits{Capacity: int64(w[3]), FileBase: int64(w[6]), LogicalBlockSize: w[4], MaxPayload: w[5]}}
 		calls := 0
 		err := DispatchRequest(p, func(r RequestRange) { calls++; assertRequestRange(t, p, r) })
 		if err != nil && calls != 0 {

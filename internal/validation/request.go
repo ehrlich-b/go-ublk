@@ -31,6 +31,7 @@ type RequestParams struct {
 	Op                   uint8
 	StartSector, Sectors uint64
 	Limits               RequestLimits
+	AllowReadTail        bool // copy mode can requeue the suffix of a partial read
 }
 
 type RequestRange struct {
@@ -55,7 +56,11 @@ func ValidateRequestRange(p RequestParams) (RequestRange, error) {
 	}
 	off := p.StartSector * uapi.SectorSize
 	capacity := uint64(p.Limits.Capacity)
-	if off > capacity || off%p.Limits.LogicalBlockSize != 0 {
+	// A partial copy-mode read advances the start in 512-byte sectors.
+	// Its end is still the original logical block boundary. A requeue
+	// need not reuse the original tag, so validate the suffix by shape.
+	tail := p.AllowReadTail && p.Op == uapi.UBLK_IO_OP_READ
+	if off > capacity || (!tail && off%p.Limits.LogicalBlockSize != 0) {
 		return RequestRange{}, fmt.Errorf("request start is outside capacity or unaligned")
 	}
 	if p.Op == uapi.UBLK_IO_OP_REPORT_ZONES {
@@ -68,8 +73,8 @@ func ValidateRequestRange(p RequestParams) (RequestRange, error) {
 		return RequestRange{}, fmt.Errorf("sector count exceeds signed byte addressing")
 	}
 	n := p.Sectors * uapi.SectorSize
-	if n > capacity-off || n%p.Limits.LogicalBlockSize != 0 {
-		return RequestRange{}, fmt.Errorf("request end exceeds capacity or length is unaligned")
+	if n > capacity-off || (off+n)%p.Limits.LogicalBlockSize != 0 {
+		return RequestRange{}, fmt.Errorf("request end exceeds capacity or is unaligned")
 	}
 	switch p.Op {
 	case uapi.UBLK_IO_OP_READ, uapi.UBLK_IO_OP_WRITE, uapi.UBLK_IO_OP_ZONE_APPEND:

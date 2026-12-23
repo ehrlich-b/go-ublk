@@ -170,6 +170,7 @@ type engine struct {
 	autoInline bool          // sampled handler declaration; excludes user copy
 	crowded    bool          // current CQE batch contains multiple ready requests
 	cqeBatch   []uring.CQE   // adaptive CQE snapshot, allocated once per engine
+	shrink     atomic.Pointer[shrinkSnapshot]
 }
 
 func newEngine(cfg engineConfig) *engine {
@@ -265,7 +266,6 @@ func (e *engine) setup() error {
 			if err := e.prepIO(uapi.UBLK_IO_FETCH_REQ, i, 0); err != nil {
 				return err
 			}
-			e.tags[i] = tagFetching
 		}
 	}
 	if _, err := e.ring.Submit(); err != nil {
@@ -348,7 +348,7 @@ func (e *engine) setupBatch() error {
 	}
 	for i := 0; i < n; i++ {
 		e.putElem(e.prepBuf[i*eb:], flags, uint16(e.cfg.tagLo+i), 0, 0)
-		e.tags[i] = tagFetching
+		e.armTag(i)
 	}
 	for i := range e.commitBufs {
 		if e.commitBufs[i], err = uring.AllocOffHeap(n * eb); err != nil {
@@ -466,7 +466,7 @@ func (e *engine) flushBatchCommits() {
 	// command's own completion arrives. Treat them as returned now; committed
 	// takes back any the kernel did not consume.
 	for _, r := range sent {
-		e.tags[int(r.Tag)-e.cfg.tagLo] = tagFetching
+		e.armTag(int(r.Tag) - e.cfg.tagLo)
 	}
 }
 
@@ -692,6 +692,15 @@ func (e *engine) buffer(tag int) unsafe.Pointer {
 	return unsafe.Add(e.cfg.bufs, tag*e.cfg.bufSize)
 }
 
+// armTag begins a new FETCH, including the implicit one in a commit.
+// NEED_GET_DATA continues the same request and must keep its original limit.
+func (e *engine) armTag(i int) {
+	e.tags[i] = tagFetching
+	r := &e.reqs[i]
+	r.fetchLimit = e.cfg.capacity()
+	r.fetchID.Add(1)
+}
+
 func (e *engine) dispatch(i int) {
 	tag := i + e.cfg.tagLo
 	inline := e.dispatchInline()
@@ -714,9 +723,18 @@ func (e *engine) dispatch(i int) {
 	if e.cfg.zeroCopy != nil {
 		base = e.cfg.zeroCopy.base
 	}
+	limit := e.cfg.capacity()
+	if s := e.shrink.Load(); s == nil {
+		// A FETCH can complete against either the original or a grown range.
+		limit = max(limit, r.fetchLimit)
+	} else if pending := s.tags[i]; pending.fetchID == r.fetchID.Load() && pending.desc == d {
+		// A shrink restricts the old range to this particular delivery.
+		limit = max(limit, pending.limit)
+	}
 	err := validation.DispatchRequest(validation.RequestParams{
 		Op: uint8(r.Op), StartSector: d.StartSector, Sectors: uint64(d.NrSectors),
-		Limits: validation.RequestLimits{Capacity: e.cfg.capacity(), FileBase: base,
+		AllowReadTail: e.partialReadsOK(),
+		Limits: validation.RequestLimits{Capacity: limit, FileBase: base,
 			LogicalBlockSize: uint64(e.cfg.logicalBlockSize), MaxPayload: uint64(e.cfg.bufSize)},
 	}, func(bounds validation.RequestRange) {
 		r.Offset, r.Length = bounds.Offset, bounds.Length
@@ -974,7 +992,6 @@ func (e *engine) commit(r *Request) {
 		e.fail(err)
 		return
 	}
-	e.tags[i] = tagFetching
 }
 
 func (e *engine) prepCommit(i int, result int32, addr uint64) error {
@@ -1004,6 +1021,9 @@ func (e *engine) prepCmd(nr uint32, i int, result int32, addr uint64) error {
 	cmd.Result = result
 	cmd.Addr = addr
 	sqe.UserData = kindIO | uint64(tag)
+	if nr != uapi.UBLK_IO_NEED_GET_DATA {
+		e.armTag(i)
+	}
 	if zc := e.cfg.zeroCopy; zc != nil && zc.auto && nr != uapi.UBLK_IO_NEED_GET_DATA {
 		// FETCH and COMMIT_AND_FETCH carry the auto-registration slot in
 		// sqe->addr: the tag's slot, falling back to a manual registration
