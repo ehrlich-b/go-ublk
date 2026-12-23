@@ -52,7 +52,7 @@ func (l *recoveryLedger) GetDevInfo(ctx context.Context, _ uint32) (*uapi.Ublksr
 			return nil, err
 		}
 	}
-	return &uapi.UblksrvCtrlDevInfo{NrHwQueues: 1, QueueDepth: 8, MaxIOBufBytes: 4096, Flags: uapi.UBLK_F_USER_RECOVERY}, nil
+	return &uapi.UblksrvCtrlDevInfo{State: uapi.UBLK_S_DEV_QUIESCED, NrHwQueues: 1, QueueDepth: 8, MaxIOBufBytes: 4096, Flags: uapi.UBLK_F_USER_RECOVERY}, nil
 }
 func (l *recoveryLedger) GetParams(ctx context.Context, _ uint32) (*uapi.UblkParams, error) {
 	l.add("params")

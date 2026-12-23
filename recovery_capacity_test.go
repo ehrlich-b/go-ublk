@@ -70,7 +70,7 @@ func recoveryFixture(t *testing.T, backendSize, deviceSize int64) (*recoveryBack
 	t.Helper()
 	calls := []string{}
 	b := &recoveryBackend{size: backendSize, calls: &calls}
-	c := &recoveryControl{calls: &calls, info: uapi.UblksrvCtrlDevInfo{NrHwQueues: 2, QueueDepth: 16, MaxIOBufBytes: 4096, Flags: uapi.UBLK_F_USER_RECOVERY, UblksrvFlags: 123}}
+	c := &recoveryControl{calls: &calls, info: uapi.UblksrvCtrlDevInfo{State: uapi.UBLK_S_DEV_QUIESCED, NrHwQueues: 2, QueueDepth: 16, MaxIOBufBytes: 4096, Flags: uapi.UBLK_F_USER_RECOVERY, UblksrvFlags: 123}}
 	c.params.Basic.LogicalBSShift = 9
 	c.params.Basic.DevSectors = uint64(deviceSize / 512)
 	var started *Device

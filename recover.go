@@ -422,6 +422,11 @@ func Recover(ctx context.Context, id uint32, params DeviceParams, options *Optio
 	if info.Flags&uapi.UBLK_F_USER_RECOVERY == 0 {
 		return nil, fmt.Errorf("device %d was not created with a RecoveryMode", id)
 	}
+	// Only a quiesced or fail-io device is recovered, and a live one becomes
+	// that when its server is gone. A dead one never does.
+	if info.State == uapi.UBLK_S_DEV_DEAD {
+		return nil, fmt.Errorf("device %d is dead (never started, or stopped): delete it and create a new one", id)
+	}
 	kp, err := c.GetParams(ctx, id)
 	if err != nil {
 		return nil, fmt.Errorf("device %d: %w", id, err)

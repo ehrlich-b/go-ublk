@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"syscall"
@@ -395,6 +396,32 @@ func TestRecoverDuringWindow(t *testing.T) {
 			h.roundTrip(d.ID)
 			h.within("Close", d2.Close)
 			h.wantNoDevices()
+		})
+	}
+}
+
+// TestRecoverDeadDevice asks for a device whose server died before starting it.
+// The kernel answers EBUSY for as long as the device exists, so waiting for the
+// old server to go is no use and Recover has to say so at once.
+func TestRecoverDeadDevice(t *testing.T) {
+	for _, v := range kmodel.Versions {
+		t.Run(v.String(), func(t *testing.T) {
+			h := newModelHost(t, v)
+			server := h.me.Load()
+			d, err := Create(modelParams(NewMockBackend(1<<20), RecoveryReissue), nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			server.Kill()
+			h.become()
+			h.settle()
+			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+			defer cancel()
+			_, err = Recover(ctx, d.ID, modelParams(NewMockBackend(1<<20), RecoveryReissue), nil)
+			if err == nil || errors.Is(err, context.DeadlineExceeded) || !strings.Contains(err.Error(), "dead") {
+				t.Errorf("Recover of a dead device = %v, want it refused as dead without waiting", err)
+			}
+			h.deleteDuring(d.ID)
 		})
 	}
 }
