@@ -1267,7 +1267,7 @@ func (d *Device) startQueuesContext(ctx context.Context) error {
 		if d.startHooks != nil && d.startHooks.newQueue != nil {
 			q, err = d.startHooks.newQueue(config)
 		} else {
-			q, err = queue.NewQueue(config)
+			q, err = newDeviceQueue(config)
 		}
 		if err == nil {
 			d.runners = append(d.runners, q)
@@ -1321,7 +1321,7 @@ func openCharDeviceContext(ctx context.Context, path string) (int, error) {
 			return -1, err
 		}
 		var fd int
-		fd, err = syscall.Open(path, syscall.O_RDWR|syscall.O_CLOEXEC, 0)
+		fd, err = openCharFile(path)
 		if err == nil {
 			return fd, nil
 		}
@@ -1419,7 +1419,7 @@ func (d *Device) releaseQueues(timeout time.Duration) error {
 		if d.charFd >= 0 {
 			// Every engine has closed its ring, so this is the last reference:
 			// the kernel now releases the device.
-			_ = syscall.Close(d.charFd)
+			_ = closeCharFile(d.charFd)
 			d.charFd = -1
 		}
 	}
@@ -1856,6 +1856,15 @@ func (d *Device) MetricsSnapshot() MetricsSnapshot {
 	}
 	return d.metrics.Snapshot()
 }
+
+// newDeviceQueue, openCharFile and closeCharFile are the data plane's contact
+// with the kernel. Tests replace them, with createController, to run a whole
+// device against a model of the driver.
+var (
+	newDeviceQueue = func(cfg queue.QueueConfig) (deviceQueue, error) { return queue.NewQueue(cfg) }
+	openCharFile   = func(path string) (int, error) { return syscall.Open(path, syscall.O_RDWR|syscall.O_CLOEXEC, 0) }
+	closeCharFile  = syscall.Close
+)
 
 // createController opens the control plane. Tests replace it to inject failures
 // without opening a kernel device; production callers never change it.

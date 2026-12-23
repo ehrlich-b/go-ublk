@@ -1,0 +1,458 @@
+package ublk
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"sync"
+	"sync/atomic"
+	"syscall"
+	"testing"
+	"time"
+
+	"ublk.ehrlich.dev/go-ublk/internal/ctrl"
+	"ublk.ehrlich.dev/go-ublk/internal/kmodel"
+	"ublk.ehrlich.dev/go-ublk/internal/queue"
+	"ublk.ehrlich.dev/go-ublk/internal/uapi"
+	"ublk.ehrlich.dev/go-ublk/internal/uring"
+)
+
+// These tests run whole devices, with the real control plane and engine,
+// against the kernel model: no device, module or root is involved.
+
+// modelWait bounds anything that should happen promptly.
+const modelWait = 10 * time.Second
+
+// modelHost is a machine running the modelled kernel. The test binary plays
+// one of its processes at a time.
+type modelHost struct {
+	t  *testing.T
+	k  *kmodel.Kernel
+	me atomic.Pointer[kmodel.Process]
+}
+
+func newModelHost(t *testing.T, v kmodel.Version) *modelHost {
+	t.Helper()
+	h := &modelHost{t: t, k: kmodel.New(kmodel.Config{Version: v})}
+	h.become()
+	oldCtrl, oldQueue, oldOpen, oldClose := createController, newDeviceQueue, openCharFile, closeCharFile
+	createController = func() (*ctrl.Controller, error) {
+		p := h.me.Load()
+		return ctrl.NewFakeController(p.ControlRing, nil)
+	}
+	newDeviceQueue = func(cfg queue.QueueConfig) (deviceQueue, error) {
+		p := h.me.Load()
+		return queue.NewFakeQueue(cfg, func(entries uint32) (queue.Ring, error) { return p.NewIORing(cfg.CharFd, entries) })
+	}
+	openCharFile = func(path string) (int, error) { return h.me.Load().OpenChar(path) }
+	closeCharFile = h.k.CloseChar
+	installSysfsReader(t, nil, os.ErrNotExist)
+	t.Cleanup(func() {
+		if why := h.k.Missing(); why != "" {
+			t.Errorf("kernel model: %s", why)
+		}
+		if v := h.k.Violations(); len(v) > 0 {
+			t.Errorf("the driver was misused: %v", v)
+		}
+		createController, newDeviceQueue, openCharFile, closeCharFile = oldCtrl, oldQueue, oldOpen, oldClose
+	})
+	return h
+}
+
+// become makes the calls that follow come from a new process.
+func (h *modelHost) become() *kmodel.Process {
+	p := h.k.Spawn()
+	h.me.Store(p)
+	return p
+}
+
+// kill is SIGKILL for the server p, after which the test plays a fresh
+// process. The dead server's goroutines are waited for: they still run in
+// this binary, though nothing they do reaches the kernel.
+func (h *modelHost) kill(p *kmodel.Process, d *Device, b *gatedBackend) {
+	p.Kill()
+	h.become()
+	h.t.Cleanup(func() {
+		b.open()
+		select {
+		case <-d.Done():
+		case <-time.After(modelWait):
+			h.t.Error("the killed server's engine is still running")
+		}
+	})
+}
+
+func (h *modelHost) info(id uint32) KernelDeviceInfo {
+	h.t.Helper()
+	info, err := GetDeviceInfo(id)
+	if err != nil {
+		h.t.Fatalf("GetDeviceInfo: %v", err)
+	}
+	return info
+}
+
+func (h *modelHost) wantState(id uint32, when string, want KernelDeviceState) {
+	h.t.Helper()
+	if got := h.info(id).State; got != want {
+		h.t.Fatalf("%s the device is %s, want %s", when, got, want)
+	}
+}
+
+func (h *modelHost) settle() {
+	h.t.Helper()
+	if !h.k.Settle(modelWait) {
+		h.t.Fatalf("kernel work still pending: %v", h.k.Pending())
+	}
+}
+
+// within runs f and fails if it does not return in time.
+func (h *modelHost) within(what string, f func() error) {
+	h.t.Helper()
+	done := make(chan error, 1)
+	go func() { done <- f() }()
+	select {
+	case err := <-done:
+		if err != nil {
+			h.t.Fatalf("%s: %v", what, err)
+		}
+	case <-time.After(modelWait):
+		h.t.Fatalf("%s has not returned after %v", what, modelWait)
+	}
+}
+
+func (h *modelHost) wantNoDevices() {
+	h.t.Helper()
+	ids, err := ListDevices()
+	if err != nil || len(ids) != 0 {
+		h.t.Fatalf("ListDevices = %v, %v; want none", ids, err)
+	}
+	if ids := h.k.DeviceIDs(); len(ids) != 0 {
+		h.t.Fatalf("the kernel still has devices %v", ids)
+	}
+}
+
+// gatedBackend can be told to sit on writes.
+type gatedBackend struct {
+	*MockBackend
+	mu   sync.Mutex
+	gate chan struct{}
+	held atomic.Int32
+}
+
+func newGatedBackend() *gatedBackend { return &gatedBackend{MockBackend: NewMockBackend(1 << 20)} }
+
+func (b *gatedBackend) shut() {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.gate = make(chan struct{})
+}
+
+func (b *gatedBackend) open() {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.gate != nil {
+		close(b.gate)
+		b.gate = nil
+	}
+}
+
+func (b *gatedBackend) WriteAt(p []byte, off int64) (int, error) {
+	b.mu.Lock()
+	gate := b.gate
+	b.mu.Unlock()
+	if gate != nil {
+		b.held.Add(1)
+		<-gate
+	}
+	return b.MockBackend.WriteAt(p, off)
+}
+
+func modelParams(b Backend, mode RecoveryMode) DeviceParams {
+	p := DefaultParams(b)
+	p.NumQueues, p.QueueDepth, p.MaxIOSize = 2, 4, 64<<10
+	p.Recovery = mode
+	return p
+}
+
+// serve creates and starts a device as the current process.
+func (h *modelHost) serve(b *gatedBackend, mode RecoveryMode) (*Device, *kmodel.Process) {
+	h.t.Helper()
+	d, err := CreateAndServe(context.Background(), modelParams(b, mode), nil)
+	if err != nil {
+		h.t.Fatalf("CreateAndServe: %v", err)
+	}
+	h.wantState(d.ID, "after CreateAndServe", KernelStateLive)
+	return d, h.me.Load()
+}
+
+func (h *modelHost) recover(id uint32, b *gatedBackend) (*Device, *kmodel.Process) {
+	h.t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), modelWait)
+	h.t.Cleanup(cancel)
+	d, err := Recover(ctx, id, modelParams(b, RecoveryNone), &Options{Context: context.WithoutCancel(ctx)})
+	if err != nil {
+		h.t.Fatalf("Recover: %v (%s)", err, h.k.Missing())
+	}
+	h.wantState(id, "after Recover", KernelStateLive)
+	return d, h.me.Load()
+}
+
+func (h *modelHost) write(id uint32, q int, data []byte) *kmodel.Request {
+	return h.k.Submit(id, q, uapi.UBLK_IO_OP_WRITE, 0, data)
+}
+
+func (h *modelHost) roundTrip(id uint32) {
+	h.t.Helper()
+	data := bytes.Repeat([]byte("model"), 4096)[:8192]
+	if err := h.write(id, 1, data).Wait(modelWait); err != nil {
+		h.t.Fatalf("write: %v", err)
+	}
+	got := make([]byte, len(data))
+	if err := h.k.Submit(id, 0, uapi.UBLK_IO_OP_READ, 0, got).Wait(modelWait); err != nil || !bytes.Equal(got, data) {
+		h.t.Fatalf("read back: %v, equal %v", err, bytes.Equal(got, data))
+	}
+}
+
+func recoveryModes(v kmodel.Version) []RecoveryMode {
+	if v == kmodel.V6_12 {
+		return []RecoveryMode{RecoveryReissue, RecoveryQueue}
+	}
+	return []RecoveryMode{RecoveryReissue, RecoveryQueue, RecoveryFailIO}
+}
+
+func modeName(m RecoveryMode) string {
+	return map[RecoveryMode]string{RecoveryNone: "none", RecoveryReissue: "reissue", RecoveryQueue: "queue",
+		RecoveryFailIO: "fail-io"}[m]
+}
+
+// TestKillLeavesNoDevice kills the server and deletes the device from another
+// process, at every point of the kernel's own cleanup. The first points are
+// the window in which the kernel reports the device live although it has no
+// server.
+func TestKillLeavesNoDevice(t *testing.T) {
+	// How many held requests the server dies with, over both queues.
+	loads := []struct {
+		name string
+		held int
+	}{{"idle", 0}, {"in-flight", 1}, {"all-in-flight", 8}}
+	for _, v := range kmodel.Versions {
+		for _, mode := range append([]RecoveryMode{RecoveryNone}, recoveryModes(v)...) {
+			for _, load := range loads {
+				for steps := 0; steps <= 3; steps++ {
+					t.Run(fmt.Sprintf("%s/%s/%s/after-%d-steps", v, modeName(mode), load.name, steps), func(t *testing.T) {
+						h := newModelHost(t, v)
+						b := newGatedBackend()
+						d, server := h.serve(b, mode)
+						if load.held > 0 {
+							b.shut()
+						}
+						reqs := h.hold(d.ID, b, load.held)
+						h.k.Hold()
+						h.kill(server, d, b)
+						if info := h.info(d.ID); info.State != KernelStateLive || (v != kmodel.V6_12) != (info.ServerPID == -1) {
+							t.Fatalf("right after the kill: %+v; want live, and no owner from v6.19", info)
+						}
+						for range steps {
+							h.k.Step()
+						}
+						h.deleteDuring(d.ID)
+						for _, r := range reqs {
+							if err := r.Wait(modelWait); err == nil || errors.Is(err, kmodel.ErrRequestPending) {
+								t.Errorf("held request ended with %v, want an I/O error", err)
+							}
+						}
+					})
+				}
+			}
+		}
+		t.Run(v.String()+"/never-started", func(t *testing.T) {
+			for _, mode := range []RecoveryMode{RecoveryNone, RecoveryReissue} {
+				h := newModelHost(t, v)
+				server := h.me.Load()
+				d, err := Create(modelParams(NewMockBackend(1<<20), mode), nil)
+				if err != nil {
+					t.Fatal(err)
+				}
+				server.Kill()
+				h.become()
+				h.settle()
+				h.wantState(d.ID, "never started,", KernelStateDead)
+				h.deleteDuring(d.ID)
+			}
+		})
+		t.Run(v.String()+"/after-recovery", func(t *testing.T) {
+			h := newModelHost(t, v)
+			b := newGatedBackend()
+			d, server := h.serve(b, RecoveryReissue)
+			h.kill(server, d, b)
+			h.settle()
+			b2 := newGatedBackend()
+			d2, server := h.recover(d.ID, b2)
+			h.kill(server, d2, b2)
+			h.deleteDuring(d.ID)
+		})
+	}
+}
+
+// hold sends n writes, over both queues, that the server will sit on.
+func (h *modelHost) hold(id uint32, b *gatedBackend, n int) []*kmodel.Request {
+	h.t.Helper()
+	var reqs []*kmodel.Request
+	for i := range n {
+		reqs = append(reqs, h.write(id, i%2, make([]byte, 4096)))
+	}
+	for end := time.Now().Add(modelWait); int(b.held.Load()) < n; time.Sleep(time.Millisecond) {
+		if time.Now().After(end) {
+			h.t.Fatalf("the server took %d of %d requests", b.held.Load(), n)
+		}
+	}
+	return reqs
+}
+
+// deleteDuring finds the leftover device and deletes it while the kernel's own
+// work is held as it stands, then lets that work go on.
+func (h *modelHost) deleteDuring(id uint32) {
+	h.t.Helper()
+	ids, err := ListDevices()
+	if err != nil || len(ids) != 1 || ids[0] != id {
+		h.t.Fatalf("ListDevices = %v, %v; want the leftover device %d", ids, err, id)
+	}
+	h.within("DeleteDevice", func() error {
+		done := make(chan error, 1)
+		go func() { done <- DeleteDevice(id) }()
+		select {
+		case err := <-done:
+			h.k.Resume()
+			return err
+		case <-time.After(10 * time.Millisecond): // it is waiting for the kernel
+		}
+		h.k.Resume()
+		return <-done
+	})
+	h.settle()
+	h.wantNoDevices()
+}
+
+// TestRecoverAfterKill hands the device to a new server with requests held by
+// the old one and requests that arrived in between.
+func TestRecoverAfterKill(t *testing.T) {
+	for _, v := range kmodel.Versions {
+		for _, mode := range recoveryModes(v) {
+			for _, held := range []int{0, 1, 8} {
+				t.Run(fmt.Sprintf("%s/%s/held-%d", v, modeName(mode), held), func(t *testing.T) {
+					h := newModelHost(t, v)
+					b := newGatedBackend()
+					d, server := h.serve(b, mode)
+					h.roundTrip(d.ID)
+					if held > 0 {
+						b.shut()
+					}
+					reqs := h.hold(d.ID, b, held)
+					h.kill(server, d, b)
+					h.settle()
+					want := KernelStateQuiesced
+					if mode == RecoveryFailIO {
+						want = KernelStateFailIO
+					}
+					h.wantState(d.ID, "with its server gone", want)
+					late := h.write(d.ID, 0, bytes.Repeat([]byte{7}, 4096))
+					b2 := newGatedBackend()
+					d2, _ := h.recover(d.ID, b2)
+					for _, r := range reqs {
+						if err := r.Wait(modelWait); (err == nil) != (mode == RecoveryReissue) {
+							t.Errorf("request the old server held: %v", err)
+						}
+					}
+					if err := late.Wait(modelWait); (err == nil) != (mode != RecoveryFailIO) {
+						t.Errorf("request sent with no server: %v", err)
+					}
+					h.roundTrip(d.ID)
+					h.within("Close", d2.Close)
+					h.settle()
+					h.wantNoDevices()
+				})
+			}
+		}
+	}
+}
+
+// TestRecoverDuringWindow starts the new server before the kernel has noticed
+// that the old one is gone, as a supervisor restarting it does.
+func TestRecoverDuringWindow(t *testing.T) {
+	for _, v := range kmodel.Versions {
+		t.Run(v.String(), func(t *testing.T) {
+			h := newModelHost(t, v)
+			b := newGatedBackend()
+			d, server := h.serve(b, RecoveryReissue)
+			h.k.Hold()
+			h.kill(server, d, b)
+			h.wantState(d.ID, "right after the kill", KernelStateLive)
+			timer := time.AfterFunc(120*time.Millisecond, h.k.Resume)
+			defer timer.Stop()
+			d2, _ := h.recover(d.ID, newGatedBackend())
+			h.roundTrip(d.ID)
+			h.within("Close", d2.Close)
+			h.wantNoDevices()
+		})
+	}
+}
+
+// TestRecoverAfterDetach is a planned handover, with a request in flight.
+func TestRecoverAfterDetach(t *testing.T) {
+	for _, v := range kmodel.Versions {
+		for _, mode := range recoveryModes(v) {
+			t.Run(v.String()+"/"+modeName(mode), func(t *testing.T) {
+				h := newModelHost(t, v)
+				b := newGatedBackend()
+				d, _ := h.serve(b, mode)
+				b.shut()
+				held := h.hold(d.ID, b, 1)[0]
+				time.AfterFunc(20*time.Millisecond, b.open)
+				h.within("Detach", d.Detach)
+				h.become()
+				if err := held.Wait(modelWait); err != nil {
+					t.Errorf("request in flight at Detach: %v", err)
+				}
+				d2, _ := h.recover(d.ID, newGatedBackend())
+				h.roundTrip(d.ID)
+				h.within("Close", d2.Close)
+				h.wantNoDevices()
+			})
+		}
+	}
+}
+
+// TestModelledDeviceLifecycle runs a device from creation to deletion in each
+// data mode the model has.
+func TestModelledDeviceLifecycle(t *testing.T) {
+	for _, v := range kmodel.Versions {
+		for _, userCopy := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s/user-copy=%v", v, userCopy), func(t *testing.T) {
+				h := newModelHost(t, v)
+				p := modelParams(newGatedBackend(), RecoveryNone)
+				p.EnableUserCopy = userCopy
+				d, err := CreateAndServe(context.Background(), p, nil)
+				if err != nil {
+					t.Fatal(err)
+				}
+				h.roundTrip(d.ID)
+				if v != kmodel.V6_12 {
+					if err := d.Resize(1 << 19); err != nil {
+						t.Fatalf("Resize: %v", err)
+					}
+				}
+				h.within("Stop", d.Stop)
+				h.wantState(d.ID, "after Stop", KernelStateDead)
+				if err := h.write(d.ID, 0, make([]byte, 512)).Wait(modelWait); !errors.Is(err, syscall.ENXIO) {
+					t.Fatalf("write to a stopped device: %v", err)
+				}
+				h.within("Close", d.Close)
+				h.wantNoDevices()
+			})
+		}
+	}
+}
+
+var _ uring.Ring = (*kmodel.CtrlRing)(nil)
