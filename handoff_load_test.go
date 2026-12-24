@@ -209,9 +209,20 @@ func TestHandoffUnderLoad(t *testing.T) {
 			modes = append(modes, RecoveryQueue)
 		}
 		for _, mode := range modes {
-			for _, how := range []string{"copy", "user-copy", "inline"} {
+			hows := []string{"copy", "user-copy", "inline", "pool", "need-get-data"}
+			if v != kmodel.V6_12 {
+				hows = append(hows, "two-threads") // needs UBLK_F_PER_IO_DAEMON
+			}
+			for _, how := range hows {
 				t.Run(v.String()+"/"+modeName(mode)+"/"+how, func(t *testing.T) {
-					pt := killPoint{v: v, mode: mode, userCopy: how == "user-copy", inline: how == "inline", window: -1}
+					pt := killPoint{v: v, mode: mode, userCopy: how == "user-copy", inline: how == "inline",
+						getData: how == "need-get-data", window: -1}
+					switch how {
+					case "pool":
+						pt.dispatch = DispatchPool
+					case "two-threads":
+						pt.threads = 2
+					}
 					want := runLoad(t, pt, 0)
 					if got := runLoad(t, pt, loadHandOffs); got != want {
 						t.Errorf("checksum %s with %d hand-offs, %s without", got, loadHandOffs, want)

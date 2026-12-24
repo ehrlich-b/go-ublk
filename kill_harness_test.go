@@ -183,6 +183,10 @@ type killPoint struct {
 	getData  bool // NeedGetData: the server is asked for a write's buffer first
 	kills    []killAt
 	note     string
+
+	// Set only by TestHandoffUnderLoad.
+	threads  int
+	dispatch DispatchMode
 }
 
 func (p killPoint) String() string {
@@ -507,6 +511,7 @@ func (r *killRun) params(s *server) DeviceParams {
 	p := modelParams(b, r.pt.mode)
 	p.VolatileCache, p.EnableFUA = true, true
 	p.EnableUserCopy, p.Inline, p.NeedGetData = r.pt.userCopy, r.pt.inline, r.pt.getData
+	p.ThreadsPerQueue, p.Dispatch = r.pt.threads, r.pt.dispatch
 	if r.pt.backend {
 		return p
 	}
