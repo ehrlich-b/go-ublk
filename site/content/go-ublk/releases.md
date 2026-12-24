@@ -53,7 +53,7 @@ following. To use it now, ask for the branch:
 - A failed batch commit is no longer resent, so the failed queue can exit.
 - A live grow widens the queue limits before new requests can arrive, and a shrink keeps requests already delivered.
 - A `STOP_DEV` that finishes after its timeout is reported as an orderly stop.
-- `Recover` refuses a dead device at once, waits up to a minute for the kernel to release the previous server, survives the older kernels' late quiesce, and carries on after a v6.12 server that ended just after `START_USER_RECOVERY`.
+- `Recover` refuses a dead device at once, waits up to a minute for the kernel to release the previous server, pauses on kernels before 6.16 so that their late quiesce is unlikely to hit the new server, and carries on after a v6.12 server that ended just after `START_USER_RECOVERY`.
 - A failed sysfs device listing is reported to recovery callers instead of looking empty.
 - Big-endian hosts are rejected at startup instead of encoding commands wrongly.
 - The example servers validate their options before opening files or the controller.
