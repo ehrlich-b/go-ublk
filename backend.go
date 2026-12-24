@@ -1222,6 +1222,14 @@ func (d *Device) startQueuesContext(ctx context.Context) error {
 		}
 	}
 	capacity := d.Size()
+	// The driver is ready again only once every tag of every queue has been
+	// fetched, and v6.19 cannot release a device whose recovering server dies
+	// with some queues fetched and others not. So on drivers with QUIESCE
+	// (6.16+) do all that is slow or can fail for every queue first, then send
+	// the fetches together. Older drivers have the opposite weakness, between a
+	// queue's mmap and its fetch, so there each queue is done in one go.
+	together := d.flags&uapi.UBLK_F_QUIESCE != 0
+	var prepared []deviceQueue
 	for i := 0; i < d.queues; i++ {
 		if err := ctx.Err(); err != nil {
 			return errors.Join(err, d.abandonQueues())
@@ -1271,9 +1279,24 @@ func (d *Device) startQueuesContext(ctx context.Context) error {
 		}
 		if err == nil {
 			d.runners = append(d.runners, q)
-			err = q.Start()
+			if p, ok := q.(interface{ Prepare() error }); ok && together {
+				if err = p.Prepare(); err == nil {
+					prepared = append(prepared, q)
+				}
+			} else {
+				err = q.Start()
+			}
 		}
 		if err != nil {
+			cleanupErr := d.abandonQueues()
+			return fmt.Errorf("failed to start queue %d: %w", i, errors.Join(err, cleanupErr))
+		}
+	}
+	if err := ctx.Err(); err != nil && len(prepared) > 0 {
+		return errors.Join(err, d.abandonQueues())
+	}
+	for i, q := range prepared {
+		if err := q.Start(); err != nil {
 			cleanupErr := d.abandonQueues()
 			return fmt.Errorf("failed to start queue %d: %w", i, errors.Join(err, cleanupErr))
 		}

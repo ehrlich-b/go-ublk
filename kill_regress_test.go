@@ -2,6 +2,7 @@ package ublk
 
 import (
 	"context"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -64,5 +65,61 @@ func TestKillRegressDetachDrain(t *testing.T) {
 				h.wantNoDevices()
 			})
 		}
+	}
+}
+
+// TestKillRegressRecoveryPreparing: on v6.19.14 a server killed while
+// recovering, after one queue had fetched and before the next had, left a
+// device nobody could recover or delete (UBLK_IO_FLAG_CANCELED survives from
+// the previous server until every tag is fetched, so the driver never cancels
+// the commands of the second one). go-ublk set up and fetched one queue at a
+// time, so a kill anywhere in the setup of queue 1 hit that window. It now
+// prepares every queue before the first fetch.
+func TestKillRegressRecoveryPreparing(t *testing.T) {
+	points := []struct {
+		name, step string
+		nth        int // which occurrence in the recovering server
+	}{
+		{"asking-queue-1-affinity", "ctl:GET_QUEUE_AFFINITY:before", 2},
+		{"after-queue-1-affinity", "ctl:GET_QUEUE_AFFINITY:after", 2},
+		{"setting-up-queue-1-ring", "ring-setup:before", 2},
+	}
+	for _, point := range points {
+		t.Run("killed-"+point.name, func(t *testing.T) {
+			h := newModelHost(t, kmodel.V6_19)
+			b := newGatedBackend()
+			d, server := h.serve(b, RecoveryReissue)
+			h.kill(server, d, b)
+			h.settle()
+			waiting := h.write(d.ID, 0, make([]byte, 4096))
+
+			recovering := h.become()
+			var seen atomic.Int32
+			h.k.OnStep(func(s kmodel.Step) bool {
+				return s.Proc == recovering && s.Name == point.step && int(seen.Add(1)) == point.nth
+			})
+			if _, err := Recover(context.Background(), d.ID, modelParams(newGatedBackend(), RecoveryNone), nil); err == nil {
+				t.Fatal("the interrupted Recover succeeded")
+			}
+			h.k.OnStep(nil)
+			if int(seen.Load()) < point.nth {
+				t.Fatalf("Recover reached %s %d times, want %d", point.step, seen.Load(), point.nth)
+			}
+			h.become()
+			h.settle()
+
+			ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+			defer cancel()
+			d2, err := Recover(ctx, d.ID, modelParams(newGatedBackend(), RecoveryNone), nil)
+			if err != nil {
+				// Nothing can release such a device, so there is nothing to clean up.
+				t.Fatalf("the next server could not recover the device: %v", err)
+			}
+			if err := waiting.Wait(modelWait); err != nil {
+				t.Errorf("request sent with no server: %v", err)
+			}
+			h.within("Close", d2.Close)
+			h.wantNoDevices()
+		})
 	}
 }

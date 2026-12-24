@@ -14,7 +14,7 @@ import (
 //
 // Names are "ctl:<COMMAND>:before|after", "open:before|after",
 // "fetch:before|after", "commit:before|after", "get-data:before|after",
-// "reap", "ring-close:before|after", "char-close:before", "arrive" (a request
+// "reap", "ring-setup:before", "ring-close:before|after", "char-close:before", "arrive" (a request
 // reaches the disk), "deliver" (the driver hands it to the server), and
 // whatever a test passes to Process.Step.
 type Step struct {

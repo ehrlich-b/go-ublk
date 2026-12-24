@@ -149,6 +149,11 @@ type engine struct {
 	wakeArmed bool // an eventfd read is in the kernel, targeting wakeBuf
 
 	stopping atomic.Bool // abandon: stop dispatching, drain handlers, exit
+	// The engine thread waits on release between setting up and submitting
+	// its first fetches; submit and abandon close it.
+	release     chan struct{}
+	releaseOnce sync.Once
+	submitted   chan error
 	// draining, set before stopping by drain(), says the kernel dispatches
 	// nothing new: serve whatever it has already delivered, then exit.
 	draining atomic.Bool
@@ -180,6 +185,9 @@ type engine struct {
 func newEngine(cfg engineConfig) *engine {
 	n := cfg.tagHi - cfg.tagLo
 	e := &engine{
+		release:   make(chan struct{}),
+		submitted: make(chan error, 1),
+
 		cfg:    cfg,
 		reqs:   make([]Request, n),
 		tags:   make([]uint8, n),
@@ -202,21 +210,51 @@ func newEngine(cfg engineConfig) *engine {
 // start launches the engine thread and returns once every tag's FETCH has
 // been submitted, or with the error that prevented it.
 func (e *engine) start() error {
-	started := make(chan error, 1)
-	go e.run(started)
-	return <-started
+	if err := e.prepare(); err != nil {
+		return err
+	}
+	return e.submit()
 }
 
-func (e *engine) run(started chan<- error) {
+// prepare launches the engine thread and returns once it has its ring and
+// every tag's FETCH is queued but not submitted: everything that can take long
+// or fail is done, and the kernel has no command yet.
+func (e *engine) prepare() error {
+	prepared := make(chan error, 1)
+	go e.run(prepared)
+	return <-prepared
+}
+
+// submit lets a prepared engine issue its fetches.
+func (e *engine) submit() error {
+	e.releaseOnce.Do(func() { close(e.release) })
+	return <-e.submitted
+}
+
+func (e *engine) run(prepared chan<- error) {
 	runtime.LockOSThread() // never unlocked: see the type comment
 	defer close(e.done)
 
 	if err := e.setup(); err != nil {
 		e.teardown()
-		started <- err
+		prepared <- err
 		return
 	}
-	started <- nil
+	prepared <- nil
+	<-e.release
+	if e.stopping.Load() { // abandoned before it fetched anything
+		e.teardown()
+		e.submitted <- nil
+		return
+	}
+	// The thread that set the ring up must be the one that submits: the
+	// driver ties each tag to the task that fetched it.
+	if _, err := e.ring.Submit(); err != nil {
+		e.teardown()
+		e.submitted <- fmt.Errorf("queue %d: submit fetches: %w", e.cfg.queueID, err)
+		return
+	}
+	e.submitted <- nil
 	e.loop()
 	e.teardown()
 }
@@ -271,9 +309,6 @@ func (e *engine) setup() error {
 				return err
 			}
 		}
-	}
-	if _, err := e.ring.Submit(); err != nil {
-		return fmt.Errorf("queue %d: submit fetches: %w", e.cfg.queueID, err)
 	}
 	return nil
 }
@@ -1233,6 +1268,7 @@ func (e *engine) drain() {
 
 func (e *engine) abandon() {
 	e.stopping.Store(true)
+	e.releaseOnce.Do(func() { close(e.release) })
 	e.sleeping.Store(true) // force the wake write even if the engine is mid-loop
 	e.wake()
 }

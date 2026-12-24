@@ -66,6 +66,9 @@ type Queue struct {
 	engines  []*engine
 	done     chan struct{}
 	closed   bool
+
+	prepared   bool
+	prepareErr error
 }
 
 // ioRing is the production ring: uring.IoUring plus the provided-buffer ring
@@ -299,10 +302,31 @@ func (q *Queue) SetCapacity(size int64) {
 // for every tag it serves. On error the engines that did start are abandoned;
 // the caller must still Wait and Close.
 func (q *Queue) Start() error {
+	if err := q.Prepare(); err != nil {
+		return err
+	}
+	for _, e := range q.engines {
+		if err := e.submit(); err != nil {
+			q.Abandon()
+			return err
+		}
+	}
+	return nil
+}
+
+// Prepare does everything Start does short of submitting the fetches, so a
+// caller with several queues can have all of them ready before the kernel
+// gets the first command. A prepared queue must be started or abandoned, and
+// then waited for and closed. It is Start's error handling that applies.
+func (q *Queue) Prepare() error {
+	if q.prepared {
+		return q.prepareErr
+	}
+	q.prepared = true
 	var err error
 	started := 0
 	for _, e := range q.engines {
-		if err = e.start(); err != nil {
+		if err = e.prepare(); err != nil {
 			break
 		}
 		started++
@@ -324,6 +348,7 @@ func (q *Queue) Start() error {
 		}
 		close(q.done)
 	}()
+	q.prepareErr = err
 	return err
 }
 

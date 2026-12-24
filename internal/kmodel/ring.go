@@ -141,7 +141,7 @@ func (p *Process) NewIORing(charFd int, entries uint32) (*IORing, error) {
 	k := p.k
 	k.mu.Lock()
 	defer k.mu.Unlock()
-	if p.dead {
+	if k.at(Step{Name: "ring-setup:before", Queue: -1, Tag: -1, Proc: p}) {
 		return nil, ErrKilled
 	}
 	c := k.chars[charFd]
