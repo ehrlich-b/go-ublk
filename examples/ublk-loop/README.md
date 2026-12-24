@@ -9,7 +9,9 @@ Serving requires a prepared, disposable Linux system with ublk support. For a
 mounted filesystem, use the service and mount in `../systemd/`: the mount's
 `Requires=` and `After=` keep the daemon alive until unmount completes.
 The service uses a fixed ID and `-recovery`; SIGUSR2 detaches for a successor,
-while SIGTERM closes the device. Stop the mount before stopping the service.
+while SIGTERM closes the device. If the device fails under a server with
+`-recovery`, the server exits with an error and leaves it for the next start to
+recover. Stop the mount before stopping the service.
 See the [deployment guide](../../site/content/go-ublk/deployment.md) for ordering,
 signal handling, timeouts and kernel restrictions.
 

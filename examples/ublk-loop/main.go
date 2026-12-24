@@ -236,6 +236,10 @@ func run() error {
 	case sig = <-sigCh:
 	case <-lifecycle.Done():
 		log.Printf("device stopped serving: %v", lifecycle.Err())
+		if err := lifecycle.Err(); err != nil && *recovery {
+			sdNotify("STOPPING=1")
+			return leaveForRecovery(device.ID, lifecycle, err)
+		}
 	}
 	sdNotify("STOPPING=1")
 
@@ -270,6 +274,23 @@ func run() error {
 	case <-shutdownAfter(15 * time.Second):
 		return errors.New("cleanup timeout, forcing exit (device may be left registered; reap with -del=all)")
 	}
+}
+
+// leaveForRecovery ends a server whose device failed under it. The kernel still
+// has the block device and holds its I/O, so it is let go of, not deleted, and
+// the next start takes it over (systemd restarts the service). Only a device
+// that somebody stopped is dead for good and is deleted.
+func leaveForRecovery(id uint32, lifecycle deviceLifecycle, cause error) error {
+	if err := lifecycle.Detach(); err != nil {
+		log.Printf("detach: %v", err)
+	}
+	if info, err := getDeviceInfo(id); err == nil && info.State == ublk.KernelStateDead {
+		if err := deleteDevice(id); err != nil {
+			log.Printf("delete stopped device %d: %v", id, err)
+		}
+		return cause
+	}
+	return fmt.Errorf("%w; the device is kept, start the server again to recover it", cause)
 }
 
 // stderrLogger implements ublk.Logger, the public logging hook: two methods over
