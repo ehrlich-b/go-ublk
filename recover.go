@@ -251,16 +251,46 @@ func (d *Device) setQueueCapacity(size int64) {
 // to drain before the server lets go.
 const quiesceTimeout = 30 * time.Second
 
+// drainTimeout bounds how long Detach goes on serving the requests the kernel
+// had delivered. It is a variable for tests.
+var drainTimeout = 10 * time.Second
+
+// drainQueues serves what the kernel has delivered, for at most drainTimeout.
+// What is still unserved then is left to the kernel, which fails it.
+func (d *Device) drainQueues() {
+	var draining []interface{ Wait(time.Duration) bool }
+	for _, q := range d.runners {
+		if q, ok := q.(interface {
+			Drain()
+			Wait(time.Duration) bool
+		}); ok {
+			q.Drain()
+			draining = append(draining, q)
+		}
+	}
+	deadline := time.Now().Add(drainTimeout)
+	for _, q := range draining {
+		if !q.Wait(time.Until(deadline)) {
+			if d.options != nil && d.options.Logger != nil {
+				d.options.Logger.Printf("Device %s: Detach stopped serving delivered requests after %v", d.Path, drainTimeout)
+			}
+			return // abandoning the queues ends the drain
+		}
+	}
+}
+
 // Detach lets go of a running device without deleting it, for a zero-downtime
 // server upgrade: the block device stays, applications keep it open, and a new
 // process takes over with Recover. The device must have been created with a
-// RecoveryMode. On kernels with QUIESCE (6.16+) in-flight I/O is drained
-// first, except on BatchIO devices: every request the kernel has delivered is
-// served and completed before Detach returns. Without that (before 6.16, on
+// RecoveryMode. On kernels with QUIESCE (6.16+) new dispatch is stopped
+// first, except on BatchIO devices. With RecoveryQueue or RecoveryFailIO the
+// requests already delivered are then served, for up to 10 seconds; the kernel
+// fails what is still unserved after that. With RecoveryReissue requests not
+// yet looked at are left for the next server. Without QUIESCE (before 6.16, on
 // BatchIO devices, or if QUIESCE_DEV fails) requests the server holds in a
-// handler are still completed, but one it has not looked at yet is reissued
-// (RecoveryReissue) or failed (RecoveryQueue, RecoveryFailIO) by the kernel
-// once this process lets go.
+// handler are still completed, but one it has not looked at yet is reissued or
+// failed by the kernel, by the same modes. A handler that does not return
+// makes Detach report that its queue did not exit.
 //
 // Detach also lets go of a failed device (Done closed, Err not nil), which is
 // how a server keeps one for its successor: Close would delete it. Nothing is
@@ -292,15 +322,13 @@ func (d *Device) Detach() error {
 		// go.
 		if c, err := createController(); err == nil {
 			ctx, cancel := context.WithTimeout(context.Background(), quiesceTimeout+5*time.Second)
-			if c.QuiesceDev(ctx, d.ID, quiesceTimeout) == nil {
+			// With RecoveryReissue there is nothing to drain: the kernel gives
+			// what we have not looked at to the next server.
+			if c.QuiesceDev(ctx, d.ID, quiesceTimeout) == nil && d.flags&uapi.UBLK_F_USER_RECOVERY_REISSUE == 0 {
 				// The driver dispatches nothing new now, but it quiesces
 				// without waiting for the requests we already have. Serve
 				// those before letting go.
-				for _, q := range d.runners {
-					if q, ok := q.(interface{ Drain() }); ok {
-						q.Drain()
-					}
-				}
+				d.drainQueues()
 			}
 			cancel()
 			_ = c.Close()

@@ -1,4 +1,4 @@
-# Kill points of TestKillAnywhere (1389), one per line.
+# Kill points of TestKillAnywhere (1379), one per line.
 # Regenerate: GOUBLK_KILL_UPDATE=1 go test -run 'TestKillList' .
 0001 v6.12 reissue mid-stream copy goroutine handler window=1 write others-done server0@arrive req=12
 0002 v6.12 reissue mid-stream user-copy goroutine handler window=1 write others-held server0@arrive req=12
@@ -686,714 +686,712 @@
 0684 v6.12 reissue hand-off user-copy goroutine handler window=5 server1@ctl:END_USER_RECOVERY:after
 0685 v6.12 reissue hand-off copy goroutine handler window=5 server1@ctl:GET_QUEUE_AFFINITY:before queue=0
 0686 v6.12 reissue hand-off user-copy goroutine handler window=5 server1@ctl:GET_QUEUE_AFFINITY:after queue=0
-0687 v6.12 reissue hand-off copy goroutine handler window=5 server1@ring-setup:before [proves nothing for v6.12: the model lacks its mm check]
-0688 v6.12 reissue hand-off user-copy goroutine handler window=5 server1@fetch:before queue=0 [proves nothing for v6.12: the model lacks its mm check]
-0689 v6.12 reissue hand-off copy goroutine handler window=5 server1@fetch:after queue=0
-0690 v6.12 reissue hand-off user-copy goroutine handler window=5 server1@ctl:GET_QUEUE_AFFINITY:before queue=1
-0691 v6.12 reissue hand-off copy goroutine handler window=5 server1@ctl:GET_QUEUE_AFFINITY:after queue=1
-0692 v6.12 reissue hand-off user-copy goroutine handler window=5 server1@ring-setup:before nth=2
-0693 v6.12 reissue hand-off copy goroutine handler window=5 server1@fetch:before queue=1
-0694 v6.12 reissue hand-off user-copy goroutine handler window=5 server1@fetch:after queue=1
-0695 v6.12 reissue hand-off copy goroutine handler window=5 server1@open:before
-0696 v6.12 reissue hand-off user-copy goroutine handler window=5 server1@open:after
-0697 v6.12 reissue hand-off copy goroutine handler window=5 server1@deliver
-0698 v6.12 reissue hand-off user-copy goroutine handler window=5 server1@reap
-0699 v6.12 reissue hand-off copy goroutine handler window=5 server1@commit:before
-0700 v6.12 reissue hand-off user-copy goroutine handler window=5 server1@commit:after
-0701 v6.19.14 reissue hand-off copy goroutine handler window=5 server0@commit:before queue=0
-0702 v6.19.14 reissue hand-off user-copy goroutine handler window=5 server0@commit:before queue=0
-0703 v6.19.14 reissue hand-off copy goroutine handler window=5 server0@commit:after queue=0
-0704 v6.19.14 reissue hand-off user-copy goroutine handler window=5 server0@commit:after queue=0
-0705 v6.19.14 reissue hand-off copy goroutine handler window=5 server0@commit:before queue=1
-0706 v6.19.14 reissue hand-off user-copy goroutine handler window=5 server0@commit:before queue=1
-0707 v6.19.14 reissue hand-off copy goroutine handler window=5 server0@commit:after queue=1
-0708 v6.19.14 reissue hand-off user-copy goroutine handler window=5 server0@commit:after queue=1
-0709 v6.19.14 reissue hand-off copy goroutine handler window=5 server0@commit:before queue=0 nth=3
-0710 v6.19.14 reissue hand-off user-copy goroutine handler window=5 server0@commit:before queue=0 nth=3
-0711 v6.19.14 reissue hand-off copy goroutine handler window=5 server0@commit:after queue=1 nth=3
-0712 v6.19.14 reissue hand-off user-copy goroutine handler window=5 server0@commit:after queue=1 nth=3
-0713 v6.19.14 reissue hand-off copy goroutine handler window=5 server0@ring-close:before
-0714 v6.19.14 reissue hand-off user-copy goroutine handler window=5 server0@ring-close:before
-0715 v6.19.14 reissue hand-off copy goroutine handler window=5 server0@ring-close:after
-0716 v6.19.14 reissue hand-off user-copy goroutine handler window=5 server0@ring-close:after
-0717 v6.19.14 reissue hand-off copy goroutine handler window=5 server0@ring-close:before nth=2
-0718 v6.19.14 reissue hand-off user-copy goroutine handler window=5 server0@ring-close:before nth=2
-0719 v6.19.14 reissue hand-off copy goroutine handler window=5 server0@ring-close:after nth=2
-0720 v6.19.14 reissue hand-off user-copy goroutine handler window=5 server0@ring-close:after nth=2
-0721 v6.19.14 reissue hand-off copy goroutine handler window=5 server0@char-close:before
-0722 v6.19.14 reissue hand-off user-copy goroutine handler window=5 server0@char-close:before
-0723 v6.19.14 reissue hand-off copy goroutine handler window=5 server0@ctl:QUIESCE_DEV:before
-0724 v6.19.14 reissue hand-off user-copy goroutine handler window=5 server0@ctl:QUIESCE_DEV:before
-0725 v6.19.14 reissue hand-off copy goroutine handler window=5 server0@ctl:QUIESCE_DEV:after
-0726 v6.19.14 reissue hand-off user-copy goroutine handler window=5 server0@ctl:QUIESCE_DEV:after
-0727 v6.19.14 reissue hand-off copy goroutine handler window=5 server1@ctl:GET_DEV_INFO:before
-0728 v6.19.14 reissue hand-off user-copy goroutine handler window=5 server1@ctl:GET_DEV_INFO:after
-0729 v6.19.14 reissue hand-off copy goroutine handler window=5 server1@ctl:GET_PARAMS:before
-0730 v6.19.14 reissue hand-off user-copy goroutine handler window=5 server1@ctl:GET_PARAMS:after
-0731 v6.19.14 reissue hand-off copy goroutine handler window=5 server1@ctl:START_USER_RECOVERY:before
-0732 v6.19.14 reissue hand-off user-copy goroutine handler window=5 server1@ctl:START_USER_RECOVERY:after
-0733 v6.19.14 reissue hand-off copy goroutine handler window=5 server1@ctl:GET_FEATURES:before
-0734 v6.19.14 reissue hand-off user-copy goroutine handler window=5 server1@ctl:GET_FEATURES:after
-0735 v6.19.14 reissue hand-off copy goroutine handler window=5 server1@ctl:END_USER_RECOVERY:before
-0736 v6.19.14 reissue hand-off user-copy goroutine handler window=5 server1@ctl:END_USER_RECOVERY:after
-0737 v6.19.14 reissue hand-off copy goroutine handler window=5 server1@ctl:GET_QUEUE_AFFINITY:before queue=0
-0738 v6.19.14 reissue hand-off user-copy goroutine handler window=5 server1@ctl:GET_QUEUE_AFFINITY:after queue=0
-0739 v6.19.14 reissue hand-off copy goroutine handler window=5 server1@ring-setup:before
-0740 v6.19.14 reissue hand-off user-copy goroutine handler window=5 server1@fetch:before queue=0
-0741 v6.19.14 reissue hand-off user-copy goroutine handler window=5 server1@ctl:GET_QUEUE_AFFINITY:before queue=1
-0742 v6.19.14 reissue hand-off copy goroutine handler window=5 server1@ctl:GET_QUEUE_AFFINITY:after queue=1
-0743 v6.19.14 reissue hand-off user-copy goroutine handler window=5 server1@ring-setup:before nth=2
-0744 v6.19.14 reissue hand-off user-copy goroutine handler window=5 server1@fetch:after queue=1
-0745 v6.19.14 reissue hand-off copy goroutine handler window=5 server1@open:before
-0746 v6.19.14 reissue hand-off user-copy goroutine handler window=5 server1@open:after
-0747 v6.19.14 reissue hand-off copy goroutine handler window=5 server1@deliver
-0748 v6.19.14 reissue hand-off user-copy goroutine handler window=5 server1@reap
-0749 v6.19.14 reissue hand-off copy goroutine handler window=5 server1@commit:before
-0750 v6.19.14 reissue hand-off user-copy goroutine handler window=5 server1@commit:after
-0751 v7.4 reissue hand-off copy goroutine handler window=5 server0@commit:before queue=0
-0752 v7.4 reissue hand-off user-copy goroutine handler window=5 server0@commit:before queue=0
-0753 v7.4 reissue hand-off copy goroutine handler window=5 server0@commit:after queue=0
-0754 v7.4 reissue hand-off user-copy goroutine handler window=5 server0@commit:after queue=0
-0755 v7.4 reissue hand-off copy goroutine handler window=5 server0@commit:before queue=1
-0756 v7.4 reissue hand-off user-copy goroutine handler window=5 server0@commit:before queue=1
-0757 v7.4 reissue hand-off copy goroutine handler window=5 server0@commit:after queue=1
-0758 v7.4 reissue hand-off user-copy goroutine handler window=5 server0@commit:after queue=1
-0759 v7.4 reissue hand-off copy goroutine handler window=5 server0@commit:before queue=0 nth=3
-0760 v7.4 reissue hand-off user-copy goroutine handler window=5 server0@commit:before queue=0 nth=3
-0761 v7.4 reissue hand-off copy goroutine handler window=5 server0@commit:after queue=1 nth=3
-0762 v7.4 reissue hand-off user-copy goroutine handler window=5 server0@commit:after queue=1 nth=3
-0763 v7.4 reissue hand-off copy goroutine handler window=5 server0@ring-close:before
-0764 v7.4 reissue hand-off user-copy goroutine handler window=5 server0@ring-close:before
-0765 v7.4 reissue hand-off copy goroutine handler window=5 server0@ring-close:after
-0766 v7.4 reissue hand-off user-copy goroutine handler window=5 server0@ring-close:after
-0767 v7.4 reissue hand-off copy goroutine handler window=5 server0@ring-close:before nth=2
-0768 v7.4 reissue hand-off user-copy goroutine handler window=5 server0@ring-close:before nth=2
-0769 v7.4 reissue hand-off copy goroutine handler window=5 server0@ring-close:after nth=2
-0770 v7.4 reissue hand-off user-copy goroutine handler window=5 server0@ring-close:after nth=2
-0771 v7.4 reissue hand-off copy goroutine handler window=5 server0@char-close:before
-0772 v7.4 reissue hand-off user-copy goroutine handler window=5 server0@char-close:before
-0773 v7.4 reissue hand-off copy goroutine handler window=5 server0@ctl:QUIESCE_DEV:before
-0774 v7.4 reissue hand-off user-copy goroutine handler window=5 server0@ctl:QUIESCE_DEV:before
-0775 v7.4 reissue hand-off copy goroutine handler window=5 server0@ctl:QUIESCE_DEV:after
-0776 v7.4 reissue hand-off user-copy goroutine handler window=5 server0@ctl:QUIESCE_DEV:after
-0777 v7.4 reissue hand-off copy goroutine handler window=5 server1@ctl:GET_DEV_INFO:before
-0778 v7.4 reissue hand-off user-copy goroutine handler window=5 server1@ctl:GET_DEV_INFO:after
-0779 v7.4 reissue hand-off copy goroutine handler window=5 server1@ctl:GET_PARAMS:before
-0780 v7.4 reissue hand-off user-copy goroutine handler window=5 server1@ctl:GET_PARAMS:after
-0781 v7.4 reissue hand-off copy goroutine handler window=5 server1@ctl:START_USER_RECOVERY:before
-0782 v7.4 reissue hand-off user-copy goroutine handler window=5 server1@ctl:START_USER_RECOVERY:after
-0783 v7.4 reissue hand-off copy goroutine handler window=5 server1@ctl:GET_FEATURES:before
-0784 v7.4 reissue hand-off user-copy goroutine handler window=5 server1@ctl:GET_FEATURES:after
-0785 v7.4 reissue hand-off copy goroutine handler window=5 server1@ctl:END_USER_RECOVERY:before
-0786 v7.4 reissue hand-off user-copy goroutine handler window=5 server1@ctl:END_USER_RECOVERY:after
-0787 v7.4 reissue hand-off copy goroutine handler window=5 server1@ctl:GET_QUEUE_AFFINITY:before queue=0
-0788 v7.4 reissue hand-off user-copy goroutine handler window=5 server1@ctl:GET_QUEUE_AFFINITY:after queue=0
-0789 v7.4 reissue hand-off copy goroutine handler window=5 server1@ring-setup:before
-0790 v7.4 reissue hand-off user-copy goroutine handler window=5 server1@fetch:before queue=0
-0791 v7.4 reissue hand-off copy goroutine handler window=5 server1@fetch:after queue=0
-0792 v7.4 reissue hand-off user-copy goroutine handler window=5 server1@ctl:GET_QUEUE_AFFINITY:before queue=1
-0793 v7.4 reissue hand-off copy goroutine handler window=5 server1@ctl:GET_QUEUE_AFFINITY:after queue=1
-0794 v7.4 reissue hand-off user-copy goroutine handler window=5 server1@ring-setup:before nth=2
-0795 v7.4 reissue hand-off copy goroutine handler window=5 server1@fetch:before queue=1
-0796 v7.4 reissue hand-off user-copy goroutine handler window=5 server1@fetch:after queue=1
-0797 v7.4 reissue hand-off copy goroutine handler window=5 server1@open:before
-0798 v7.4 reissue hand-off user-copy goroutine handler window=5 server1@open:after
-0799 v7.4 reissue hand-off copy goroutine handler window=5 server1@deliver
-0800 v7.4 reissue hand-off user-copy goroutine handler window=5 server1@reap
-0801 v7.4 reissue hand-off copy goroutine handler window=5 server1@commit:before
-0802 v7.4 reissue hand-off user-copy goroutine handler window=5 server1@commit:after
-0803 v6.12 reissue mid-stream copy goroutine handler window=1 write others-held server0@write:torn req=12 server1@ctl:GET_DEV_INFO:before
-0804 v6.12 reissue mid-stream copy goroutine handler window=1 write others-done server0@write:torn req=12 server1@ctl:GET_DEV_INFO:after
-0805 v6.12 reissue mid-stream copy goroutine handler window=1 write others-held server0@write:torn req=12 server1@ctl:GET_PARAMS:before
-0806 v6.12 reissue mid-stream copy goroutine handler window=1 write others-done server0@write:torn req=12 server1@ctl:GET_PARAMS:after
-0807 v6.12 reissue mid-stream copy goroutine handler window=1 write others-held server0@write:torn req=12 server1@ctl:START_USER_RECOVERY:before
-0808 v6.12 reissue mid-stream copy goroutine handler window=1 write others-done server0@write:torn req=12 server1@ctl:START_USER_RECOVERY:after
-0809 v6.12 reissue mid-stream copy goroutine handler window=1 write others-held server0@write:torn req=12 server1@ctl:GET_FEATURES:before
-0810 v6.12 reissue mid-stream copy goroutine handler window=1 write others-done server0@write:torn req=12 server1@ctl:GET_FEATURES:after
-0811 v6.12 reissue mid-stream copy goroutine handler window=1 write others-held server0@write:torn req=12 server1@ctl:END_USER_RECOVERY:before
-0812 v6.12 reissue mid-stream copy goroutine handler window=1 write others-done server0@write:torn req=12 server1@ctl:END_USER_RECOVERY:after
-0813 v6.12 reissue mid-stream copy goroutine handler window=1 write others-held server0@write:torn req=12 server1@ctl:GET_QUEUE_AFFINITY:before queue=0
-0814 v6.12 reissue mid-stream copy goroutine handler window=1 write others-done server0@write:torn req=12 server1@ctl:GET_QUEUE_AFFINITY:after queue=0
-0815 v6.12 reissue mid-stream copy goroutine handler window=1 write others-held server0@write:torn req=12 server1@ring-setup:before [proves nothing for v6.12: the model lacks its mm check]
-0816 v6.12 reissue mid-stream copy goroutine handler window=1 write others-done server0@write:torn req=12 server1@fetch:before queue=0 [proves nothing for v6.12: the model lacks its mm check]
-0817 v6.12 reissue mid-stream copy goroutine handler window=1 write others-held server0@write:torn req=12 server1@fetch:after queue=0
-0818 v6.12 reissue mid-stream copy goroutine handler window=1 write others-done server0@write:torn req=12 server1@ctl:GET_QUEUE_AFFINITY:before queue=1
-0819 v6.12 reissue mid-stream copy goroutine handler window=1 write others-held server0@write:torn req=12 server1@ctl:GET_QUEUE_AFFINITY:after queue=1
-0820 v6.12 reissue mid-stream copy goroutine handler window=1 write others-done server0@write:torn req=12 server1@ring-setup:before nth=2
-0821 v6.12 reissue mid-stream copy goroutine handler window=1 write others-held server0@write:torn req=12 server1@fetch:before queue=1
-0822 v6.12 reissue mid-stream copy goroutine handler window=1 write others-done server0@write:torn req=12 server1@fetch:after queue=1
-0823 v6.12 reissue mid-stream copy goroutine handler window=1 write others-held server0@write:torn req=12 server1@open:before
-0824 v6.12 reissue mid-stream copy goroutine handler window=1 write others-done server0@write:torn req=12 server1@open:after
-0825 v6.12 reissue mid-stream copy goroutine handler window=1 write others-held server0@write:torn req=12 server1@deliver
-0826 v6.12 reissue mid-stream copy goroutine handler window=1 write others-done server0@write:torn req=12 server1@reap
-0827 v6.12 reissue mid-stream copy goroutine handler window=1 write others-held server0@write:torn req=12 server1@commit:before
-0828 v6.12 reissue mid-stream copy goroutine handler window=1 write others-done server0@write:torn req=12 server1@commit:after
-0829 v6.12 reissue mid-stream copy goroutine handler window=1 fua others-held server0@fua:before-sync req=8 server1@ctl:GET_DEV_INFO:before
-0830 v6.12 reissue mid-stream copy goroutine handler window=1 fua others-done server0@fua:before-sync req=8 server1@ctl:GET_DEV_INFO:after
-0831 v6.12 reissue mid-stream copy goroutine handler window=1 fua others-held server0@fua:before-sync req=8 server1@ctl:GET_PARAMS:before
-0832 v6.12 reissue mid-stream copy goroutine handler window=1 fua others-done server0@fua:before-sync req=8 server1@ctl:GET_PARAMS:after
-0833 v6.12 reissue mid-stream copy goroutine handler window=1 fua others-held server0@fua:before-sync req=8 server1@ctl:START_USER_RECOVERY:before
-0834 v6.12 reissue mid-stream copy goroutine handler window=1 fua others-done server0@fua:before-sync req=8 server1@ctl:START_USER_RECOVERY:after
-0835 v6.12 reissue mid-stream copy goroutine handler window=1 fua others-held server0@fua:before-sync req=8 server1@ctl:GET_FEATURES:before
-0836 v6.12 reissue mid-stream copy goroutine handler window=1 fua others-done server0@fua:before-sync req=8 server1@ctl:GET_FEATURES:after
-0837 v6.12 reissue mid-stream copy goroutine handler window=1 fua others-held server0@fua:before-sync req=8 server1@ctl:END_USER_RECOVERY:before
-0838 v6.12 reissue mid-stream copy goroutine handler window=1 fua others-done server0@fua:before-sync req=8 server1@ctl:END_USER_RECOVERY:after
-0839 v6.12 reissue mid-stream copy goroutine handler window=1 fua others-held server0@fua:before-sync req=8 server1@ctl:GET_QUEUE_AFFINITY:before queue=0
-0840 v6.12 reissue mid-stream copy goroutine handler window=1 fua others-done server0@fua:before-sync req=8 server1@ctl:GET_QUEUE_AFFINITY:after queue=0
-0841 v6.12 reissue mid-stream copy goroutine handler window=1 fua others-held server0@fua:before-sync req=8 server1@ring-setup:before [proves nothing for v6.12: the model lacks its mm check]
-0842 v6.12 reissue mid-stream copy goroutine handler window=1 fua others-done server0@fua:before-sync req=8 server1@fetch:before queue=0 [proves nothing for v6.12: the model lacks its mm check]
-0843 v6.12 reissue mid-stream copy goroutine handler window=1 fua others-held server0@fua:before-sync req=8 server1@fetch:after queue=0
-0844 v6.12 reissue mid-stream copy goroutine handler window=1 fua others-done server0@fua:before-sync req=8 server1@ctl:GET_QUEUE_AFFINITY:before queue=1
-0845 v6.12 reissue mid-stream copy goroutine handler window=1 fua others-held server0@fua:before-sync req=8 server1@ctl:GET_QUEUE_AFFINITY:after queue=1
-0846 v6.12 reissue mid-stream copy goroutine handler window=1 fua others-done server0@fua:before-sync req=8 server1@ring-setup:before nth=2
-0847 v6.12 reissue mid-stream copy goroutine handler window=1 fua others-held server0@fua:before-sync req=8 server1@fetch:before queue=1
-0848 v6.12 reissue mid-stream copy goroutine handler window=1 fua others-done server0@fua:before-sync req=8 server1@fetch:after queue=1
-0849 v6.12 reissue mid-stream copy goroutine handler window=1 fua others-held server0@fua:before-sync req=8 server1@open:before
-0850 v6.12 reissue mid-stream copy goroutine handler window=1 fua others-done server0@fua:before-sync req=8 server1@open:after
-0851 v6.12 reissue mid-stream copy goroutine handler window=1 fua others-held server0@fua:before-sync req=8 server1@deliver
-0852 v6.12 reissue mid-stream copy goroutine handler window=1 fua others-done server0@fua:before-sync req=8 server1@reap
-0853 v6.12 reissue mid-stream copy goroutine handler window=1 fua others-held server0@fua:before-sync req=8 server1@commit:before
-0854 v6.12 reissue mid-stream copy goroutine handler window=1 fua others-done server0@fua:before-sync req=8 server1@commit:after
-0855 v6.19.14 reissue mid-stream copy goroutine handler window=1 write others-held server0@write:torn req=12 server1@ctl:GET_DEV_INFO:before
-0856 v6.19.14 reissue mid-stream copy goroutine handler window=1 write others-done server0@write:torn req=12 server1@ctl:GET_DEV_INFO:after
-0857 v6.19.14 reissue mid-stream copy goroutine handler window=1 write others-held server0@write:torn req=12 server1@ctl:GET_PARAMS:before
-0858 v6.19.14 reissue mid-stream copy goroutine handler window=1 write others-done server0@write:torn req=12 server1@ctl:GET_PARAMS:after
-0859 v6.19.14 reissue mid-stream copy goroutine handler window=1 write others-held server0@write:torn req=12 server1@ctl:START_USER_RECOVERY:before
-0860 v6.19.14 reissue mid-stream copy goroutine handler window=1 write others-done server0@write:torn req=12 server1@ctl:START_USER_RECOVERY:after
-0861 v6.19.14 reissue mid-stream copy goroutine handler window=1 write others-held server0@write:torn req=12 server1@ctl:GET_FEATURES:before
-0862 v6.19.14 reissue mid-stream copy goroutine handler window=1 write others-done server0@write:torn req=12 server1@ctl:GET_FEATURES:after
-0863 v6.19.14 reissue mid-stream copy goroutine handler window=1 write others-held server0@write:torn req=12 server1@ctl:END_USER_RECOVERY:before
-0864 v6.19.14 reissue mid-stream copy goroutine handler window=1 write others-done server0@write:torn req=12 server1@ctl:END_USER_RECOVERY:after
-0865 v6.19.14 reissue mid-stream copy goroutine handler window=1 write others-held server0@write:torn req=12 server1@ctl:GET_QUEUE_AFFINITY:before queue=0
-0866 v6.19.14 reissue mid-stream copy goroutine handler window=1 write others-done server0@write:torn req=12 server1@ctl:GET_QUEUE_AFFINITY:after queue=0
-0867 v6.19.14 reissue mid-stream copy goroutine handler window=1 write others-held server0@write:torn req=12 server1@ring-setup:before
-0868 v6.19.14 reissue mid-stream copy goroutine handler window=1 write others-done server0@write:torn req=12 server1@fetch:before queue=0
-0869 v6.19.14 reissue mid-stream copy goroutine handler window=1 write others-done server0@write:torn req=12 server1@ctl:GET_QUEUE_AFFINITY:before queue=1
-0870 v6.19.14 reissue mid-stream copy goroutine handler window=1 write others-held server0@write:torn req=12 server1@ctl:GET_QUEUE_AFFINITY:after queue=1
-0871 v6.19.14 reissue mid-stream copy goroutine handler window=1 write others-done server0@write:torn req=12 server1@ring-setup:before nth=2
-0872 v6.19.14 reissue mid-stream copy goroutine handler window=1 write others-done server0@write:torn req=12 server1@fetch:after queue=1
-0873 v6.19.14 reissue mid-stream copy goroutine handler window=1 write others-held server0@write:torn req=12 server1@open:before
-0874 v6.19.14 reissue mid-stream copy goroutine handler window=1 write others-done server0@write:torn req=12 server1@open:after
-0875 v6.19.14 reissue mid-stream copy goroutine handler window=1 write others-held server0@write:torn req=12 server1@deliver
-0876 v6.19.14 reissue mid-stream copy goroutine handler window=1 write others-done server0@write:torn req=12 server1@reap
-0877 v6.19.14 reissue mid-stream copy goroutine handler window=1 write others-held server0@write:torn req=12 server1@commit:before
-0878 v6.19.14 reissue mid-stream copy goroutine handler window=1 write others-done server0@write:torn req=12 server1@commit:after
-0879 v6.19.14 reissue mid-stream copy goroutine handler window=1 fua others-held server0@fua:before-sync req=8 server1@ctl:GET_DEV_INFO:before
-0880 v6.19.14 reissue mid-stream copy goroutine handler window=1 fua others-done server0@fua:before-sync req=8 server1@ctl:GET_DEV_INFO:after
-0881 v6.19.14 reissue mid-stream copy goroutine handler window=1 fua others-held server0@fua:before-sync req=8 server1@ctl:GET_PARAMS:before
-0882 v6.19.14 reissue mid-stream copy goroutine handler window=1 fua others-done server0@fua:before-sync req=8 server1@ctl:GET_PARAMS:after
-0883 v6.19.14 reissue mid-stream copy goroutine handler window=1 fua others-held server0@fua:before-sync req=8 server1@ctl:START_USER_RECOVERY:before
-0884 v6.19.14 reissue mid-stream copy goroutine handler window=1 fua others-done server0@fua:before-sync req=8 server1@ctl:START_USER_RECOVERY:after
-0885 v6.19.14 reissue mid-stream copy goroutine handler window=1 fua others-held server0@fua:before-sync req=8 server1@ctl:GET_FEATURES:before
-0886 v6.19.14 reissue mid-stream copy goroutine handler window=1 fua others-done server0@fua:before-sync req=8 server1@ctl:GET_FEATURES:after
-0887 v6.19.14 reissue mid-stream copy goroutine handler window=1 fua others-held server0@fua:before-sync req=8 server1@ctl:END_USER_RECOVERY:before
-0888 v6.19.14 reissue mid-stream copy goroutine handler window=1 fua others-done server0@fua:before-sync req=8 server1@ctl:END_USER_RECOVERY:after
-0889 v6.19.14 reissue mid-stream copy goroutine handler window=1 fua others-held server0@fua:before-sync req=8 server1@ctl:GET_QUEUE_AFFINITY:before queue=0
-0890 v6.19.14 reissue mid-stream copy goroutine handler window=1 fua others-done server0@fua:before-sync req=8 server1@ctl:GET_QUEUE_AFFINITY:after queue=0
-0891 v6.19.14 reissue mid-stream copy goroutine handler window=1 fua others-held server0@fua:before-sync req=8 server1@ring-setup:before
-0892 v6.19.14 reissue mid-stream copy goroutine handler window=1 fua others-done server0@fua:before-sync req=8 server1@fetch:before queue=0
-0893 v6.19.14 reissue mid-stream copy goroutine handler window=1 fua others-done server0@fua:before-sync req=8 server1@ctl:GET_QUEUE_AFFINITY:before queue=1
-0894 v6.19.14 reissue mid-stream copy goroutine handler window=1 fua others-held server0@fua:before-sync req=8 server1@ctl:GET_QUEUE_AFFINITY:after queue=1
-0895 v6.19.14 reissue mid-stream copy goroutine handler window=1 fua others-done server0@fua:before-sync req=8 server1@ring-setup:before nth=2
-0896 v6.19.14 reissue mid-stream copy goroutine handler window=1 fua others-done server0@fua:before-sync req=8 server1@fetch:after queue=1
-0897 v6.19.14 reissue mid-stream copy goroutine handler window=1 fua others-held server0@fua:before-sync req=8 server1@open:before
-0898 v6.19.14 reissue mid-stream copy goroutine handler window=1 fua others-done server0@fua:before-sync req=8 server1@open:after
-0899 v6.19.14 reissue mid-stream copy goroutine handler window=1 fua others-held server0@fua:before-sync req=8 server1@deliver
-0900 v6.19.14 reissue mid-stream copy goroutine handler window=1 fua others-done server0@fua:before-sync req=8 server1@reap
-0901 v6.19.14 reissue mid-stream copy goroutine handler window=1 fua others-held server0@fua:before-sync req=8 server1@commit:before
-0902 v6.19.14 reissue mid-stream copy goroutine handler window=1 fua others-done server0@fua:before-sync req=8 server1@commit:after
-0903 v7.4 reissue mid-stream copy goroutine handler window=1 write others-held server0@write:torn req=12 server1@ctl:GET_DEV_INFO:before
-0904 v7.4 reissue mid-stream copy goroutine handler window=1 write others-done server0@write:torn req=12 server1@ctl:GET_DEV_INFO:after
-0905 v7.4 reissue mid-stream copy goroutine handler window=1 write others-held server0@write:torn req=12 server1@ctl:GET_PARAMS:before
-0906 v7.4 reissue mid-stream copy goroutine handler window=1 write others-done server0@write:torn req=12 server1@ctl:GET_PARAMS:after
-0907 v7.4 reissue mid-stream copy goroutine handler window=1 write others-held server0@write:torn req=12 server1@ctl:START_USER_RECOVERY:before
-0908 v7.4 reissue mid-stream copy goroutine handler window=1 write others-done server0@write:torn req=12 server1@ctl:START_USER_RECOVERY:after
-0909 v7.4 reissue mid-stream copy goroutine handler window=1 write others-held server0@write:torn req=12 server1@ctl:GET_FEATURES:before
-0910 v7.4 reissue mid-stream copy goroutine handler window=1 write others-done server0@write:torn req=12 server1@ctl:GET_FEATURES:after
-0911 v7.4 reissue mid-stream copy goroutine handler window=1 write others-held server0@write:torn req=12 server1@ctl:END_USER_RECOVERY:before
-0912 v7.4 reissue mid-stream copy goroutine handler window=1 write others-done server0@write:torn req=12 server1@ctl:END_USER_RECOVERY:after
-0913 v7.4 reissue mid-stream copy goroutine handler window=1 write others-held server0@write:torn req=12 server1@ctl:GET_QUEUE_AFFINITY:before queue=0
-0914 v7.4 reissue mid-stream copy goroutine handler window=1 write others-done server0@write:torn req=12 server1@ctl:GET_QUEUE_AFFINITY:after queue=0
-0915 v7.4 reissue mid-stream copy goroutine handler window=1 write others-held server0@write:torn req=12 server1@ring-setup:before
-0916 v7.4 reissue mid-stream copy goroutine handler window=1 write others-done server0@write:torn req=12 server1@fetch:before queue=0
-0917 v7.4 reissue mid-stream copy goroutine handler window=1 write others-held server0@write:torn req=12 server1@fetch:after queue=0
-0918 v7.4 reissue mid-stream copy goroutine handler window=1 write others-done server0@write:torn req=12 server1@ctl:GET_QUEUE_AFFINITY:before queue=1
-0919 v7.4 reissue mid-stream copy goroutine handler window=1 write others-held server0@write:torn req=12 server1@ctl:GET_QUEUE_AFFINITY:after queue=1
-0920 v7.4 reissue mid-stream copy goroutine handler window=1 write others-done server0@write:torn req=12 server1@ring-setup:before nth=2
-0921 v7.4 reissue mid-stream copy goroutine handler window=1 write others-held server0@write:torn req=12 server1@fetch:before queue=1
-0922 v7.4 reissue mid-stream copy goroutine handler window=1 write others-done server0@write:torn req=12 server1@fetch:after queue=1
-0923 v7.4 reissue mid-stream copy goroutine handler window=1 write others-held server0@write:torn req=12 server1@open:before
-0924 v7.4 reissue mid-stream copy goroutine handler window=1 write others-done server0@write:torn req=12 server1@open:after
-0925 v7.4 reissue mid-stream copy goroutine handler window=1 write others-held server0@write:torn req=12 server1@deliver
-0926 v7.4 reissue mid-stream copy goroutine handler window=1 write others-done server0@write:torn req=12 server1@reap
-0927 v7.4 reissue mid-stream copy goroutine handler window=1 write others-held server0@write:torn req=12 server1@commit:before
-0928 v7.4 reissue mid-stream copy goroutine handler window=1 write others-done server0@write:torn req=12 server1@commit:after
-0929 v7.4 reissue mid-stream copy goroutine handler window=1 fua others-held server0@fua:before-sync req=8 server1@ctl:GET_DEV_INFO:before
-0930 v7.4 reissue mid-stream copy goroutine handler window=1 fua others-done server0@fua:before-sync req=8 server1@ctl:GET_DEV_INFO:after
-0931 v7.4 reissue mid-stream copy goroutine handler window=1 fua others-held server0@fua:before-sync req=8 server1@ctl:GET_PARAMS:before
-0932 v7.4 reissue mid-stream copy goroutine handler window=1 fua others-done server0@fua:before-sync req=8 server1@ctl:GET_PARAMS:after
-0933 v7.4 reissue mid-stream copy goroutine handler window=1 fua others-held server0@fua:before-sync req=8 server1@ctl:START_USER_RECOVERY:before
-0934 v7.4 reissue mid-stream copy goroutine handler window=1 fua others-done server0@fua:before-sync req=8 server1@ctl:START_USER_RECOVERY:after
-0935 v7.4 reissue mid-stream copy goroutine handler window=1 fua others-held server0@fua:before-sync req=8 server1@ctl:GET_FEATURES:before
-0936 v7.4 reissue mid-stream copy goroutine handler window=1 fua others-done server0@fua:before-sync req=8 server1@ctl:GET_FEATURES:after
-0937 v7.4 reissue mid-stream copy goroutine handler window=1 fua others-held server0@fua:before-sync req=8 server1@ctl:END_USER_RECOVERY:before
-0938 v7.4 reissue mid-stream copy goroutine handler window=1 fua others-done server0@fua:before-sync req=8 server1@ctl:END_USER_RECOVERY:after
-0939 v7.4 reissue mid-stream copy goroutine handler window=1 fua others-held server0@fua:before-sync req=8 server1@ctl:GET_QUEUE_AFFINITY:before queue=0
-0940 v7.4 reissue mid-stream copy goroutine handler window=1 fua others-done server0@fua:before-sync req=8 server1@ctl:GET_QUEUE_AFFINITY:after queue=0
-0941 v7.4 reissue mid-stream copy goroutine handler window=1 fua others-held server0@fua:before-sync req=8 server1@ring-setup:before
-0942 v7.4 reissue mid-stream copy goroutine handler window=1 fua others-done server0@fua:before-sync req=8 server1@fetch:before queue=0
-0943 v7.4 reissue mid-stream copy goroutine handler window=1 fua others-held server0@fua:before-sync req=8 server1@fetch:after queue=0
-0944 v7.4 reissue mid-stream copy goroutine handler window=1 fua others-done server0@fua:before-sync req=8 server1@ctl:GET_QUEUE_AFFINITY:before queue=1
-0945 v7.4 reissue mid-stream copy goroutine handler window=1 fua others-held server0@fua:before-sync req=8 server1@ctl:GET_QUEUE_AFFINITY:after queue=1
-0946 v7.4 reissue mid-stream copy goroutine handler window=1 fua others-done server0@fua:before-sync req=8 server1@ring-setup:before nth=2
-0947 v7.4 reissue mid-stream copy goroutine handler window=1 fua others-held server0@fua:before-sync req=8 server1@fetch:before queue=1
-0948 v7.4 reissue mid-stream copy goroutine handler window=1 fua others-done server0@fua:before-sync req=8 server1@fetch:after queue=1
-0949 v7.4 reissue mid-stream copy goroutine handler window=1 fua others-held server0@fua:before-sync req=8 server1@open:before
-0950 v7.4 reissue mid-stream copy goroutine handler window=1 fua others-done server0@fua:before-sync req=8 server1@open:after
-0951 v7.4 reissue mid-stream copy goroutine handler window=1 fua others-held server0@fua:before-sync req=8 server1@deliver
-0952 v7.4 reissue mid-stream copy goroutine handler window=1 fua others-done server0@fua:before-sync req=8 server1@reap
-0953 v7.4 reissue mid-stream copy goroutine handler window=1 fua others-held server0@fua:before-sync req=8 server1@commit:before
-0954 v7.4 reissue mid-stream copy goroutine handler window=1 fua others-done server0@fua:before-sync req=8 server1@commit:after
-0955 v6.12 reissue final-stop copy goroutine handler window=-1 server0@ctl:STOP_DEV:before
-0956 v6.12 reissue final-stop copy goroutine handler window=-1 server0@ctl:STOP_DEV:after
-0957 v6.12 reissue final-stop copy goroutine handler window=-1 server0@reap
-0958 v6.12 reissue final-stop copy goroutine handler window=-1 server0@ring-close:before
-0959 v6.12 reissue final-stop copy goroutine handler window=-1 server0@ring-close:after
-0960 v6.12 reissue final-stop copy goroutine handler window=-1 server0@ring-close:before nth=2
-0961 v6.12 reissue final-stop copy goroutine handler window=-1 server0@ring-close:after nth=2
-0962 v6.12 reissue final-stop copy goroutine handler window=-1 server0@char-close:before
-0963 v6.12 reissue final-stop copy goroutine handler window=-1 server0@ctl:DEL_DEV:before
-0964 v6.12 reissue final-stop copy goroutine handler window=-1 server0@ctl:DEL_DEV:after
-0965 v6.19.14 reissue final-stop copy goroutine handler window=-1 server0@ctl:STOP_DEV:before
-0966 v6.19.14 reissue final-stop copy goroutine handler window=-1 server0@ctl:STOP_DEV:after
-0967 v6.19.14 reissue final-stop copy goroutine handler window=-1 server0@reap
-0968 v6.19.14 reissue final-stop copy goroutine handler window=-1 server0@ring-close:before
-0969 v6.19.14 reissue final-stop copy goroutine handler window=-1 server0@ring-close:after
-0970 v6.19.14 reissue final-stop copy goroutine handler window=-1 server0@ring-close:before nth=2
-0971 v6.19.14 reissue final-stop copy goroutine handler window=-1 server0@ring-close:after nth=2
-0972 v6.19.14 reissue final-stop copy goroutine handler window=-1 server0@char-close:before
-0973 v6.19.14 reissue final-stop copy goroutine handler window=-1 server0@ctl:DEL_DEV:before
-0974 v6.19.14 reissue final-stop copy goroutine handler window=-1 server0@ctl:DEL_DEV:after
-0975 v7.4 reissue final-stop copy goroutine handler window=-1 server0@ctl:STOP_DEV:before
-0976 v7.4 reissue final-stop copy goroutine handler window=-1 server0@ctl:STOP_DEV:after
-0977 v7.4 reissue final-stop copy goroutine handler window=-1 server0@reap
-0978 v7.4 reissue final-stop copy goroutine handler window=-1 server0@ring-close:before
-0979 v7.4 reissue final-stop copy goroutine handler window=-1 server0@ring-close:after
-0980 v7.4 reissue final-stop copy goroutine handler window=-1 server0@ring-close:before nth=2
-0981 v7.4 reissue final-stop copy goroutine handler window=-1 server0@ring-close:after nth=2
-0982 v7.4 reissue final-stop copy goroutine handler window=-1 server0@char-close:before
-0983 v7.4 reissue final-stop copy goroutine handler window=-1 server0@ctl:DEL_DEV:before
-0984 v7.4 reissue final-stop copy goroutine handler window=-1 server0@ctl:DEL_DEV:after
-0985 v6.19.14 queue hand-off copy goroutine handler window=5 server0@commit:before queue=0
-0986 v6.19.14 queue hand-off copy goroutine handler window=5 server0@commit:after queue=0
-0987 v6.19.14 queue hand-off copy goroutine handler window=5 server0@commit:before queue=1
-0988 v6.19.14 queue hand-off copy goroutine handler window=5 server0@commit:after queue=1
-0989 v6.19.14 queue hand-off copy goroutine handler window=5 server0@commit:before queue=0 nth=3
-0990 v6.19.14 queue hand-off copy goroutine handler window=5 server0@commit:after queue=1 nth=3
-0991 v6.19.14 queue hand-off copy goroutine handler window=5 server0@ring-close:before
-0992 v6.19.14 queue hand-off copy goroutine handler window=5 server0@ring-close:after
-0993 v6.19.14 queue hand-off copy goroutine handler window=5 server0@ring-close:before nth=2
-0994 v6.19.14 queue hand-off copy goroutine handler window=5 server0@ring-close:after nth=2
-0995 v6.19.14 queue hand-off copy goroutine handler window=5 server0@char-close:before
-0996 v6.19.14 queue hand-off copy goroutine handler window=5 server0@ctl:QUIESCE_DEV:before
-0997 v6.19.14 queue hand-off copy goroutine handler window=5 server0@ctl:QUIESCE_DEV:after
-0998 v6.19.14 queue hand-off copy goroutine handler window=5 server1@ctl:GET_DEV_INFO:before
-0999 v6.19.14 queue hand-off copy goroutine handler window=5 server1@ctl:GET_DEV_INFO:after
-1000 v6.19.14 queue hand-off copy goroutine handler window=5 server1@ctl:GET_PARAMS:before
-1001 v6.19.14 queue hand-off copy goroutine handler window=5 server1@ctl:GET_PARAMS:after
-1002 v6.19.14 queue hand-off copy goroutine handler window=5 server1@ctl:START_USER_RECOVERY:before
-1003 v6.19.14 queue hand-off copy goroutine handler window=5 server1@ctl:START_USER_RECOVERY:after
-1004 v6.19.14 queue hand-off copy goroutine handler window=5 server1@ctl:GET_FEATURES:before
-1005 v6.19.14 queue hand-off copy goroutine handler window=5 server1@ctl:GET_FEATURES:after
-1006 v6.19.14 queue hand-off copy goroutine handler window=5 server1@ctl:END_USER_RECOVERY:before
-1007 v6.19.14 queue hand-off copy goroutine handler window=5 server1@ctl:END_USER_RECOVERY:after
-1008 v6.19.14 fail-io hand-off copy goroutine handler window=5 server0@commit:before queue=0
-1009 v6.19.14 fail-io hand-off copy goroutine handler window=5 server0@commit:after queue=0
-1010 v6.19.14 fail-io hand-off copy goroutine handler window=5 server0@commit:before queue=1
-1011 v6.19.14 fail-io hand-off copy goroutine handler window=5 server0@commit:after queue=1
-1012 v6.19.14 fail-io hand-off copy goroutine handler window=5 server0@commit:before queue=0 nth=3
-1013 v6.19.14 fail-io hand-off copy goroutine handler window=5 server0@commit:after queue=1 nth=3
-1014 v6.19.14 fail-io hand-off copy goroutine handler window=5 server0@ring-close:before
-1015 v6.19.14 fail-io hand-off copy goroutine handler window=5 server0@ring-close:after
-1016 v6.19.14 fail-io hand-off copy goroutine handler window=5 server0@ring-close:before nth=2
-1017 v6.19.14 fail-io hand-off copy goroutine handler window=5 server0@ring-close:after nth=2
-1018 v6.19.14 fail-io hand-off copy goroutine handler window=5 server0@char-close:before
-1019 v6.19.14 fail-io hand-off copy goroutine handler window=5 server0@ctl:QUIESCE_DEV:before
-1020 v6.19.14 fail-io hand-off copy goroutine handler window=5 server0@ctl:QUIESCE_DEV:after
-1021 v6.19.14 fail-io hand-off copy goroutine handler window=5 server1@ctl:GET_DEV_INFO:before
-1022 v6.19.14 fail-io hand-off copy goroutine handler window=5 server1@ctl:GET_DEV_INFO:after
-1023 v6.19.14 fail-io hand-off copy goroutine handler window=5 server1@ctl:GET_PARAMS:before
-1024 v6.19.14 fail-io hand-off copy goroutine handler window=5 server1@ctl:GET_PARAMS:after
-1025 v6.19.14 fail-io hand-off copy goroutine handler window=5 server1@ctl:START_USER_RECOVERY:before
-1026 v6.19.14 fail-io hand-off copy goroutine handler window=5 server1@ctl:START_USER_RECOVERY:after
-1027 v6.19.14 fail-io hand-off copy goroutine handler window=5 server1@ctl:GET_FEATURES:before
-1028 v6.19.14 fail-io hand-off copy goroutine handler window=5 server1@ctl:GET_FEATURES:after
-1029 v6.19.14 fail-io hand-off copy goroutine handler window=5 server1@ctl:END_USER_RECOVERY:before
-1030 v6.19.14 fail-io hand-off copy goroutine handler window=5 server1@ctl:END_USER_RECOVERY:after
-1031 v7.4 queue hand-off copy goroutine handler window=5 server0@commit:before queue=0
-1032 v7.4 queue hand-off copy goroutine handler window=5 server0@commit:after queue=0
-1033 v7.4 queue hand-off copy goroutine handler window=5 server0@commit:before queue=1
-1034 v7.4 queue hand-off copy goroutine handler window=5 server0@commit:after queue=1
-1035 v7.4 queue hand-off copy goroutine handler window=5 server0@commit:before queue=0 nth=3
-1036 v7.4 queue hand-off copy goroutine handler window=5 server0@commit:after queue=1 nth=3
-1037 v7.4 queue hand-off copy goroutine handler window=5 server0@ring-close:before
-1038 v7.4 queue hand-off copy goroutine handler window=5 server0@ring-close:after
-1039 v7.4 queue hand-off copy goroutine handler window=5 server0@ring-close:before nth=2
-1040 v7.4 queue hand-off copy goroutine handler window=5 server0@ring-close:after nth=2
-1041 v7.4 queue hand-off copy goroutine handler window=5 server0@char-close:before
-1042 v7.4 queue hand-off copy goroutine handler window=5 server0@ctl:QUIESCE_DEV:before
-1043 v7.4 queue hand-off copy goroutine handler window=5 server0@ctl:QUIESCE_DEV:after
-1044 v7.4 queue hand-off copy goroutine handler window=5 server1@ctl:GET_DEV_INFO:before
-1045 v7.4 queue hand-off copy goroutine handler window=5 server1@ctl:GET_DEV_INFO:after
-1046 v7.4 queue hand-off copy goroutine handler window=5 server1@ctl:GET_PARAMS:before
-1047 v7.4 queue hand-off copy goroutine handler window=5 server1@ctl:GET_PARAMS:after
-1048 v7.4 queue hand-off copy goroutine handler window=5 server1@ctl:START_USER_RECOVERY:before
-1049 v7.4 queue hand-off copy goroutine handler window=5 server1@ctl:START_USER_RECOVERY:after
-1050 v7.4 queue hand-off copy goroutine handler window=5 server1@ctl:GET_FEATURES:before
-1051 v7.4 queue hand-off copy goroutine handler window=5 server1@ctl:GET_FEATURES:after
-1052 v7.4 queue hand-off copy goroutine handler window=5 server1@ctl:END_USER_RECOVERY:before
-1053 v7.4 queue hand-off copy goroutine handler window=5 server1@ctl:END_USER_RECOVERY:after
-1054 v7.4 fail-io hand-off copy goroutine handler window=5 server0@commit:before queue=0
-1055 v7.4 fail-io hand-off copy goroutine handler window=5 server0@commit:after queue=0
-1056 v7.4 fail-io hand-off copy goroutine handler window=5 server0@commit:before queue=1
-1057 v7.4 fail-io hand-off copy goroutine handler window=5 server0@commit:after queue=1
-1058 v7.4 fail-io hand-off copy goroutine handler window=5 server0@commit:before queue=0 nth=3
-1059 v7.4 fail-io hand-off copy goroutine handler window=5 server0@commit:after queue=1 nth=3
-1060 v7.4 fail-io hand-off copy goroutine handler window=5 server0@ring-close:before
-1061 v7.4 fail-io hand-off copy goroutine handler window=5 server0@ring-close:after
-1062 v7.4 fail-io hand-off copy goroutine handler window=5 server0@ring-close:before nth=2
-1063 v7.4 fail-io hand-off copy goroutine handler window=5 server0@ring-close:after nth=2
-1064 v7.4 fail-io hand-off copy goroutine handler window=5 server0@char-close:before
-1065 v7.4 fail-io hand-off copy goroutine handler window=5 server0@ctl:QUIESCE_DEV:before
-1066 v7.4 fail-io hand-off copy goroutine handler window=5 server0@ctl:QUIESCE_DEV:after
-1067 v7.4 fail-io hand-off copy goroutine handler window=5 server1@ctl:GET_DEV_INFO:before
-1068 v7.4 fail-io hand-off copy goroutine handler window=5 server1@ctl:GET_DEV_INFO:after
-1069 v7.4 fail-io hand-off copy goroutine handler window=5 server1@ctl:GET_PARAMS:before
-1070 v7.4 fail-io hand-off copy goroutine handler window=5 server1@ctl:GET_PARAMS:after
-1071 v7.4 fail-io hand-off copy goroutine handler window=5 server1@ctl:START_USER_RECOVERY:before
-1072 v7.4 fail-io hand-off copy goroutine handler window=5 server1@ctl:START_USER_RECOVERY:after
-1073 v7.4 fail-io hand-off copy goroutine handler window=5 server1@ctl:GET_FEATURES:before
-1074 v7.4 fail-io hand-off copy goroutine handler window=5 server1@ctl:GET_FEATURES:after
-1075 v7.4 fail-io hand-off copy goroutine handler window=5 server1@ctl:END_USER_RECOVERY:before
-1076 v7.4 fail-io hand-off copy goroutine handler window=5 server1@ctl:END_USER_RECOVERY:after
-1077 v6.12 reissue mid-stream copy goroutine handler window=1 write others-done server0@deliver req=12 need-get-data
-1078 v6.12 reissue mid-stream copy goroutine handler window=1 write others-held server0@deliver req=12 need-get-data
-1079 v6.12 reissue mid-stream copy goroutine handler window=1 write others-done server0@reap req=12 need-get-data
-1080 v6.12 reissue mid-stream copy goroutine handler window=1 write others-held server0@reap req=12 need-get-data
-1081 v6.12 reissue mid-stream copy goroutine handler window=1 write others-done server0@get-data:before req=12 need-get-data
-1082 v6.12 reissue mid-stream copy goroutine handler window=1 write others-held server0@get-data:before req=12 need-get-data
-1083 v6.12 reissue mid-stream copy goroutine handler window=1 write others-done server0@get-data:after req=12 need-get-data
-1084 v6.12 reissue mid-stream copy goroutine handler window=1 write others-held server0@get-data:after req=12 need-get-data
-1085 v6.12 reissue mid-stream copy goroutine handler window=1 write others-done server0@deliver req=12 nth=2 need-get-data
-1086 v6.12 reissue mid-stream copy goroutine handler window=1 write others-held server0@deliver req=12 nth=2 need-get-data
-1087 v6.12 reissue mid-stream copy goroutine handler window=1 write others-done server0@reap req=12 nth=2 need-get-data
-1088 v6.12 reissue mid-stream copy goroutine handler window=1 write others-held server0@reap req=12 nth=2 need-get-data
-1089 v6.12 reissue mid-stream copy goroutine handler window=1 write others-done server0@write:torn req=12 need-get-data
-1090 v6.12 reissue mid-stream copy goroutine handler window=1 write others-held server0@write:torn req=12 need-get-data
-1091 v6.12 reissue mid-stream copy goroutine handler window=1 write others-done server0@commit:before req=12 need-get-data
-1092 v6.12 reissue mid-stream copy goroutine handler window=1 write others-held server0@commit:before req=12 need-get-data
-1093 v6.12 reissue mid-stream copy goroutine handler window=1 fua others-done server0@deliver req=8 need-get-data
-1094 v6.12 reissue mid-stream copy goroutine handler window=1 fua others-held server0@deliver req=8 need-get-data
-1095 v6.12 reissue mid-stream copy goroutine handler window=1 fua others-done server0@reap req=8 need-get-data
-1096 v6.12 reissue mid-stream copy goroutine handler window=1 fua others-held server0@reap req=8 need-get-data
-1097 v6.12 reissue mid-stream copy goroutine handler window=1 fua others-done server0@get-data:before req=8 need-get-data
-1098 v6.12 reissue mid-stream copy goroutine handler window=1 fua others-held server0@get-data:before req=8 need-get-data
-1099 v6.12 reissue mid-stream copy goroutine handler window=1 fua others-done server0@get-data:after req=8 need-get-data
-1100 v6.12 reissue mid-stream copy goroutine handler window=1 fua others-held server0@get-data:after req=8 need-get-data
-1101 v6.12 reissue mid-stream copy goroutine handler window=1 fua others-done server0@deliver req=8 nth=2 need-get-data
-1102 v6.12 reissue mid-stream copy goroutine handler window=1 fua others-held server0@deliver req=8 nth=2 need-get-data
-1103 v6.12 reissue mid-stream copy goroutine handler window=1 fua others-done server0@reap req=8 nth=2 need-get-data
-1104 v6.12 reissue mid-stream copy goroutine handler window=1 fua others-held server0@reap req=8 nth=2 need-get-data
-1105 v6.12 reissue mid-stream copy goroutine handler window=1 fua others-done server0@write:torn req=8 need-get-data
-1106 v6.12 reissue mid-stream copy goroutine handler window=1 fua others-held server0@write:torn req=8 need-get-data
-1107 v6.12 reissue mid-stream copy goroutine handler window=1 fua others-done server0@commit:before req=8 need-get-data
-1108 v6.12 reissue mid-stream copy goroutine handler window=1 fua others-held server0@commit:before req=8 need-get-data
-1109 v6.19.14 reissue mid-stream copy goroutine handler window=1 write others-done server0@deliver req=12 need-get-data
-1110 v6.19.14 reissue mid-stream copy goroutine handler window=1 write others-held server0@deliver req=12 need-get-data
-1111 v6.19.14 reissue mid-stream copy goroutine handler window=1 write others-done server0@reap req=12 need-get-data
-1112 v6.19.14 reissue mid-stream copy goroutine handler window=1 write others-held server0@reap req=12 need-get-data
-1113 v6.19.14 reissue mid-stream copy goroutine handler window=1 write others-done server0@get-data:before req=12 need-get-data
-1114 v6.19.14 reissue mid-stream copy goroutine handler window=1 write others-held server0@get-data:before req=12 need-get-data
-1115 v6.19.14 reissue mid-stream copy goroutine handler window=1 write others-done server0@get-data:after req=12 need-get-data
-1116 v6.19.14 reissue mid-stream copy goroutine handler window=1 write others-held server0@get-data:after req=12 need-get-data
-1117 v6.19.14 reissue mid-stream copy goroutine handler window=1 write others-done server0@deliver req=12 nth=2 need-get-data
-1118 v6.19.14 reissue mid-stream copy goroutine handler window=1 write others-held server0@deliver req=12 nth=2 need-get-data
-1119 v6.19.14 reissue mid-stream copy goroutine handler window=1 write others-done server0@reap req=12 nth=2 need-get-data
-1120 v6.19.14 reissue mid-stream copy goroutine handler window=1 write others-held server0@reap req=12 nth=2 need-get-data
-1121 v6.19.14 reissue mid-stream copy goroutine handler window=1 write others-done server0@write:torn req=12 need-get-data
-1122 v6.19.14 reissue mid-stream copy goroutine handler window=1 write others-held server0@write:torn req=12 need-get-data
-1123 v6.19.14 reissue mid-stream copy goroutine handler window=1 write others-done server0@commit:before req=12 need-get-data
-1124 v6.19.14 reissue mid-stream copy goroutine handler window=1 write others-held server0@commit:before req=12 need-get-data
-1125 v6.19.14 reissue mid-stream copy goroutine handler window=1 fua others-done server0@deliver req=8 need-get-data
-1126 v6.19.14 reissue mid-stream copy goroutine handler window=1 fua others-held server0@deliver req=8 need-get-data
-1127 v6.19.14 reissue mid-stream copy goroutine handler window=1 fua others-done server0@reap req=8 need-get-data
-1128 v6.19.14 reissue mid-stream copy goroutine handler window=1 fua others-held server0@reap req=8 need-get-data
-1129 v6.19.14 reissue mid-stream copy goroutine handler window=1 fua others-done server0@get-data:before req=8 need-get-data
-1130 v6.19.14 reissue mid-stream copy goroutine handler window=1 fua others-held server0@get-data:before req=8 need-get-data
-1131 v6.19.14 reissue mid-stream copy goroutine handler window=1 fua others-done server0@get-data:after req=8 need-get-data
-1132 v6.19.14 reissue mid-stream copy goroutine handler window=1 fua others-held server0@get-data:after req=8 need-get-data
-1133 v6.19.14 reissue mid-stream copy goroutine handler window=1 fua others-done server0@deliver req=8 nth=2 need-get-data
-1134 v6.19.14 reissue mid-stream copy goroutine handler window=1 fua others-held server0@deliver req=8 nth=2 need-get-data
-1135 v6.19.14 reissue mid-stream copy goroutine handler window=1 fua others-done server0@reap req=8 nth=2 need-get-data
-1136 v6.19.14 reissue mid-stream copy goroutine handler window=1 fua others-held server0@reap req=8 nth=2 need-get-data
-1137 v6.19.14 reissue mid-stream copy goroutine handler window=1 fua others-done server0@write:torn req=8 need-get-data
-1138 v6.19.14 reissue mid-stream copy goroutine handler window=1 fua others-held server0@write:torn req=8 need-get-data
-1139 v6.19.14 reissue mid-stream copy goroutine handler window=1 fua others-done server0@commit:before req=8 need-get-data
-1140 v6.19.14 reissue mid-stream copy goroutine handler window=1 fua others-held server0@commit:before req=8 need-get-data
-1141 v7.4 reissue mid-stream copy goroutine handler window=1 write others-done server0@deliver req=12 need-get-data
-1142 v7.4 reissue mid-stream copy goroutine handler window=1 write others-held server0@deliver req=12 need-get-data
-1143 v7.4 reissue mid-stream copy goroutine handler window=1 write others-done server0@reap req=12 need-get-data
-1144 v7.4 reissue mid-stream copy goroutine handler window=1 write others-held server0@reap req=12 need-get-data
-1145 v7.4 reissue mid-stream copy goroutine handler window=1 write others-done server0@get-data:before req=12 need-get-data
-1146 v7.4 reissue mid-stream copy goroutine handler window=1 write others-held server0@get-data:before req=12 need-get-data
-1147 v7.4 reissue mid-stream copy goroutine handler window=1 write others-done server0@get-data:after req=12 need-get-data
-1148 v7.4 reissue mid-stream copy goroutine handler window=1 write others-held server0@get-data:after req=12 need-get-data
-1149 v7.4 reissue mid-stream copy goroutine handler window=1 write others-done server0@deliver req=12 nth=2 need-get-data
-1150 v7.4 reissue mid-stream copy goroutine handler window=1 write others-held server0@deliver req=12 nth=2 need-get-data
-1151 v7.4 reissue mid-stream copy goroutine handler window=1 write others-done server0@reap req=12 nth=2 need-get-data
-1152 v7.4 reissue mid-stream copy goroutine handler window=1 write others-held server0@reap req=12 nth=2 need-get-data
-1153 v7.4 reissue mid-stream copy goroutine handler window=1 write others-done server0@write:torn req=12 need-get-data
-1154 v7.4 reissue mid-stream copy goroutine handler window=1 write others-held server0@write:torn req=12 need-get-data
-1155 v7.4 reissue mid-stream copy goroutine handler window=1 write others-done server0@commit:before req=12 need-get-data
-1156 v7.4 reissue mid-stream copy goroutine handler window=1 write others-held server0@commit:before req=12 need-get-data
-1157 v7.4 reissue mid-stream copy goroutine handler window=1 fua others-done server0@deliver req=8 need-get-data
-1158 v7.4 reissue mid-stream copy goroutine handler window=1 fua others-held server0@deliver req=8 need-get-data
-1159 v7.4 reissue mid-stream copy goroutine handler window=1 fua others-done server0@reap req=8 need-get-data
-1160 v7.4 reissue mid-stream copy goroutine handler window=1 fua others-held server0@reap req=8 need-get-data
-1161 v7.4 reissue mid-stream copy goroutine handler window=1 fua others-done server0@get-data:before req=8 need-get-data
-1162 v7.4 reissue mid-stream copy goroutine handler window=1 fua others-held server0@get-data:before req=8 need-get-data
-1163 v7.4 reissue mid-stream copy goroutine handler window=1 fua others-done server0@get-data:after req=8 need-get-data
-1164 v7.4 reissue mid-stream copy goroutine handler window=1 fua others-held server0@get-data:after req=8 need-get-data
-1165 v7.4 reissue mid-stream copy goroutine handler window=1 fua others-done server0@deliver req=8 nth=2 need-get-data
-1166 v7.4 reissue mid-stream copy goroutine handler window=1 fua others-held server0@deliver req=8 nth=2 need-get-data
-1167 v7.4 reissue mid-stream copy goroutine handler window=1 fua others-done server0@reap req=8 nth=2 need-get-data
-1168 v7.4 reissue mid-stream copy goroutine handler window=1 fua others-held server0@reap req=8 nth=2 need-get-data
-1169 v7.4 reissue mid-stream copy goroutine handler window=1 fua others-done server0@write:torn req=8 need-get-data
-1170 v7.4 reissue mid-stream copy goroutine handler window=1 fua others-held server0@write:torn req=8 need-get-data
-1171 v7.4 reissue mid-stream copy goroutine handler window=1 fua others-done server0@commit:before req=8 need-get-data
-1172 v7.4 reissue mid-stream copy goroutine handler window=1 fua others-held server0@commit:before req=8 need-get-data
-1173 v6.12 reissue first-start copy goroutine handler window=-1 server0@ctl:GET_FEATURES:before
-1174 v6.12 reissue first-start copy goroutine handler window=-1 server0@ctl:GET_FEATURES:after
-1175 v6.12 reissue first-start copy goroutine handler window=-1 server0@ctl:ADD_DEV:before
-1176 v6.12 reissue first-start copy goroutine handler window=-1 server0@ctl:ADD_DEV:after
-1177 v6.12 reissue first-start copy goroutine handler window=-1 server0@ctl:SET_PARAMS:before
-1178 v6.12 reissue first-start copy goroutine handler window=-1 server0@ctl:SET_PARAMS:after
-1179 v6.12 reissue first-start copy goroutine handler window=-1 server0@ctl:START_DEV:before
-1180 v6.12 reissue first-start copy goroutine handler window=-1 server0@ctl:START_DEV:after
-1181 v6.12 reissue first-start copy goroutine handler window=-1 server0@ctl:GET_QUEUE_AFFINITY:before queue=0
-1182 v6.12 reissue first-start copy goroutine handler window=-1 server0@ctl:GET_QUEUE_AFFINITY:after queue=0
-1183 v6.12 reissue first-start copy goroutine handler window=-1 server0@ring-setup:before
-1184 v6.12 reissue first-start copy goroutine handler window=-1 server0@fetch:before queue=0
-1185 v6.12 reissue first-start copy goroutine handler window=-1 server0@fetch:after queue=0
-1186 v6.12 reissue first-start copy goroutine handler window=-1 server0@ctl:GET_QUEUE_AFFINITY:before queue=1
-1187 v6.12 reissue first-start copy goroutine handler window=-1 server0@ctl:GET_QUEUE_AFFINITY:after queue=1
-1188 v6.12 reissue first-start copy goroutine handler window=-1 server0@ring-setup:before nth=2
-1189 v6.12 reissue first-start copy goroutine handler window=-1 server0@fetch:before queue=1
-1190 v6.12 reissue first-start copy goroutine handler window=-1 server0@fetch:after queue=1
-1191 v6.12 reissue first-start copy goroutine handler window=-1 server0@open:before
-1192 v6.12 reissue first-start copy goroutine handler window=-1 server0@open:after
-1193 v6.19.14 reissue first-start copy goroutine handler window=-1 server0@ctl:GET_FEATURES:before
-1194 v6.19.14 reissue first-start copy goroutine handler window=-1 server0@ctl:GET_FEATURES:after
-1195 v6.19.14 reissue first-start copy goroutine handler window=-1 server0@ctl:ADD_DEV:before
-1196 v6.19.14 reissue first-start copy goroutine handler window=-1 server0@ctl:ADD_DEV:after
-1197 v6.19.14 reissue first-start copy goroutine handler window=-1 server0@ctl:SET_PARAMS:before
-1198 v6.19.14 reissue first-start copy goroutine handler window=-1 server0@ctl:SET_PARAMS:after
-1199 v6.19.14 reissue first-start copy goroutine handler window=-1 server0@ctl:START_DEV:before
-1200 v6.19.14 reissue first-start copy goroutine handler window=-1 server0@ctl:START_DEV:after
-1201 v6.19.14 reissue first-start copy goroutine handler window=-1 server0@ctl:GET_QUEUE_AFFINITY:before queue=0
-1202 v6.19.14 reissue first-start copy goroutine handler window=-1 server0@ctl:GET_QUEUE_AFFINITY:after queue=0
-1203 v6.19.14 reissue first-start copy goroutine handler window=-1 server0@ring-setup:before
-1204 v6.19.14 reissue first-start copy goroutine handler window=-1 server0@fetch:before queue=0
-1205 v6.19.14 reissue first-start copy goroutine handler window=-1 server0@fetch:after queue=0
-1206 v6.19.14 reissue first-start copy goroutine handler window=-1 server0@ctl:GET_QUEUE_AFFINITY:before queue=1
-1207 v6.19.14 reissue first-start copy goroutine handler window=-1 server0@ctl:GET_QUEUE_AFFINITY:after queue=1
-1208 v6.19.14 reissue first-start copy goroutine handler window=-1 server0@ring-setup:before nth=2
-1209 v6.19.14 reissue first-start copy goroutine handler window=-1 server0@fetch:before queue=1
-1210 v6.19.14 reissue first-start copy goroutine handler window=-1 server0@fetch:after queue=1
-1211 v6.19.14 reissue first-start copy goroutine handler window=-1 server0@open:before
-1212 v6.19.14 reissue first-start copy goroutine handler window=-1 server0@open:after
-1213 v7.4 reissue first-start copy goroutine handler window=-1 server0@ctl:GET_FEATURES:before
-1214 v7.4 reissue first-start copy goroutine handler window=-1 server0@ctl:GET_FEATURES:after
-1215 v7.4 reissue first-start copy goroutine handler window=-1 server0@ctl:ADD_DEV:before
-1216 v7.4 reissue first-start copy goroutine handler window=-1 server0@ctl:ADD_DEV:after
-1217 v7.4 reissue first-start copy goroutine handler window=-1 server0@ctl:SET_PARAMS:before
-1218 v7.4 reissue first-start copy goroutine handler window=-1 server0@ctl:SET_PARAMS:after
-1219 v7.4 reissue first-start copy goroutine handler window=-1 server0@ctl:START_DEV:before
-1220 v7.4 reissue first-start copy goroutine handler window=-1 server0@ctl:START_DEV:after
-1221 v7.4 reissue first-start copy goroutine handler window=-1 server0@ctl:GET_QUEUE_AFFINITY:before queue=0
-1222 v7.4 reissue first-start copy goroutine handler window=-1 server0@ctl:GET_QUEUE_AFFINITY:after queue=0
-1223 v7.4 reissue first-start copy goroutine handler window=-1 server0@ring-setup:before
-1224 v7.4 reissue first-start copy goroutine handler window=-1 server0@fetch:before queue=0
-1225 v7.4 reissue first-start copy goroutine handler window=-1 server0@fetch:after queue=0
-1226 v7.4 reissue first-start copy goroutine handler window=-1 server0@ctl:GET_QUEUE_AFFINITY:before queue=1
-1227 v7.4 reissue first-start copy goroutine handler window=-1 server0@ctl:GET_QUEUE_AFFINITY:after queue=1
-1228 v7.4 reissue first-start copy goroutine handler window=-1 server0@ring-setup:before nth=2
-1229 v7.4 reissue first-start copy goroutine handler window=-1 server0@fetch:before queue=1
-1230 v7.4 reissue first-start copy goroutine handler window=-1 server0@fetch:after queue=1
-1231 v7.4 reissue first-start copy goroutine handler window=-1 server0@open:before
-1232 v7.4 reissue first-start copy goroutine handler window=-1 server0@open:after
-1233 v6.12 reissue hand-off copy inline handler window=5 server0@commit:before queue=0
-1234 v6.12 reissue hand-off copy inline handler window=5 server0@commit:after queue=0
-1235 v6.12 reissue hand-off copy inline handler window=5 server0@commit:before queue=1
-1236 v6.12 reissue hand-off copy inline handler window=5 server0@commit:after queue=1
-1237 v6.12 reissue hand-off copy inline handler window=5 server0@ring-close:before
-1238 v6.12 reissue hand-off copy inline handler window=5 server0@ring-close:after
-1239 v6.12 reissue hand-off copy inline handler window=5 server0@ring-close:before nth=2
-1240 v6.12 reissue hand-off copy inline handler window=5 server0@ring-close:after nth=2
-1241 v6.12 reissue hand-off copy inline handler window=5 server0@char-close:before
-1242 v6.12 reissue hand-off copy inline handler window=5 server1@ctl:GET_DEV_INFO:before
-1243 v6.12 reissue hand-off copy inline handler window=5 server1@ctl:GET_DEV_INFO:after
-1244 v6.12 reissue hand-off copy inline handler window=5 server1@ctl:GET_PARAMS:before
-1245 v6.12 reissue hand-off copy inline handler window=5 server1@ctl:GET_PARAMS:after
-1246 v6.12 reissue hand-off copy inline handler window=5 server1@ctl:START_USER_RECOVERY:before
-1247 v6.12 reissue hand-off copy inline handler window=5 server1@ctl:START_USER_RECOVERY:after
-1248 v6.12 reissue hand-off copy inline handler window=5 server1@ctl:GET_FEATURES:before
-1249 v6.12 reissue hand-off copy inline handler window=5 server1@ctl:GET_FEATURES:after
-1250 v6.12 reissue hand-off copy inline handler window=5 server1@ctl:END_USER_RECOVERY:before
-1251 v6.12 reissue hand-off copy inline handler window=5 server1@ctl:END_USER_RECOVERY:after
-1252 v6.19.14 reissue hand-off copy inline handler window=5 server0@commit:before queue=0
-1253 v6.19.14 reissue hand-off copy inline handler window=5 server0@commit:after queue=0
-1254 v6.19.14 reissue hand-off copy inline handler window=5 server0@commit:before queue=1
-1255 v6.19.14 reissue hand-off copy inline handler window=5 server0@commit:after queue=1
-1256 v6.19.14 reissue hand-off copy inline handler window=5 server0@commit:before queue=0 nth=3
-1257 v6.19.14 reissue hand-off copy inline handler window=5 server0@commit:after queue=1 nth=3
-1258 v6.19.14 reissue hand-off copy inline handler window=5 server0@ring-close:before
-1259 v6.19.14 reissue hand-off copy inline handler window=5 server0@ring-close:after
-1260 v6.19.14 reissue hand-off copy inline handler window=5 server0@ring-close:before nth=2
-1261 v6.19.14 reissue hand-off copy inline handler window=5 server0@ring-close:after nth=2
-1262 v6.19.14 reissue hand-off copy inline handler window=5 server0@char-close:before
-1263 v6.19.14 reissue hand-off copy inline handler window=5 server0@ctl:QUIESCE_DEV:before
-1264 v6.19.14 reissue hand-off copy inline handler window=5 server0@ctl:QUIESCE_DEV:after
-1265 v6.19.14 reissue hand-off copy inline handler window=5 server1@ctl:GET_DEV_INFO:before
-1266 v6.19.14 reissue hand-off copy inline handler window=5 server1@ctl:GET_DEV_INFO:after
-1267 v6.19.14 reissue hand-off copy inline handler window=5 server1@ctl:GET_PARAMS:before
-1268 v6.19.14 reissue hand-off copy inline handler window=5 server1@ctl:GET_PARAMS:after
-1269 v6.19.14 reissue hand-off copy inline handler window=5 server1@ctl:START_USER_RECOVERY:before
-1270 v6.19.14 reissue hand-off copy inline handler window=5 server1@ctl:START_USER_RECOVERY:after
-1271 v6.19.14 reissue hand-off copy inline handler window=5 server1@ctl:GET_FEATURES:before
-1272 v6.19.14 reissue hand-off copy inline handler window=5 server1@ctl:GET_FEATURES:after
-1273 v6.19.14 reissue hand-off copy inline handler window=5 server1@ctl:END_USER_RECOVERY:before
-1274 v6.19.14 reissue hand-off copy inline handler window=5 server1@ctl:END_USER_RECOVERY:after
-1275 v6.19.14 queue hand-off copy inline handler window=5 server0@commit:before queue=0
-1276 v6.19.14 queue hand-off copy inline handler window=5 server0@commit:after queue=0
-1277 v6.19.14 queue hand-off copy inline handler window=5 server0@commit:before queue=1
-1278 v6.19.14 queue hand-off copy inline handler window=5 server0@commit:after queue=1
-1279 v6.19.14 queue hand-off copy inline handler window=5 server0@commit:before queue=0 nth=3
-1280 v6.19.14 queue hand-off copy inline handler window=5 server0@commit:after queue=1 nth=3
-1281 v6.19.14 queue hand-off copy inline handler window=5 server0@ring-close:before
-1282 v6.19.14 queue hand-off copy inline handler window=5 server0@ring-close:after
-1283 v6.19.14 queue hand-off copy inline handler window=5 server0@ring-close:before nth=2
-1284 v6.19.14 queue hand-off copy inline handler window=5 server0@ring-close:after nth=2
-1285 v6.19.14 queue hand-off copy inline handler window=5 server0@char-close:before
-1286 v6.19.14 queue hand-off copy inline handler window=5 server0@ctl:QUIESCE_DEV:before
-1287 v6.19.14 queue hand-off copy inline handler window=5 server0@ctl:QUIESCE_DEV:after
-1288 v6.19.14 queue hand-off copy inline handler window=5 server1@ctl:GET_DEV_INFO:before
-1289 v6.19.14 queue hand-off copy inline handler window=5 server1@ctl:GET_DEV_INFO:after
-1290 v6.19.14 queue hand-off copy inline handler window=5 server1@ctl:GET_PARAMS:before
-1291 v6.19.14 queue hand-off copy inline handler window=5 server1@ctl:GET_PARAMS:after
-1292 v6.19.14 queue hand-off copy inline handler window=5 server1@ctl:START_USER_RECOVERY:before
-1293 v6.19.14 queue hand-off copy inline handler window=5 server1@ctl:START_USER_RECOVERY:after
-1294 v6.19.14 queue hand-off copy inline handler window=5 server1@ctl:GET_FEATURES:before
-1295 v6.19.14 queue hand-off copy inline handler window=5 server1@ctl:GET_FEATURES:after
-1296 v6.19.14 queue hand-off copy inline handler window=5 server1@ctl:END_USER_RECOVERY:before
-1297 v6.19.14 queue hand-off copy inline handler window=5 server1@ctl:END_USER_RECOVERY:after
-1298 v6.19.14 fail-io hand-off copy inline handler window=5 server0@commit:before queue=0
-1299 v6.19.14 fail-io hand-off copy inline handler window=5 server0@commit:after queue=0
-1300 v6.19.14 fail-io hand-off copy inline handler window=5 server0@commit:before queue=1
-1301 v6.19.14 fail-io hand-off copy inline handler window=5 server0@commit:after queue=1
-1302 v6.19.14 fail-io hand-off copy inline handler window=5 server0@commit:before queue=0 nth=3
-1303 v6.19.14 fail-io hand-off copy inline handler window=5 server0@commit:after queue=1 nth=3
-1304 v6.19.14 fail-io hand-off copy inline handler window=5 server0@ring-close:before
-1305 v6.19.14 fail-io hand-off copy inline handler window=5 server0@ring-close:after
-1306 v6.19.14 fail-io hand-off copy inline handler window=5 server0@ring-close:before nth=2
-1307 v6.19.14 fail-io hand-off copy inline handler window=5 server0@ring-close:after nth=2
-1308 v6.19.14 fail-io hand-off copy inline handler window=5 server0@char-close:before
-1309 v6.19.14 fail-io hand-off copy inline handler window=5 server0@ctl:QUIESCE_DEV:before
-1310 v6.19.14 fail-io hand-off copy inline handler window=5 server0@ctl:QUIESCE_DEV:after
-1311 v6.19.14 fail-io hand-off copy inline handler window=5 server1@ctl:GET_DEV_INFO:before
-1312 v6.19.14 fail-io hand-off copy inline handler window=5 server1@ctl:GET_DEV_INFO:after
-1313 v6.19.14 fail-io hand-off copy inline handler window=5 server1@ctl:GET_PARAMS:before
-1314 v6.19.14 fail-io hand-off copy inline handler window=5 server1@ctl:GET_PARAMS:after
-1315 v6.19.14 fail-io hand-off copy inline handler window=5 server1@ctl:START_USER_RECOVERY:before
-1316 v6.19.14 fail-io hand-off copy inline handler window=5 server1@ctl:START_USER_RECOVERY:after
-1317 v6.19.14 fail-io hand-off copy inline handler window=5 server1@ctl:GET_FEATURES:before
-1318 v6.19.14 fail-io hand-off copy inline handler window=5 server1@ctl:GET_FEATURES:after
-1319 v6.19.14 fail-io hand-off copy inline handler window=5 server1@ctl:END_USER_RECOVERY:before
-1320 v6.19.14 fail-io hand-off copy inline handler window=5 server1@ctl:END_USER_RECOVERY:after
-1321 v7.4 reissue hand-off copy inline handler window=5 server0@commit:before queue=0
-1322 v7.4 reissue hand-off copy inline handler window=5 server0@commit:after queue=0
-1323 v7.4 reissue hand-off copy inline handler window=5 server0@commit:before queue=1
-1324 v7.4 reissue hand-off copy inline handler window=5 server0@commit:after queue=1
-1325 v7.4 reissue hand-off copy inline handler window=5 server0@commit:before queue=0 nth=3
-1326 v7.4 reissue hand-off copy inline handler window=5 server0@commit:after queue=1 nth=3
-1327 v7.4 reissue hand-off copy inline handler window=5 server0@ring-close:before
-1328 v7.4 reissue hand-off copy inline handler window=5 server0@ring-close:after
-1329 v7.4 reissue hand-off copy inline handler window=5 server0@ring-close:before nth=2
-1330 v7.4 reissue hand-off copy inline handler window=5 server0@ring-close:after nth=2
-1331 v7.4 reissue hand-off copy inline handler window=5 server0@char-close:before
-1332 v7.4 reissue hand-off copy inline handler window=5 server0@ctl:QUIESCE_DEV:before
-1333 v7.4 reissue hand-off copy inline handler window=5 server0@ctl:QUIESCE_DEV:after
-1334 v7.4 reissue hand-off copy inline handler window=5 server1@ctl:GET_DEV_INFO:before
-1335 v7.4 reissue hand-off copy inline handler window=5 server1@ctl:GET_DEV_INFO:after
-1336 v7.4 reissue hand-off copy inline handler window=5 server1@ctl:GET_PARAMS:before
-1337 v7.4 reissue hand-off copy inline handler window=5 server1@ctl:GET_PARAMS:after
-1338 v7.4 reissue hand-off copy inline handler window=5 server1@ctl:START_USER_RECOVERY:before
-1339 v7.4 reissue hand-off copy inline handler window=5 server1@ctl:START_USER_RECOVERY:after
-1340 v7.4 reissue hand-off copy inline handler window=5 server1@ctl:GET_FEATURES:before
-1341 v7.4 reissue hand-off copy inline handler window=5 server1@ctl:GET_FEATURES:after
-1342 v7.4 reissue hand-off copy inline handler window=5 server1@ctl:END_USER_RECOVERY:before
-1343 v7.4 reissue hand-off copy inline handler window=5 server1@ctl:END_USER_RECOVERY:after
-1344 v7.4 queue hand-off copy inline handler window=5 server0@commit:before queue=0
-1345 v7.4 queue hand-off copy inline handler window=5 server0@commit:after queue=0
-1346 v7.4 queue hand-off copy inline handler window=5 server0@commit:before queue=1
-1347 v7.4 queue hand-off copy inline handler window=5 server0@commit:after queue=1
-1348 v7.4 queue hand-off copy inline handler window=5 server0@commit:before queue=0 nth=3
-1349 v7.4 queue hand-off copy inline handler window=5 server0@commit:after queue=1 nth=3
-1350 v7.4 queue hand-off copy inline handler window=5 server0@ring-close:before
-1351 v7.4 queue hand-off copy inline handler window=5 server0@ring-close:after
-1352 v7.4 queue hand-off copy inline handler window=5 server0@ring-close:before nth=2
-1353 v7.4 queue hand-off copy inline handler window=5 server0@ring-close:after nth=2
-1354 v7.4 queue hand-off copy inline handler window=5 server0@char-close:before
-1355 v7.4 queue hand-off copy inline handler window=5 server0@ctl:QUIESCE_DEV:before
-1356 v7.4 queue hand-off copy inline handler window=5 server0@ctl:QUIESCE_DEV:after
-1357 v7.4 queue hand-off copy inline handler window=5 server1@ctl:GET_DEV_INFO:before
-1358 v7.4 queue hand-off copy inline handler window=5 server1@ctl:GET_DEV_INFO:after
-1359 v7.4 queue hand-off copy inline handler window=5 server1@ctl:GET_PARAMS:before
-1360 v7.4 queue hand-off copy inline handler window=5 server1@ctl:GET_PARAMS:after
-1361 v7.4 queue hand-off copy inline handler window=5 server1@ctl:START_USER_RECOVERY:before
-1362 v7.4 queue hand-off copy inline handler window=5 server1@ctl:START_USER_RECOVERY:after
-1363 v7.4 queue hand-off copy inline handler window=5 server1@ctl:GET_FEATURES:before
-1364 v7.4 queue hand-off copy inline handler window=5 server1@ctl:GET_FEATURES:after
-1365 v7.4 queue hand-off copy inline handler window=5 server1@ctl:END_USER_RECOVERY:before
-1366 v7.4 queue hand-off copy inline handler window=5 server1@ctl:END_USER_RECOVERY:after
-1367 v7.4 fail-io hand-off copy inline handler window=5 server0@commit:before queue=0
-1368 v7.4 fail-io hand-off copy inline handler window=5 server0@commit:after queue=0
-1369 v7.4 fail-io hand-off copy inline handler window=5 server0@commit:before queue=1
-1370 v7.4 fail-io hand-off copy inline handler window=5 server0@commit:after queue=1
-1371 v7.4 fail-io hand-off copy inline handler window=5 server0@commit:before queue=0 nth=3
-1372 v7.4 fail-io hand-off copy inline handler window=5 server0@commit:after queue=1 nth=3
-1373 v7.4 fail-io hand-off copy inline handler window=5 server0@ring-close:before
-1374 v7.4 fail-io hand-off copy inline handler window=5 server0@ring-close:after
-1375 v7.4 fail-io hand-off copy inline handler window=5 server0@ring-close:before nth=2
-1376 v7.4 fail-io hand-off copy inline handler window=5 server0@ring-close:after nth=2
-1377 v7.4 fail-io hand-off copy inline handler window=5 server0@char-close:before
-1378 v7.4 fail-io hand-off copy inline handler window=5 server0@ctl:QUIESCE_DEV:before
-1379 v7.4 fail-io hand-off copy inline handler window=5 server0@ctl:QUIESCE_DEV:after
-1380 v7.4 fail-io hand-off copy inline handler window=5 server1@ctl:GET_DEV_INFO:before
-1381 v7.4 fail-io hand-off copy inline handler window=5 server1@ctl:GET_DEV_INFO:after
-1382 v7.4 fail-io hand-off copy inline handler window=5 server1@ctl:GET_PARAMS:before
-1383 v7.4 fail-io hand-off copy inline handler window=5 server1@ctl:GET_PARAMS:after
-1384 v7.4 fail-io hand-off copy inline handler window=5 server1@ctl:START_USER_RECOVERY:before
-1385 v7.4 fail-io hand-off copy inline handler window=5 server1@ctl:START_USER_RECOVERY:after
-1386 v7.4 fail-io hand-off copy inline handler window=5 server1@ctl:GET_FEATURES:before
-1387 v7.4 fail-io hand-off copy inline handler window=5 server1@ctl:GET_FEATURES:after
-1388 v7.4 fail-io hand-off copy inline handler window=5 server1@ctl:END_USER_RECOVERY:before
-1389 v7.4 fail-io hand-off copy inline handler window=5 server1@ctl:END_USER_RECOVERY:after
+0687 v6.12 reissue hand-off copy goroutine handler window=5 server1@fetch:after queue=0
+0688 v6.12 reissue hand-off user-copy goroutine handler window=5 server1@ctl:GET_QUEUE_AFFINITY:before queue=1
+0689 v6.12 reissue hand-off copy goroutine handler window=5 server1@ctl:GET_QUEUE_AFFINITY:after queue=1
+0690 v6.12 reissue hand-off user-copy goroutine handler window=5 server1@ring-setup:before nth=2
+0691 v6.12 reissue hand-off copy goroutine handler window=5 server1@fetch:before queue=1
+0692 v6.12 reissue hand-off user-copy goroutine handler window=5 server1@fetch:after queue=1
+0693 v6.12 reissue hand-off copy goroutine handler window=5 server1@open:before
+0694 v6.12 reissue hand-off user-copy goroutine handler window=5 server1@open:after
+0695 v6.12 reissue hand-off copy goroutine handler window=5 server1@deliver
+0696 v6.12 reissue hand-off user-copy goroutine handler window=5 server1@reap
+0697 v6.12 reissue hand-off copy goroutine handler window=5 server1@commit:before
+0698 v6.12 reissue hand-off user-copy goroutine handler window=5 server1@commit:after
+0699 v6.19.14 reissue hand-off copy goroutine handler window=5 server0@commit:before queue=0
+0700 v6.19.14 reissue hand-off user-copy goroutine handler window=5 server0@commit:before queue=0
+0701 v6.19.14 reissue hand-off copy goroutine handler window=5 server0@commit:after queue=0
+0702 v6.19.14 reissue hand-off user-copy goroutine handler window=5 server0@commit:after queue=0
+0703 v6.19.14 reissue hand-off copy goroutine handler window=5 server0@commit:before queue=1
+0704 v6.19.14 reissue hand-off user-copy goroutine handler window=5 server0@commit:before queue=1
+0705 v6.19.14 reissue hand-off copy goroutine handler window=5 server0@commit:after queue=1
+0706 v6.19.14 reissue hand-off user-copy goroutine handler window=5 server0@commit:after queue=1
+0707 v6.19.14 reissue hand-off copy goroutine handler window=5 server0@commit:before queue=0 nth=3
+0708 v6.19.14 reissue hand-off user-copy goroutine handler window=5 server0@commit:before queue=0 nth=3
+0709 v6.19.14 reissue hand-off copy goroutine handler window=5 server0@commit:after queue=1 nth=3
+0710 v6.19.14 reissue hand-off user-copy goroutine handler window=5 server0@commit:after queue=1 nth=3
+0711 v6.19.14 reissue hand-off copy goroutine handler window=5 server0@ring-close:before
+0712 v6.19.14 reissue hand-off user-copy goroutine handler window=5 server0@ring-close:before
+0713 v6.19.14 reissue hand-off copy goroutine handler window=5 server0@ring-close:after
+0714 v6.19.14 reissue hand-off user-copy goroutine handler window=5 server0@ring-close:after
+0715 v6.19.14 reissue hand-off copy goroutine handler window=5 server0@ring-close:before nth=2
+0716 v6.19.14 reissue hand-off user-copy goroutine handler window=5 server0@ring-close:before nth=2
+0717 v6.19.14 reissue hand-off copy goroutine handler window=5 server0@ring-close:after nth=2
+0718 v6.19.14 reissue hand-off user-copy goroutine handler window=5 server0@ring-close:after nth=2
+0719 v6.19.14 reissue hand-off copy goroutine handler window=5 server0@char-close:before
+0720 v6.19.14 reissue hand-off user-copy goroutine handler window=5 server0@char-close:before
+0721 v6.19.14 reissue hand-off copy goroutine handler window=5 server0@ctl:QUIESCE_DEV:before
+0722 v6.19.14 reissue hand-off user-copy goroutine handler window=5 server0@ctl:QUIESCE_DEV:before
+0723 v6.19.14 reissue hand-off copy goroutine handler window=5 server0@ctl:QUIESCE_DEV:after
+0724 v6.19.14 reissue hand-off user-copy goroutine handler window=5 server0@ctl:QUIESCE_DEV:after
+0725 v6.19.14 reissue hand-off copy goroutine handler window=5 server1@ctl:GET_DEV_INFO:before
+0726 v6.19.14 reissue hand-off user-copy goroutine handler window=5 server1@ctl:GET_DEV_INFO:after
+0727 v6.19.14 reissue hand-off copy goroutine handler window=5 server1@ctl:GET_PARAMS:before
+0728 v6.19.14 reissue hand-off user-copy goroutine handler window=5 server1@ctl:GET_PARAMS:after
+0729 v6.19.14 reissue hand-off copy goroutine handler window=5 server1@ctl:START_USER_RECOVERY:before
+0730 v6.19.14 reissue hand-off user-copy goroutine handler window=5 server1@ctl:START_USER_RECOVERY:after
+0731 v6.19.14 reissue hand-off copy goroutine handler window=5 server1@ctl:GET_FEATURES:before
+0732 v6.19.14 reissue hand-off user-copy goroutine handler window=5 server1@ctl:GET_FEATURES:after
+0733 v6.19.14 reissue hand-off copy goroutine handler window=5 server1@ctl:END_USER_RECOVERY:before
+0734 v6.19.14 reissue hand-off user-copy goroutine handler window=5 server1@ctl:END_USER_RECOVERY:after
+0735 v6.19.14 reissue hand-off copy goroutine handler window=5 server1@ctl:GET_QUEUE_AFFINITY:before queue=0
+0736 v6.19.14 reissue hand-off user-copy goroutine handler window=5 server1@ctl:GET_QUEUE_AFFINITY:after queue=0
+0737 v6.19.14 reissue hand-off copy goroutine handler window=5 server1@ring-setup:before
+0738 v6.19.14 reissue hand-off user-copy goroutine handler window=5 server1@fetch:before queue=0
+0739 v6.19.14 reissue hand-off user-copy goroutine handler window=5 server1@ctl:GET_QUEUE_AFFINITY:before queue=1
+0740 v6.19.14 reissue hand-off copy goroutine handler window=5 server1@ctl:GET_QUEUE_AFFINITY:after queue=1
+0741 v6.19.14 reissue hand-off user-copy goroutine handler window=5 server1@ring-setup:before nth=2
+0742 v6.19.14 reissue hand-off user-copy goroutine handler window=5 server1@fetch:after queue=1
+0743 v6.19.14 reissue hand-off copy goroutine handler window=5 server1@open:before
+0744 v6.19.14 reissue hand-off user-copy goroutine handler window=5 server1@open:after
+0745 v6.19.14 reissue hand-off copy goroutine handler window=5 server1@deliver
+0746 v6.19.14 reissue hand-off user-copy goroutine handler window=5 server1@reap
+0747 v6.19.14 reissue hand-off copy goroutine handler window=5 server1@commit:before
+0748 v6.19.14 reissue hand-off user-copy goroutine handler window=5 server1@commit:after
+0749 v7.4 reissue hand-off copy goroutine handler window=5 server0@commit:before queue=0
+0750 v7.4 reissue hand-off user-copy goroutine handler window=5 server0@commit:before queue=0
+0751 v7.4 reissue hand-off copy goroutine handler window=5 server0@commit:after queue=0
+0752 v7.4 reissue hand-off user-copy goroutine handler window=5 server0@commit:after queue=0
+0753 v7.4 reissue hand-off copy goroutine handler window=5 server0@commit:before queue=1
+0754 v7.4 reissue hand-off user-copy goroutine handler window=5 server0@commit:before queue=1
+0755 v7.4 reissue hand-off copy goroutine handler window=5 server0@commit:after queue=1
+0756 v7.4 reissue hand-off user-copy goroutine handler window=5 server0@commit:after queue=1
+0757 v7.4 reissue hand-off copy goroutine handler window=5 server0@commit:before queue=0 nth=3
+0758 v7.4 reissue hand-off user-copy goroutine handler window=5 server0@commit:before queue=0 nth=3
+0759 v7.4 reissue hand-off copy goroutine handler window=5 server0@commit:after queue=1 nth=3
+0760 v7.4 reissue hand-off user-copy goroutine handler window=5 server0@commit:after queue=1 nth=3
+0761 v7.4 reissue hand-off copy goroutine handler window=5 server0@ring-close:before
+0762 v7.4 reissue hand-off user-copy goroutine handler window=5 server0@ring-close:before
+0763 v7.4 reissue hand-off copy goroutine handler window=5 server0@ring-close:after
+0764 v7.4 reissue hand-off user-copy goroutine handler window=5 server0@ring-close:after
+0765 v7.4 reissue hand-off copy goroutine handler window=5 server0@ring-close:before nth=2
+0766 v7.4 reissue hand-off user-copy goroutine handler window=5 server0@ring-close:before nth=2
+0767 v7.4 reissue hand-off copy goroutine handler window=5 server0@ring-close:after nth=2
+0768 v7.4 reissue hand-off user-copy goroutine handler window=5 server0@ring-close:after nth=2
+0769 v7.4 reissue hand-off copy goroutine handler window=5 server0@char-close:before
+0770 v7.4 reissue hand-off user-copy goroutine handler window=5 server0@char-close:before
+0771 v7.4 reissue hand-off copy goroutine handler window=5 server0@ctl:QUIESCE_DEV:before
+0772 v7.4 reissue hand-off user-copy goroutine handler window=5 server0@ctl:QUIESCE_DEV:before
+0773 v7.4 reissue hand-off copy goroutine handler window=5 server0@ctl:QUIESCE_DEV:after
+0774 v7.4 reissue hand-off user-copy goroutine handler window=5 server0@ctl:QUIESCE_DEV:after
+0775 v7.4 reissue hand-off copy goroutine handler window=5 server1@ctl:GET_DEV_INFO:before
+0776 v7.4 reissue hand-off user-copy goroutine handler window=5 server1@ctl:GET_DEV_INFO:after
+0777 v7.4 reissue hand-off copy goroutine handler window=5 server1@ctl:GET_PARAMS:before
+0778 v7.4 reissue hand-off user-copy goroutine handler window=5 server1@ctl:GET_PARAMS:after
+0779 v7.4 reissue hand-off copy goroutine handler window=5 server1@ctl:START_USER_RECOVERY:before
+0780 v7.4 reissue hand-off user-copy goroutine handler window=5 server1@ctl:START_USER_RECOVERY:after
+0781 v7.4 reissue hand-off copy goroutine handler window=5 server1@ctl:GET_FEATURES:before
+0782 v7.4 reissue hand-off user-copy goroutine handler window=5 server1@ctl:GET_FEATURES:after
+0783 v7.4 reissue hand-off copy goroutine handler window=5 server1@ctl:END_USER_RECOVERY:before
+0784 v7.4 reissue hand-off user-copy goroutine handler window=5 server1@ctl:END_USER_RECOVERY:after
+0785 v7.4 reissue hand-off copy goroutine handler window=5 server1@ctl:GET_QUEUE_AFFINITY:before queue=0
+0786 v7.4 reissue hand-off user-copy goroutine handler window=5 server1@ctl:GET_QUEUE_AFFINITY:after queue=0
+0787 v7.4 reissue hand-off copy goroutine handler window=5 server1@ring-setup:before
+0788 v7.4 reissue hand-off user-copy goroutine handler window=5 server1@fetch:before queue=0
+0789 v7.4 reissue hand-off copy goroutine handler window=5 server1@fetch:after queue=0
+0790 v7.4 reissue hand-off user-copy goroutine handler window=5 server1@ctl:GET_QUEUE_AFFINITY:before queue=1
+0791 v7.4 reissue hand-off copy goroutine handler window=5 server1@ctl:GET_QUEUE_AFFINITY:after queue=1
+0792 v7.4 reissue hand-off user-copy goroutine handler window=5 server1@ring-setup:before nth=2
+0793 v7.4 reissue hand-off copy goroutine handler window=5 server1@fetch:before queue=1
+0794 v7.4 reissue hand-off user-copy goroutine handler window=5 server1@fetch:after queue=1
+0795 v7.4 reissue hand-off copy goroutine handler window=5 server1@open:before
+0796 v7.4 reissue hand-off user-copy goroutine handler window=5 server1@open:after
+0797 v7.4 reissue hand-off copy goroutine handler window=5 server1@deliver
+0798 v7.4 reissue hand-off user-copy goroutine handler window=5 server1@reap
+0799 v7.4 reissue hand-off copy goroutine handler window=5 server1@commit:before
+0800 v7.4 reissue hand-off user-copy goroutine handler window=5 server1@commit:after
+0801 v6.12 reissue mid-stream copy goroutine handler window=1 write others-held server0@write:torn req=12 server1@ctl:GET_DEV_INFO:before
+0802 v6.12 reissue mid-stream copy goroutine handler window=1 write others-done server0@write:torn req=12 server1@ctl:GET_DEV_INFO:after
+0803 v6.12 reissue mid-stream copy goroutine handler window=1 write others-held server0@write:torn req=12 server1@ctl:GET_PARAMS:before
+0804 v6.12 reissue mid-stream copy goroutine handler window=1 write others-done server0@write:torn req=12 server1@ctl:GET_PARAMS:after
+0805 v6.12 reissue mid-stream copy goroutine handler window=1 write others-held server0@write:torn req=12 server1@ctl:START_USER_RECOVERY:before
+0806 v6.12 reissue mid-stream copy goroutine handler window=1 write others-done server0@write:torn req=12 server1@ctl:START_USER_RECOVERY:after
+0807 v6.12 reissue mid-stream copy goroutine handler window=1 write others-held server0@write:torn req=12 server1@ctl:GET_FEATURES:before
+0808 v6.12 reissue mid-stream copy goroutine handler window=1 write others-done server0@write:torn req=12 server1@ctl:GET_FEATURES:after
+0809 v6.12 reissue mid-stream copy goroutine handler window=1 write others-held server0@write:torn req=12 server1@ctl:END_USER_RECOVERY:before
+0810 v6.12 reissue mid-stream copy goroutine handler window=1 write others-done server0@write:torn req=12 server1@ctl:END_USER_RECOVERY:after
+0811 v6.12 reissue mid-stream copy goroutine handler window=1 write others-held server0@write:torn req=12 server1@ctl:GET_QUEUE_AFFINITY:before queue=0
+0812 v6.12 reissue mid-stream copy goroutine handler window=1 write others-done server0@write:torn req=12 server1@ctl:GET_QUEUE_AFFINITY:after queue=0
+0813 v6.12 reissue mid-stream copy goroutine handler window=1 write others-held server0@write:torn req=12 server1@fetch:after queue=0
+0814 v6.12 reissue mid-stream copy goroutine handler window=1 write others-done server0@write:torn req=12 server1@ctl:GET_QUEUE_AFFINITY:before queue=1
+0815 v6.12 reissue mid-stream copy goroutine handler window=1 write others-held server0@write:torn req=12 server1@ctl:GET_QUEUE_AFFINITY:after queue=1
+0816 v6.12 reissue mid-stream copy goroutine handler window=1 write others-done server0@write:torn req=12 server1@ring-setup:before nth=2
+0817 v6.12 reissue mid-stream copy goroutine handler window=1 write others-held server0@write:torn req=12 server1@fetch:before queue=1
+0818 v6.12 reissue mid-stream copy goroutine handler window=1 write others-done server0@write:torn req=12 server1@fetch:after queue=1
+0819 v6.12 reissue mid-stream copy goroutine handler window=1 write others-held server0@write:torn req=12 server1@open:before
+0820 v6.12 reissue mid-stream copy goroutine handler window=1 write others-done server0@write:torn req=12 server1@open:after
+0821 v6.12 reissue mid-stream copy goroutine handler window=1 write others-held server0@write:torn req=12 server1@deliver
+0822 v6.12 reissue mid-stream copy goroutine handler window=1 write others-done server0@write:torn req=12 server1@reap
+0823 v6.12 reissue mid-stream copy goroutine handler window=1 write others-held server0@write:torn req=12 server1@commit:before
+0824 v6.12 reissue mid-stream copy goroutine handler window=1 write others-done server0@write:torn req=12 server1@commit:after
+0825 v6.12 reissue mid-stream copy goroutine handler window=1 fua others-held server0@fua:before-sync req=8 server1@ctl:GET_DEV_INFO:before
+0826 v6.12 reissue mid-stream copy goroutine handler window=1 fua others-done server0@fua:before-sync req=8 server1@ctl:GET_DEV_INFO:after
+0827 v6.12 reissue mid-stream copy goroutine handler window=1 fua others-held server0@fua:before-sync req=8 server1@ctl:GET_PARAMS:before
+0828 v6.12 reissue mid-stream copy goroutine handler window=1 fua others-done server0@fua:before-sync req=8 server1@ctl:GET_PARAMS:after
+0829 v6.12 reissue mid-stream copy goroutine handler window=1 fua others-held server0@fua:before-sync req=8 server1@ctl:START_USER_RECOVERY:before
+0830 v6.12 reissue mid-stream copy goroutine handler window=1 fua others-done server0@fua:before-sync req=8 server1@ctl:START_USER_RECOVERY:after
+0831 v6.12 reissue mid-stream copy goroutine handler window=1 fua others-held server0@fua:before-sync req=8 server1@ctl:GET_FEATURES:before
+0832 v6.12 reissue mid-stream copy goroutine handler window=1 fua others-done server0@fua:before-sync req=8 server1@ctl:GET_FEATURES:after
+0833 v6.12 reissue mid-stream copy goroutine handler window=1 fua others-held server0@fua:before-sync req=8 server1@ctl:END_USER_RECOVERY:before
+0834 v6.12 reissue mid-stream copy goroutine handler window=1 fua others-done server0@fua:before-sync req=8 server1@ctl:END_USER_RECOVERY:after
+0835 v6.12 reissue mid-stream copy goroutine handler window=1 fua others-held server0@fua:before-sync req=8 server1@ctl:GET_QUEUE_AFFINITY:before queue=0
+0836 v6.12 reissue mid-stream copy goroutine handler window=1 fua others-done server0@fua:before-sync req=8 server1@ctl:GET_QUEUE_AFFINITY:after queue=0
+0837 v6.12 reissue mid-stream copy goroutine handler window=1 fua others-held server0@fua:before-sync req=8 server1@fetch:after queue=0
+0838 v6.12 reissue mid-stream copy goroutine handler window=1 fua others-done server0@fua:before-sync req=8 server1@ctl:GET_QUEUE_AFFINITY:before queue=1
+0839 v6.12 reissue mid-stream copy goroutine handler window=1 fua others-held server0@fua:before-sync req=8 server1@ctl:GET_QUEUE_AFFINITY:after queue=1
+0840 v6.12 reissue mid-stream copy goroutine handler window=1 fua others-done server0@fua:before-sync req=8 server1@ring-setup:before nth=2
+0841 v6.12 reissue mid-stream copy goroutine handler window=1 fua others-held server0@fua:before-sync req=8 server1@fetch:before queue=1
+0842 v6.12 reissue mid-stream copy goroutine handler window=1 fua others-done server0@fua:before-sync req=8 server1@fetch:after queue=1
+0843 v6.12 reissue mid-stream copy goroutine handler window=1 fua others-held server0@fua:before-sync req=8 server1@open:before
+0844 v6.12 reissue mid-stream copy goroutine handler window=1 fua others-done server0@fua:before-sync req=8 server1@open:after
+0845 v6.12 reissue mid-stream copy goroutine handler window=1 fua others-held server0@fua:before-sync req=8 server1@deliver
+0846 v6.12 reissue mid-stream copy goroutine handler window=1 fua others-done server0@fua:before-sync req=8 server1@reap
+0847 v6.12 reissue mid-stream copy goroutine handler window=1 fua others-held server0@fua:before-sync req=8 server1@commit:before
+0848 v6.12 reissue mid-stream copy goroutine handler window=1 fua others-done server0@fua:before-sync req=8 server1@commit:after
+0849 v6.19.14 reissue mid-stream copy goroutine handler window=1 write others-held server0@write:torn req=12 server1@ctl:GET_DEV_INFO:before
+0850 v6.19.14 reissue mid-stream copy goroutine handler window=1 write others-done server0@write:torn req=12 server1@ctl:GET_DEV_INFO:after
+0851 v6.19.14 reissue mid-stream copy goroutine handler window=1 write others-held server0@write:torn req=12 server1@ctl:GET_PARAMS:before
+0852 v6.19.14 reissue mid-stream copy goroutine handler window=1 write others-done server0@write:torn req=12 server1@ctl:GET_PARAMS:after
+0853 v6.19.14 reissue mid-stream copy goroutine handler window=1 write others-held server0@write:torn req=12 server1@ctl:START_USER_RECOVERY:before
+0854 v6.19.14 reissue mid-stream copy goroutine handler window=1 write others-done server0@write:torn req=12 server1@ctl:START_USER_RECOVERY:after
+0855 v6.19.14 reissue mid-stream copy goroutine handler window=1 write others-held server0@write:torn req=12 server1@ctl:GET_FEATURES:before
+0856 v6.19.14 reissue mid-stream copy goroutine handler window=1 write others-done server0@write:torn req=12 server1@ctl:GET_FEATURES:after
+0857 v6.19.14 reissue mid-stream copy goroutine handler window=1 write others-held server0@write:torn req=12 server1@ctl:END_USER_RECOVERY:before
+0858 v6.19.14 reissue mid-stream copy goroutine handler window=1 write others-done server0@write:torn req=12 server1@ctl:END_USER_RECOVERY:after
+0859 v6.19.14 reissue mid-stream copy goroutine handler window=1 write others-held server0@write:torn req=12 server1@ctl:GET_QUEUE_AFFINITY:before queue=0
+0860 v6.19.14 reissue mid-stream copy goroutine handler window=1 write others-done server0@write:torn req=12 server1@ctl:GET_QUEUE_AFFINITY:after queue=0
+0861 v6.19.14 reissue mid-stream copy goroutine handler window=1 write others-held server0@write:torn req=12 server1@ring-setup:before
+0862 v6.19.14 reissue mid-stream copy goroutine handler window=1 write others-done server0@write:torn req=12 server1@fetch:before queue=0
+0863 v6.19.14 reissue mid-stream copy goroutine handler window=1 write others-done server0@write:torn req=12 server1@ctl:GET_QUEUE_AFFINITY:before queue=1
+0864 v6.19.14 reissue mid-stream copy goroutine handler window=1 write others-held server0@write:torn req=12 server1@ctl:GET_QUEUE_AFFINITY:after queue=1
+0865 v6.19.14 reissue mid-stream copy goroutine handler window=1 write others-done server0@write:torn req=12 server1@ring-setup:before nth=2
+0866 v6.19.14 reissue mid-stream copy goroutine handler window=1 write others-done server0@write:torn req=12 server1@fetch:after queue=1
+0867 v6.19.14 reissue mid-stream copy goroutine handler window=1 write others-held server0@write:torn req=12 server1@open:before
+0868 v6.19.14 reissue mid-stream copy goroutine handler window=1 write others-done server0@write:torn req=12 server1@open:after
+0869 v6.19.14 reissue mid-stream copy goroutine handler window=1 write others-held server0@write:torn req=12 server1@deliver
+0870 v6.19.14 reissue mid-stream copy goroutine handler window=1 write others-done server0@write:torn req=12 server1@reap
+0871 v6.19.14 reissue mid-stream copy goroutine handler window=1 write others-held server0@write:torn req=12 server1@commit:before
+0872 v6.19.14 reissue mid-stream copy goroutine handler window=1 write others-done server0@write:torn req=12 server1@commit:after
+0873 v6.19.14 reissue mid-stream copy goroutine handler window=1 fua others-held server0@fua:before-sync req=8 server1@ctl:GET_DEV_INFO:before
+0874 v6.19.14 reissue mid-stream copy goroutine handler window=1 fua others-done server0@fua:before-sync req=8 server1@ctl:GET_DEV_INFO:after
+0875 v6.19.14 reissue mid-stream copy goroutine handler window=1 fua others-held server0@fua:before-sync req=8 server1@ctl:GET_PARAMS:before
+0876 v6.19.14 reissue mid-stream copy goroutine handler window=1 fua others-done server0@fua:before-sync req=8 server1@ctl:GET_PARAMS:after
+0877 v6.19.14 reissue mid-stream copy goroutine handler window=1 fua others-held server0@fua:before-sync req=8 server1@ctl:START_USER_RECOVERY:before
+0878 v6.19.14 reissue mid-stream copy goroutine handler window=1 fua others-done server0@fua:before-sync req=8 server1@ctl:START_USER_RECOVERY:after
+0879 v6.19.14 reissue mid-stream copy goroutine handler window=1 fua others-held server0@fua:before-sync req=8 server1@ctl:GET_FEATURES:before
+0880 v6.19.14 reissue mid-stream copy goroutine handler window=1 fua others-done server0@fua:before-sync req=8 server1@ctl:GET_FEATURES:after
+0881 v6.19.14 reissue mid-stream copy goroutine handler window=1 fua others-held server0@fua:before-sync req=8 server1@ctl:END_USER_RECOVERY:before
+0882 v6.19.14 reissue mid-stream copy goroutine handler window=1 fua others-done server0@fua:before-sync req=8 server1@ctl:END_USER_RECOVERY:after
+0883 v6.19.14 reissue mid-stream copy goroutine handler window=1 fua others-held server0@fua:before-sync req=8 server1@ctl:GET_QUEUE_AFFINITY:before queue=0
+0884 v6.19.14 reissue mid-stream copy goroutine handler window=1 fua others-done server0@fua:before-sync req=8 server1@ctl:GET_QUEUE_AFFINITY:after queue=0
+0885 v6.19.14 reissue mid-stream copy goroutine handler window=1 fua others-held server0@fua:before-sync req=8 server1@ring-setup:before
+0886 v6.19.14 reissue mid-stream copy goroutine handler window=1 fua others-done server0@fua:before-sync req=8 server1@fetch:before queue=0
+0887 v6.19.14 reissue mid-stream copy goroutine handler window=1 fua others-done server0@fua:before-sync req=8 server1@ctl:GET_QUEUE_AFFINITY:before queue=1
+0888 v6.19.14 reissue mid-stream copy goroutine handler window=1 fua others-held server0@fua:before-sync req=8 server1@ctl:GET_QUEUE_AFFINITY:after queue=1
+0889 v6.19.14 reissue mid-stream copy goroutine handler window=1 fua others-done server0@fua:before-sync req=8 server1@ring-setup:before nth=2
+0890 v6.19.14 reissue mid-stream copy goroutine handler window=1 fua others-done server0@fua:before-sync req=8 server1@fetch:after queue=1
+0891 v6.19.14 reissue mid-stream copy goroutine handler window=1 fua others-held server0@fua:before-sync req=8 server1@open:before
+0892 v6.19.14 reissue mid-stream copy goroutine handler window=1 fua others-done server0@fua:before-sync req=8 server1@open:after
+0893 v6.19.14 reissue mid-stream copy goroutine handler window=1 fua others-held server0@fua:before-sync req=8 server1@deliver
+0894 v6.19.14 reissue mid-stream copy goroutine handler window=1 fua others-done server0@fua:before-sync req=8 server1@reap
+0895 v6.19.14 reissue mid-stream copy goroutine handler window=1 fua others-held server0@fua:before-sync req=8 server1@commit:before
+0896 v6.19.14 reissue mid-stream copy goroutine handler window=1 fua others-done server0@fua:before-sync req=8 server1@commit:after
+0897 v7.4 reissue mid-stream copy goroutine handler window=1 write others-held server0@write:torn req=12 server1@ctl:GET_DEV_INFO:before
+0898 v7.4 reissue mid-stream copy goroutine handler window=1 write others-done server0@write:torn req=12 server1@ctl:GET_DEV_INFO:after
+0899 v7.4 reissue mid-stream copy goroutine handler window=1 write others-held server0@write:torn req=12 server1@ctl:GET_PARAMS:before
+0900 v7.4 reissue mid-stream copy goroutine handler window=1 write others-done server0@write:torn req=12 server1@ctl:GET_PARAMS:after
+0901 v7.4 reissue mid-stream copy goroutine handler window=1 write others-held server0@write:torn req=12 server1@ctl:START_USER_RECOVERY:before
+0902 v7.4 reissue mid-stream copy goroutine handler window=1 write others-done server0@write:torn req=12 server1@ctl:START_USER_RECOVERY:after
+0903 v7.4 reissue mid-stream copy goroutine handler window=1 write others-held server0@write:torn req=12 server1@ctl:GET_FEATURES:before
+0904 v7.4 reissue mid-stream copy goroutine handler window=1 write others-done server0@write:torn req=12 server1@ctl:GET_FEATURES:after
+0905 v7.4 reissue mid-stream copy goroutine handler window=1 write others-held server0@write:torn req=12 server1@ctl:END_USER_RECOVERY:before
+0906 v7.4 reissue mid-stream copy goroutine handler window=1 write others-done server0@write:torn req=12 server1@ctl:END_USER_RECOVERY:after
+0907 v7.4 reissue mid-stream copy goroutine handler window=1 write others-held server0@write:torn req=12 server1@ctl:GET_QUEUE_AFFINITY:before queue=0
+0908 v7.4 reissue mid-stream copy goroutine handler window=1 write others-done server0@write:torn req=12 server1@ctl:GET_QUEUE_AFFINITY:after queue=0
+0909 v7.4 reissue mid-stream copy goroutine handler window=1 write others-held server0@write:torn req=12 server1@ring-setup:before
+0910 v7.4 reissue mid-stream copy goroutine handler window=1 write others-done server0@write:torn req=12 server1@fetch:before queue=0
+0911 v7.4 reissue mid-stream copy goroutine handler window=1 write others-held server0@write:torn req=12 server1@fetch:after queue=0
+0912 v7.4 reissue mid-stream copy goroutine handler window=1 write others-done server0@write:torn req=12 server1@ctl:GET_QUEUE_AFFINITY:before queue=1
+0913 v7.4 reissue mid-stream copy goroutine handler window=1 write others-held server0@write:torn req=12 server1@ctl:GET_QUEUE_AFFINITY:after queue=1
+0914 v7.4 reissue mid-stream copy goroutine handler window=1 write others-done server0@write:torn req=12 server1@ring-setup:before nth=2
+0915 v7.4 reissue mid-stream copy goroutine handler window=1 write others-held server0@write:torn req=12 server1@fetch:before queue=1
+0916 v7.4 reissue mid-stream copy goroutine handler window=1 write others-done server0@write:torn req=12 server1@fetch:after queue=1
+0917 v7.4 reissue mid-stream copy goroutine handler window=1 write others-held server0@write:torn req=12 server1@open:before
+0918 v7.4 reissue mid-stream copy goroutine handler window=1 write others-done server0@write:torn req=12 server1@open:after
+0919 v7.4 reissue mid-stream copy goroutine handler window=1 write others-held server0@write:torn req=12 server1@deliver
+0920 v7.4 reissue mid-stream copy goroutine handler window=1 write others-done server0@write:torn req=12 server1@reap
+0921 v7.4 reissue mid-stream copy goroutine handler window=1 write others-held server0@write:torn req=12 server1@commit:before
+0922 v7.4 reissue mid-stream copy goroutine handler window=1 write others-done server0@write:torn req=12 server1@commit:after
+0923 v7.4 reissue mid-stream copy goroutine handler window=1 fua others-held server0@fua:before-sync req=8 server1@ctl:GET_DEV_INFO:before
+0924 v7.4 reissue mid-stream copy goroutine handler window=1 fua others-done server0@fua:before-sync req=8 server1@ctl:GET_DEV_INFO:after
+0925 v7.4 reissue mid-stream copy goroutine handler window=1 fua others-held server0@fua:before-sync req=8 server1@ctl:GET_PARAMS:before
+0926 v7.4 reissue mid-stream copy goroutine handler window=1 fua others-done server0@fua:before-sync req=8 server1@ctl:GET_PARAMS:after
+0927 v7.4 reissue mid-stream copy goroutine handler window=1 fua others-held server0@fua:before-sync req=8 server1@ctl:START_USER_RECOVERY:before
+0928 v7.4 reissue mid-stream copy goroutine handler window=1 fua others-done server0@fua:before-sync req=8 server1@ctl:START_USER_RECOVERY:after
+0929 v7.4 reissue mid-stream copy goroutine handler window=1 fua others-held server0@fua:before-sync req=8 server1@ctl:GET_FEATURES:before
+0930 v7.4 reissue mid-stream copy goroutine handler window=1 fua others-done server0@fua:before-sync req=8 server1@ctl:GET_FEATURES:after
+0931 v7.4 reissue mid-stream copy goroutine handler window=1 fua others-held server0@fua:before-sync req=8 server1@ctl:END_USER_RECOVERY:before
+0932 v7.4 reissue mid-stream copy goroutine handler window=1 fua others-done server0@fua:before-sync req=8 server1@ctl:END_USER_RECOVERY:after
+0933 v7.4 reissue mid-stream copy goroutine handler window=1 fua others-held server0@fua:before-sync req=8 server1@ctl:GET_QUEUE_AFFINITY:before queue=0
+0934 v7.4 reissue mid-stream copy goroutine handler window=1 fua others-done server0@fua:before-sync req=8 server1@ctl:GET_QUEUE_AFFINITY:after queue=0
+0935 v7.4 reissue mid-stream copy goroutine handler window=1 fua others-held server0@fua:before-sync req=8 server1@ring-setup:before
+0936 v7.4 reissue mid-stream copy goroutine handler window=1 fua others-done server0@fua:before-sync req=8 server1@fetch:before queue=0
+0937 v7.4 reissue mid-stream copy goroutine handler window=1 fua others-held server0@fua:before-sync req=8 server1@fetch:after queue=0
+0938 v7.4 reissue mid-stream copy goroutine handler window=1 fua others-done server0@fua:before-sync req=8 server1@ctl:GET_QUEUE_AFFINITY:before queue=1
+0939 v7.4 reissue mid-stream copy goroutine handler window=1 fua others-held server0@fua:before-sync req=8 server1@ctl:GET_QUEUE_AFFINITY:after queue=1
+0940 v7.4 reissue mid-stream copy goroutine handler window=1 fua others-done server0@fua:before-sync req=8 server1@ring-setup:before nth=2
+0941 v7.4 reissue mid-stream copy goroutine handler window=1 fua others-held server0@fua:before-sync req=8 server1@fetch:before queue=1
+0942 v7.4 reissue mid-stream copy goroutine handler window=1 fua others-done server0@fua:before-sync req=8 server1@fetch:after queue=1
+0943 v7.4 reissue mid-stream copy goroutine handler window=1 fua others-held server0@fua:before-sync req=8 server1@open:before
+0944 v7.4 reissue mid-stream copy goroutine handler window=1 fua others-done server0@fua:before-sync req=8 server1@open:after
+0945 v7.4 reissue mid-stream copy goroutine handler window=1 fua others-held server0@fua:before-sync req=8 server1@deliver
+0946 v7.4 reissue mid-stream copy goroutine handler window=1 fua others-done server0@fua:before-sync req=8 server1@reap
+0947 v7.4 reissue mid-stream copy goroutine handler window=1 fua others-held server0@fua:before-sync req=8 server1@commit:before
+0948 v7.4 reissue mid-stream copy goroutine handler window=1 fua others-done server0@fua:before-sync req=8 server1@commit:after
+0949 v6.12 reissue final-stop copy goroutine handler window=-1 server0@ctl:STOP_DEV:before
+0950 v6.12 reissue final-stop copy goroutine handler window=-1 server0@ctl:STOP_DEV:after
+0951 v6.12 reissue final-stop copy goroutine handler window=-1 server0@reap
+0952 v6.12 reissue final-stop copy goroutine handler window=-1 server0@ring-close:before
+0953 v6.12 reissue final-stop copy goroutine handler window=-1 server0@ring-close:after
+0954 v6.12 reissue final-stop copy goroutine handler window=-1 server0@ring-close:before nth=2
+0955 v6.12 reissue final-stop copy goroutine handler window=-1 server0@ring-close:after nth=2
+0956 v6.12 reissue final-stop copy goroutine handler window=-1 server0@char-close:before
+0957 v6.12 reissue final-stop copy goroutine handler window=-1 server0@ctl:DEL_DEV:before
+0958 v6.12 reissue final-stop copy goroutine handler window=-1 server0@ctl:DEL_DEV:after
+0959 v6.19.14 reissue final-stop copy goroutine handler window=-1 server0@ctl:STOP_DEV:before
+0960 v6.19.14 reissue final-stop copy goroutine handler window=-1 server0@ctl:STOP_DEV:after
+0961 v6.19.14 reissue final-stop copy goroutine handler window=-1 server0@reap
+0962 v6.19.14 reissue final-stop copy goroutine handler window=-1 server0@ring-close:before
+0963 v6.19.14 reissue final-stop copy goroutine handler window=-1 server0@ring-close:after
+0964 v6.19.14 reissue final-stop copy goroutine handler window=-1 server0@ring-close:before nth=2
+0965 v6.19.14 reissue final-stop copy goroutine handler window=-1 server0@ring-close:after nth=2
+0966 v6.19.14 reissue final-stop copy goroutine handler window=-1 server0@char-close:before
+0967 v6.19.14 reissue final-stop copy goroutine handler window=-1 server0@ctl:DEL_DEV:before
+0968 v6.19.14 reissue final-stop copy goroutine handler window=-1 server0@ctl:DEL_DEV:after
+0969 v7.4 reissue final-stop copy goroutine handler window=-1 server0@ctl:STOP_DEV:before
+0970 v7.4 reissue final-stop copy goroutine handler window=-1 server0@ctl:STOP_DEV:after
+0971 v7.4 reissue final-stop copy goroutine handler window=-1 server0@reap
+0972 v7.4 reissue final-stop copy goroutine handler window=-1 server0@ring-close:before
+0973 v7.4 reissue final-stop copy goroutine handler window=-1 server0@ring-close:after
+0974 v7.4 reissue final-stop copy goroutine handler window=-1 server0@ring-close:before nth=2
+0975 v7.4 reissue final-stop copy goroutine handler window=-1 server0@ring-close:after nth=2
+0976 v7.4 reissue final-stop copy goroutine handler window=-1 server0@char-close:before
+0977 v7.4 reissue final-stop copy goroutine handler window=-1 server0@ctl:DEL_DEV:before
+0978 v7.4 reissue final-stop copy goroutine handler window=-1 server0@ctl:DEL_DEV:after
+0979 v6.19.14 queue hand-off copy goroutine handler window=5 server0@commit:before queue=0
+0980 v6.19.14 queue hand-off copy goroutine handler window=5 server0@commit:after queue=0
+0981 v6.19.14 queue hand-off copy goroutine handler window=5 server0@commit:before queue=1
+0982 v6.19.14 queue hand-off copy goroutine handler window=5 server0@commit:after queue=1
+0983 v6.19.14 queue hand-off copy goroutine handler window=5 server0@commit:before queue=0 nth=3
+0984 v6.19.14 queue hand-off copy goroutine handler window=5 server0@commit:after queue=1 nth=3
+0985 v6.19.14 queue hand-off copy goroutine handler window=5 server0@ring-close:before
+0986 v6.19.14 queue hand-off copy goroutine handler window=5 server0@ring-close:after
+0987 v6.19.14 queue hand-off copy goroutine handler window=5 server0@ring-close:before nth=2
+0988 v6.19.14 queue hand-off copy goroutine handler window=5 server0@ring-close:after nth=2
+0989 v6.19.14 queue hand-off copy goroutine handler window=5 server0@char-close:before
+0990 v6.19.14 queue hand-off copy goroutine handler window=5 server0@ctl:QUIESCE_DEV:before
+0991 v6.19.14 queue hand-off copy goroutine handler window=5 server0@ctl:QUIESCE_DEV:after
+0992 v6.19.14 queue hand-off copy goroutine handler window=5 server1@ctl:GET_DEV_INFO:before
+0993 v6.19.14 queue hand-off copy goroutine handler window=5 server1@ctl:GET_DEV_INFO:after
+0994 v6.19.14 queue hand-off copy goroutine handler window=5 server1@ctl:GET_PARAMS:before
+0995 v6.19.14 queue hand-off copy goroutine handler window=5 server1@ctl:GET_PARAMS:after
+0996 v6.19.14 queue hand-off copy goroutine handler window=5 server1@ctl:START_USER_RECOVERY:before
+0997 v6.19.14 queue hand-off copy goroutine handler window=5 server1@ctl:START_USER_RECOVERY:after
+0998 v6.19.14 queue hand-off copy goroutine handler window=5 server1@ctl:GET_FEATURES:before
+0999 v6.19.14 queue hand-off copy goroutine handler window=5 server1@ctl:GET_FEATURES:after
+1000 v6.19.14 queue hand-off copy goroutine handler window=5 server1@ctl:END_USER_RECOVERY:before
+1001 v6.19.14 queue hand-off copy goroutine handler window=5 server1@ctl:END_USER_RECOVERY:after
+1002 v6.19.14 fail-io hand-off copy goroutine handler window=5 server0@commit:before queue=0
+1003 v6.19.14 fail-io hand-off copy goroutine handler window=5 server0@commit:after queue=0
+1004 v6.19.14 fail-io hand-off copy goroutine handler window=5 server0@commit:before queue=1
+1005 v6.19.14 fail-io hand-off copy goroutine handler window=5 server0@commit:after queue=1
+1006 v6.19.14 fail-io hand-off copy goroutine handler window=5 server0@commit:before queue=0 nth=3
+1007 v6.19.14 fail-io hand-off copy goroutine handler window=5 server0@commit:after queue=1 nth=3
+1008 v6.19.14 fail-io hand-off copy goroutine handler window=5 server0@ring-close:before
+1009 v6.19.14 fail-io hand-off copy goroutine handler window=5 server0@ring-close:after
+1010 v6.19.14 fail-io hand-off copy goroutine handler window=5 server0@ring-close:before nth=2
+1011 v6.19.14 fail-io hand-off copy goroutine handler window=5 server0@ring-close:after nth=2
+1012 v6.19.14 fail-io hand-off copy goroutine handler window=5 server0@char-close:before
+1013 v6.19.14 fail-io hand-off copy goroutine handler window=5 server0@ctl:QUIESCE_DEV:before
+1014 v6.19.14 fail-io hand-off copy goroutine handler window=5 server0@ctl:QUIESCE_DEV:after
+1015 v6.19.14 fail-io hand-off copy goroutine handler window=5 server1@ctl:GET_DEV_INFO:before
+1016 v6.19.14 fail-io hand-off copy goroutine handler window=5 server1@ctl:GET_DEV_INFO:after
+1017 v6.19.14 fail-io hand-off copy goroutine handler window=5 server1@ctl:GET_PARAMS:before
+1018 v6.19.14 fail-io hand-off copy goroutine handler window=5 server1@ctl:GET_PARAMS:after
+1019 v6.19.14 fail-io hand-off copy goroutine handler window=5 server1@ctl:START_USER_RECOVERY:before
+1020 v6.19.14 fail-io hand-off copy goroutine handler window=5 server1@ctl:START_USER_RECOVERY:after
+1021 v6.19.14 fail-io hand-off copy goroutine handler window=5 server1@ctl:GET_FEATURES:before
+1022 v6.19.14 fail-io hand-off copy goroutine handler window=5 server1@ctl:GET_FEATURES:after
+1023 v6.19.14 fail-io hand-off copy goroutine handler window=5 server1@ctl:END_USER_RECOVERY:before
+1024 v6.19.14 fail-io hand-off copy goroutine handler window=5 server1@ctl:END_USER_RECOVERY:after
+1025 v7.4 queue hand-off copy goroutine handler window=5 server0@commit:before queue=0
+1026 v7.4 queue hand-off copy goroutine handler window=5 server0@commit:after queue=0
+1027 v7.4 queue hand-off copy goroutine handler window=5 server0@commit:before queue=1
+1028 v7.4 queue hand-off copy goroutine handler window=5 server0@commit:after queue=1
+1029 v7.4 queue hand-off copy goroutine handler window=5 server0@commit:before queue=0 nth=3
+1030 v7.4 queue hand-off copy goroutine handler window=5 server0@commit:after queue=1 nth=3
+1031 v7.4 queue hand-off copy goroutine handler window=5 server0@ring-close:before
+1032 v7.4 queue hand-off copy goroutine handler window=5 server0@ring-close:after
+1033 v7.4 queue hand-off copy goroutine handler window=5 server0@ring-close:before nth=2
+1034 v7.4 queue hand-off copy goroutine handler window=5 server0@ring-close:after nth=2
+1035 v7.4 queue hand-off copy goroutine handler window=5 server0@char-close:before
+1036 v7.4 queue hand-off copy goroutine handler window=5 server0@ctl:QUIESCE_DEV:before
+1037 v7.4 queue hand-off copy goroutine handler window=5 server0@ctl:QUIESCE_DEV:after
+1038 v7.4 queue hand-off copy goroutine handler window=5 server1@ctl:GET_DEV_INFO:before
+1039 v7.4 queue hand-off copy goroutine handler window=5 server1@ctl:GET_DEV_INFO:after
+1040 v7.4 queue hand-off copy goroutine handler window=5 server1@ctl:GET_PARAMS:before
+1041 v7.4 queue hand-off copy goroutine handler window=5 server1@ctl:GET_PARAMS:after
+1042 v7.4 queue hand-off copy goroutine handler window=5 server1@ctl:START_USER_RECOVERY:before
+1043 v7.4 queue hand-off copy goroutine handler window=5 server1@ctl:START_USER_RECOVERY:after
+1044 v7.4 queue hand-off copy goroutine handler window=5 server1@ctl:GET_FEATURES:before
+1045 v7.4 queue hand-off copy goroutine handler window=5 server1@ctl:GET_FEATURES:after
+1046 v7.4 queue hand-off copy goroutine handler window=5 server1@ctl:END_USER_RECOVERY:before
+1047 v7.4 queue hand-off copy goroutine handler window=5 server1@ctl:END_USER_RECOVERY:after
+1048 v7.4 fail-io hand-off copy goroutine handler window=5 server0@commit:before queue=0
+1049 v7.4 fail-io hand-off copy goroutine handler window=5 server0@commit:after queue=0
+1050 v7.4 fail-io hand-off copy goroutine handler window=5 server0@commit:before queue=1
+1051 v7.4 fail-io hand-off copy goroutine handler window=5 server0@commit:after queue=1
+1052 v7.4 fail-io hand-off copy goroutine handler window=5 server0@commit:before queue=0 nth=3
+1053 v7.4 fail-io hand-off copy goroutine handler window=5 server0@commit:after queue=1 nth=3
+1054 v7.4 fail-io hand-off copy goroutine handler window=5 server0@ring-close:before
+1055 v7.4 fail-io hand-off copy goroutine handler window=5 server0@ring-close:after
+1056 v7.4 fail-io hand-off copy goroutine handler window=5 server0@ring-close:before nth=2
+1057 v7.4 fail-io hand-off copy goroutine handler window=5 server0@ring-close:after nth=2
+1058 v7.4 fail-io hand-off copy goroutine handler window=5 server0@char-close:before
+1059 v7.4 fail-io hand-off copy goroutine handler window=5 server0@ctl:QUIESCE_DEV:before
+1060 v7.4 fail-io hand-off copy goroutine handler window=5 server0@ctl:QUIESCE_DEV:after
+1061 v7.4 fail-io hand-off copy goroutine handler window=5 server1@ctl:GET_DEV_INFO:before
+1062 v7.4 fail-io hand-off copy goroutine handler window=5 server1@ctl:GET_DEV_INFO:after
+1063 v7.4 fail-io hand-off copy goroutine handler window=5 server1@ctl:GET_PARAMS:before
+1064 v7.4 fail-io hand-off copy goroutine handler window=5 server1@ctl:GET_PARAMS:after
+1065 v7.4 fail-io hand-off copy goroutine handler window=5 server1@ctl:START_USER_RECOVERY:before
+1066 v7.4 fail-io hand-off copy goroutine handler window=5 server1@ctl:START_USER_RECOVERY:after
+1067 v7.4 fail-io hand-off copy goroutine handler window=5 server1@ctl:GET_FEATURES:before
+1068 v7.4 fail-io hand-off copy goroutine handler window=5 server1@ctl:GET_FEATURES:after
+1069 v7.4 fail-io hand-off copy goroutine handler window=5 server1@ctl:END_USER_RECOVERY:before
+1070 v7.4 fail-io hand-off copy goroutine handler window=5 server1@ctl:END_USER_RECOVERY:after
+1071 v6.12 reissue mid-stream copy goroutine handler window=1 write others-done server0@deliver req=12 need-get-data
+1072 v6.12 reissue mid-stream copy goroutine handler window=1 write others-held server0@deliver req=12 need-get-data
+1073 v6.12 reissue mid-stream copy goroutine handler window=1 write others-done server0@reap req=12 need-get-data
+1074 v6.12 reissue mid-stream copy goroutine handler window=1 write others-held server0@reap req=12 need-get-data
+1075 v6.12 reissue mid-stream copy goroutine handler window=1 write others-done server0@get-data:before req=12 need-get-data
+1076 v6.12 reissue mid-stream copy goroutine handler window=1 write others-held server0@get-data:before req=12 need-get-data
+1077 v6.12 reissue mid-stream copy goroutine handler window=1 write others-done server0@get-data:after req=12 need-get-data
+1078 v6.12 reissue mid-stream copy goroutine handler window=1 write others-held server0@get-data:after req=12 need-get-data
+1079 v6.12 reissue mid-stream copy goroutine handler window=1 write others-done server0@deliver req=12 nth=2 need-get-data
+1080 v6.12 reissue mid-stream copy goroutine handler window=1 write others-held server0@deliver req=12 nth=2 need-get-data
+1081 v6.12 reissue mid-stream copy goroutine handler window=1 write others-done server0@reap req=12 nth=2 need-get-data
+1082 v6.12 reissue mid-stream copy goroutine handler window=1 write others-held server0@reap req=12 nth=2 need-get-data
+1083 v6.12 reissue mid-stream copy goroutine handler window=1 write others-done server0@write:torn req=12 need-get-data
+1084 v6.12 reissue mid-stream copy goroutine handler window=1 write others-held server0@write:torn req=12 need-get-data
+1085 v6.12 reissue mid-stream copy goroutine handler window=1 write others-done server0@commit:before req=12 need-get-data
+1086 v6.12 reissue mid-stream copy goroutine handler window=1 write others-held server0@commit:before req=12 need-get-data
+1087 v6.12 reissue mid-stream copy goroutine handler window=1 fua others-done server0@deliver req=8 need-get-data
+1088 v6.12 reissue mid-stream copy goroutine handler window=1 fua others-held server0@deliver req=8 need-get-data
+1089 v6.12 reissue mid-stream copy goroutine handler window=1 fua others-done server0@reap req=8 need-get-data
+1090 v6.12 reissue mid-stream copy goroutine handler window=1 fua others-held server0@reap req=8 need-get-data
+1091 v6.12 reissue mid-stream copy goroutine handler window=1 fua others-done server0@get-data:before req=8 need-get-data
+1092 v6.12 reissue mid-stream copy goroutine handler window=1 fua others-held server0@get-data:before req=8 need-get-data
+1093 v6.12 reissue mid-stream copy goroutine handler window=1 fua others-done server0@get-data:after req=8 need-get-data
+1094 v6.12 reissue mid-stream copy goroutine handler window=1 fua others-held server0@get-data:after req=8 need-get-data
+1095 v6.12 reissue mid-stream copy goroutine handler window=1 fua others-done server0@deliver req=8 nth=2 need-get-data
+1096 v6.12 reissue mid-stream copy goroutine handler window=1 fua others-held server0@deliver req=8 nth=2 need-get-data
+1097 v6.12 reissue mid-stream copy goroutine handler window=1 fua others-done server0@reap req=8 nth=2 need-get-data
+1098 v6.12 reissue mid-stream copy goroutine handler window=1 fua others-held server0@reap req=8 nth=2 need-get-data
+1099 v6.12 reissue mid-stream copy goroutine handler window=1 fua others-done server0@write:torn req=8 need-get-data
+1100 v6.12 reissue mid-stream copy goroutine handler window=1 fua others-held server0@write:torn req=8 need-get-data
+1101 v6.12 reissue mid-stream copy goroutine handler window=1 fua others-done server0@commit:before req=8 need-get-data
+1102 v6.12 reissue mid-stream copy goroutine handler window=1 fua others-held server0@commit:before req=8 need-get-data
+1103 v6.19.14 reissue mid-stream copy goroutine handler window=1 write others-done server0@deliver req=12 need-get-data
+1104 v6.19.14 reissue mid-stream copy goroutine handler window=1 write others-held server0@deliver req=12 need-get-data
+1105 v6.19.14 reissue mid-stream copy goroutine handler window=1 write others-done server0@reap req=12 need-get-data
+1106 v6.19.14 reissue mid-stream copy goroutine handler window=1 write others-held server0@reap req=12 need-get-data
+1107 v6.19.14 reissue mid-stream copy goroutine handler window=1 write others-done server0@get-data:before req=12 need-get-data
+1108 v6.19.14 reissue mid-stream copy goroutine handler window=1 write others-held server0@get-data:before req=12 need-get-data
+1109 v6.19.14 reissue mid-stream copy goroutine handler window=1 write others-done server0@get-data:after req=12 need-get-data
+1110 v6.19.14 reissue mid-stream copy goroutine handler window=1 write others-held server0@get-data:after req=12 need-get-data
+1111 v6.19.14 reissue mid-stream copy goroutine handler window=1 write others-done server0@deliver req=12 nth=2 need-get-data
+1112 v6.19.14 reissue mid-stream copy goroutine handler window=1 write others-held server0@deliver req=12 nth=2 need-get-data
+1113 v6.19.14 reissue mid-stream copy goroutine handler window=1 write others-done server0@reap req=12 nth=2 need-get-data
+1114 v6.19.14 reissue mid-stream copy goroutine handler window=1 write others-held server0@reap req=12 nth=2 need-get-data
+1115 v6.19.14 reissue mid-stream copy goroutine handler window=1 write others-done server0@write:torn req=12 need-get-data
+1116 v6.19.14 reissue mid-stream copy goroutine handler window=1 write others-held server0@write:torn req=12 need-get-data
+1117 v6.19.14 reissue mid-stream copy goroutine handler window=1 write others-done server0@commit:before req=12 need-get-data
+1118 v6.19.14 reissue mid-stream copy goroutine handler window=1 write others-held server0@commit:before req=12 need-get-data
+1119 v6.19.14 reissue mid-stream copy goroutine handler window=1 fua others-done server0@deliver req=8 need-get-data
+1120 v6.19.14 reissue mid-stream copy goroutine handler window=1 fua others-held server0@deliver req=8 need-get-data
+1121 v6.19.14 reissue mid-stream copy goroutine handler window=1 fua others-done server0@reap req=8 need-get-data
+1122 v6.19.14 reissue mid-stream copy goroutine handler window=1 fua others-held server0@reap req=8 need-get-data
+1123 v6.19.14 reissue mid-stream copy goroutine handler window=1 fua others-done server0@get-data:before req=8 need-get-data
+1124 v6.19.14 reissue mid-stream copy goroutine handler window=1 fua others-held server0@get-data:before req=8 need-get-data
+1125 v6.19.14 reissue mid-stream copy goroutine handler window=1 fua others-done server0@get-data:after req=8 need-get-data
+1126 v6.19.14 reissue mid-stream copy goroutine handler window=1 fua others-held server0@get-data:after req=8 need-get-data
+1127 v6.19.14 reissue mid-stream copy goroutine handler window=1 fua others-done server0@deliver req=8 nth=2 need-get-data
+1128 v6.19.14 reissue mid-stream copy goroutine handler window=1 fua others-held server0@deliver req=8 nth=2 need-get-data
+1129 v6.19.14 reissue mid-stream copy goroutine handler window=1 fua others-done server0@reap req=8 nth=2 need-get-data
+1130 v6.19.14 reissue mid-stream copy goroutine handler window=1 fua others-held server0@reap req=8 nth=2 need-get-data
+1131 v6.19.14 reissue mid-stream copy goroutine handler window=1 fua others-done server0@write:torn req=8 need-get-data
+1132 v6.19.14 reissue mid-stream copy goroutine handler window=1 fua others-held server0@write:torn req=8 need-get-data
+1133 v6.19.14 reissue mid-stream copy goroutine handler window=1 fua others-done server0@commit:before req=8 need-get-data
+1134 v6.19.14 reissue mid-stream copy goroutine handler window=1 fua others-held server0@commit:before req=8 need-get-data
+1135 v7.4 reissue mid-stream copy goroutine handler window=1 write others-done server0@deliver req=12 need-get-data
+1136 v7.4 reissue mid-stream copy goroutine handler window=1 write others-held server0@deliver req=12 need-get-data
+1137 v7.4 reissue mid-stream copy goroutine handler window=1 write others-done server0@reap req=12 need-get-data
+1138 v7.4 reissue mid-stream copy goroutine handler window=1 write others-held server0@reap req=12 need-get-data
+1139 v7.4 reissue mid-stream copy goroutine handler window=1 write others-done server0@get-data:before req=12 need-get-data
+1140 v7.4 reissue mid-stream copy goroutine handler window=1 write others-held server0@get-data:before req=12 need-get-data
+1141 v7.4 reissue mid-stream copy goroutine handler window=1 write others-done server0@get-data:after req=12 need-get-data
+1142 v7.4 reissue mid-stream copy goroutine handler window=1 write others-held server0@get-data:after req=12 need-get-data
+1143 v7.4 reissue mid-stream copy goroutine handler window=1 write others-done server0@deliver req=12 nth=2 need-get-data
+1144 v7.4 reissue mid-stream copy goroutine handler window=1 write others-held server0@deliver req=12 nth=2 need-get-data
+1145 v7.4 reissue mid-stream copy goroutine handler window=1 write others-done server0@reap req=12 nth=2 need-get-data
+1146 v7.4 reissue mid-stream copy goroutine handler window=1 write others-held server0@reap req=12 nth=2 need-get-data
+1147 v7.4 reissue mid-stream copy goroutine handler window=1 write others-done server0@write:torn req=12 need-get-data
+1148 v7.4 reissue mid-stream copy goroutine handler window=1 write others-held server0@write:torn req=12 need-get-data
+1149 v7.4 reissue mid-stream copy goroutine handler window=1 write others-done server0@commit:before req=12 need-get-data
+1150 v7.4 reissue mid-stream copy goroutine handler window=1 write others-held server0@commit:before req=12 need-get-data
+1151 v7.4 reissue mid-stream copy goroutine handler window=1 fua others-done server0@deliver req=8 need-get-data
+1152 v7.4 reissue mid-stream copy goroutine handler window=1 fua others-held server0@deliver req=8 need-get-data
+1153 v7.4 reissue mid-stream copy goroutine handler window=1 fua others-done server0@reap req=8 need-get-data
+1154 v7.4 reissue mid-stream copy goroutine handler window=1 fua others-held server0@reap req=8 need-get-data
+1155 v7.4 reissue mid-stream copy goroutine handler window=1 fua others-done server0@get-data:before req=8 need-get-data
+1156 v7.4 reissue mid-stream copy goroutine handler window=1 fua others-held server0@get-data:before req=8 need-get-data
+1157 v7.4 reissue mid-stream copy goroutine handler window=1 fua others-done server0@get-data:after req=8 need-get-data
+1158 v7.4 reissue mid-stream copy goroutine handler window=1 fua others-held server0@get-data:after req=8 need-get-data
+1159 v7.4 reissue mid-stream copy goroutine handler window=1 fua others-done server0@deliver req=8 nth=2 need-get-data
+1160 v7.4 reissue mid-stream copy goroutine handler window=1 fua others-held server0@deliver req=8 nth=2 need-get-data
+1161 v7.4 reissue mid-stream copy goroutine handler window=1 fua others-done server0@reap req=8 nth=2 need-get-data
+1162 v7.4 reissue mid-stream copy goroutine handler window=1 fua others-held server0@reap req=8 nth=2 need-get-data
+1163 v7.4 reissue mid-stream copy goroutine handler window=1 fua others-done server0@write:torn req=8 need-get-data
+1164 v7.4 reissue mid-stream copy goroutine handler window=1 fua others-held server0@write:torn req=8 need-get-data
+1165 v7.4 reissue mid-stream copy goroutine handler window=1 fua others-done server0@commit:before req=8 need-get-data
+1166 v7.4 reissue mid-stream copy goroutine handler window=1 fua others-held server0@commit:before req=8 need-get-data
+1167 v6.12 reissue first-start copy goroutine handler window=-1 server0@ctl:GET_FEATURES:before
+1168 v6.12 reissue first-start copy goroutine handler window=-1 server0@ctl:GET_FEATURES:after
+1169 v6.12 reissue first-start copy goroutine handler window=-1 server0@ctl:ADD_DEV:before
+1170 v6.12 reissue first-start copy goroutine handler window=-1 server0@ctl:ADD_DEV:after
+1171 v6.12 reissue first-start copy goroutine handler window=-1 server0@ctl:SET_PARAMS:before
+1172 v6.12 reissue first-start copy goroutine handler window=-1 server0@ctl:SET_PARAMS:after
+1173 v6.12 reissue first-start copy goroutine handler window=-1 server0@ctl:START_DEV:before
+1174 v6.12 reissue first-start copy goroutine handler window=-1 server0@ctl:START_DEV:after
+1175 v6.12 reissue first-start copy goroutine handler window=-1 server0@ctl:GET_QUEUE_AFFINITY:before queue=0
+1176 v6.12 reissue first-start copy goroutine handler window=-1 server0@ctl:GET_QUEUE_AFFINITY:after queue=0
+1177 v6.12 reissue first-start copy goroutine handler window=-1 server0@ring-setup:before
+1178 v6.12 reissue first-start copy goroutine handler window=-1 server0@fetch:before queue=0
+1179 v6.12 reissue first-start copy goroutine handler window=-1 server0@fetch:after queue=0
+1180 v6.12 reissue first-start copy goroutine handler window=-1 server0@ctl:GET_QUEUE_AFFINITY:before queue=1
+1181 v6.12 reissue first-start copy goroutine handler window=-1 server0@ctl:GET_QUEUE_AFFINITY:after queue=1
+1182 v6.12 reissue first-start copy goroutine handler window=-1 server0@ring-setup:before nth=2
+1183 v6.12 reissue first-start copy goroutine handler window=-1 server0@fetch:before queue=1
+1184 v6.12 reissue first-start copy goroutine handler window=-1 server0@fetch:after queue=1
+1185 v6.12 reissue first-start copy goroutine handler window=-1 server0@open:before
+1186 v6.12 reissue first-start copy goroutine handler window=-1 server0@open:after
+1187 v6.19.14 reissue first-start copy goroutine handler window=-1 server0@ctl:GET_FEATURES:before
+1188 v6.19.14 reissue first-start copy goroutine handler window=-1 server0@ctl:GET_FEATURES:after
+1189 v6.19.14 reissue first-start copy goroutine handler window=-1 server0@ctl:ADD_DEV:before
+1190 v6.19.14 reissue first-start copy goroutine handler window=-1 server0@ctl:ADD_DEV:after
+1191 v6.19.14 reissue first-start copy goroutine handler window=-1 server0@ctl:SET_PARAMS:before
+1192 v6.19.14 reissue first-start copy goroutine handler window=-1 server0@ctl:SET_PARAMS:after
+1193 v6.19.14 reissue first-start copy goroutine handler window=-1 server0@ctl:START_DEV:before
+1194 v6.19.14 reissue first-start copy goroutine handler window=-1 server0@ctl:START_DEV:after
+1195 v6.19.14 reissue first-start copy goroutine handler window=-1 server0@ctl:GET_QUEUE_AFFINITY:before queue=0
+1196 v6.19.14 reissue first-start copy goroutine handler window=-1 server0@ctl:GET_QUEUE_AFFINITY:after queue=0
+1197 v6.19.14 reissue first-start copy goroutine handler window=-1 server0@ring-setup:before
+1198 v6.19.14 reissue first-start copy goroutine handler window=-1 server0@fetch:before queue=0
+1199 v6.19.14 reissue first-start copy goroutine handler window=-1 server0@fetch:after queue=0
+1200 v6.19.14 reissue first-start copy goroutine handler window=-1 server0@ctl:GET_QUEUE_AFFINITY:before queue=1
+1201 v6.19.14 reissue first-start copy goroutine handler window=-1 server0@ctl:GET_QUEUE_AFFINITY:after queue=1
+1202 v6.19.14 reissue first-start copy goroutine handler window=-1 server0@ring-setup:before nth=2
+1203 v6.19.14 reissue first-start copy goroutine handler window=-1 server0@fetch:before queue=1
+1204 v6.19.14 reissue first-start copy goroutine handler window=-1 server0@fetch:after queue=1
+1205 v6.19.14 reissue first-start copy goroutine handler window=-1 server0@open:before
+1206 v6.19.14 reissue first-start copy goroutine handler window=-1 server0@open:after
+1207 v7.4 reissue first-start copy goroutine handler window=-1 server0@ctl:GET_FEATURES:before
+1208 v7.4 reissue first-start copy goroutine handler window=-1 server0@ctl:GET_FEATURES:after
+1209 v7.4 reissue first-start copy goroutine handler window=-1 server0@ctl:ADD_DEV:before
+1210 v7.4 reissue first-start copy goroutine handler window=-1 server0@ctl:ADD_DEV:after
+1211 v7.4 reissue first-start copy goroutine handler window=-1 server0@ctl:SET_PARAMS:before
+1212 v7.4 reissue first-start copy goroutine handler window=-1 server0@ctl:SET_PARAMS:after
+1213 v7.4 reissue first-start copy goroutine handler window=-1 server0@ctl:START_DEV:before
+1214 v7.4 reissue first-start copy goroutine handler window=-1 server0@ctl:START_DEV:after
+1215 v7.4 reissue first-start copy goroutine handler window=-1 server0@ctl:GET_QUEUE_AFFINITY:before queue=0
+1216 v7.4 reissue first-start copy goroutine handler window=-1 server0@ctl:GET_QUEUE_AFFINITY:after queue=0
+1217 v7.4 reissue first-start copy goroutine handler window=-1 server0@ring-setup:before
+1218 v7.4 reissue first-start copy goroutine handler window=-1 server0@fetch:before queue=0
+1219 v7.4 reissue first-start copy goroutine handler window=-1 server0@fetch:after queue=0
+1220 v7.4 reissue first-start copy goroutine handler window=-1 server0@ctl:GET_QUEUE_AFFINITY:before queue=1
+1221 v7.4 reissue first-start copy goroutine handler window=-1 server0@ctl:GET_QUEUE_AFFINITY:after queue=1
+1222 v7.4 reissue first-start copy goroutine handler window=-1 server0@ring-setup:before nth=2
+1223 v7.4 reissue first-start copy goroutine handler window=-1 server0@fetch:before queue=1
+1224 v7.4 reissue first-start copy goroutine handler window=-1 server0@fetch:after queue=1
+1225 v7.4 reissue first-start copy goroutine handler window=-1 server0@open:before
+1226 v7.4 reissue first-start copy goroutine handler window=-1 server0@open:after
+1227 v6.12 reissue hand-off copy inline handler window=5 server0@commit:before queue=0
+1228 v6.12 reissue hand-off copy inline handler window=5 server0@commit:after queue=0
+1229 v6.12 reissue hand-off copy inline handler window=5 server0@commit:before queue=1
+1230 v6.12 reissue hand-off copy inline handler window=5 server0@commit:after queue=1
+1231 v6.12 reissue hand-off copy inline handler window=5 server0@ring-close:before
+1232 v6.12 reissue hand-off copy inline handler window=5 server0@ring-close:after
+1233 v6.12 reissue hand-off copy inline handler window=5 server0@ring-close:before nth=2
+1234 v6.12 reissue hand-off copy inline handler window=5 server0@ring-close:after nth=2
+1235 v6.12 reissue hand-off copy inline handler window=5 server0@char-close:before
+1236 v6.12 reissue hand-off copy inline handler window=5 server1@ctl:GET_DEV_INFO:before
+1237 v6.12 reissue hand-off copy inline handler window=5 server1@ctl:GET_DEV_INFO:after
+1238 v6.12 reissue hand-off copy inline handler window=5 server1@ctl:GET_PARAMS:before
+1239 v6.12 reissue hand-off copy inline handler window=5 server1@ctl:GET_PARAMS:after
+1240 v6.12 reissue hand-off copy inline handler window=5 server1@ctl:START_USER_RECOVERY:before
+1241 v6.12 reissue hand-off copy inline handler window=5 server1@ctl:START_USER_RECOVERY:after
+1242 v6.12 reissue hand-off copy inline handler window=5 server1@ctl:GET_FEATURES:before
+1243 v6.12 reissue hand-off copy inline handler window=5 server1@ctl:GET_FEATURES:after
+1244 v6.12 reissue hand-off copy inline handler window=5 server1@ctl:END_USER_RECOVERY:before
+1245 v6.12 reissue hand-off copy inline handler window=5 server1@ctl:END_USER_RECOVERY:after
+1246 v6.19.14 reissue hand-off copy inline handler window=5 server0@commit:before queue=0
+1247 v6.19.14 reissue hand-off copy inline handler window=5 server0@commit:after queue=0
+1248 v6.19.14 reissue hand-off copy inline handler window=5 server0@commit:before queue=1
+1249 v6.19.14 reissue hand-off copy inline handler window=5 server0@commit:after queue=1
+1250 v6.19.14 reissue hand-off copy inline handler window=5 server0@ring-close:before
+1251 v6.19.14 reissue hand-off copy inline handler window=5 server0@ring-close:after
+1252 v6.19.14 reissue hand-off copy inline handler window=5 server0@ring-close:before nth=2
+1253 v6.19.14 reissue hand-off copy inline handler window=5 server0@ring-close:after nth=2
+1254 v6.19.14 reissue hand-off copy inline handler window=5 server0@char-close:before
+1255 v6.19.14 reissue hand-off copy inline handler window=5 server0@ctl:QUIESCE_DEV:before
+1256 v6.19.14 reissue hand-off copy inline handler window=5 server0@ctl:QUIESCE_DEV:after
+1257 v6.19.14 reissue hand-off copy inline handler window=5 server1@ctl:GET_DEV_INFO:before
+1258 v6.19.14 reissue hand-off copy inline handler window=5 server1@ctl:GET_DEV_INFO:after
+1259 v6.19.14 reissue hand-off copy inline handler window=5 server1@ctl:GET_PARAMS:before
+1260 v6.19.14 reissue hand-off copy inline handler window=5 server1@ctl:GET_PARAMS:after
+1261 v6.19.14 reissue hand-off copy inline handler window=5 server1@ctl:START_USER_RECOVERY:before
+1262 v6.19.14 reissue hand-off copy inline handler window=5 server1@ctl:START_USER_RECOVERY:after
+1263 v6.19.14 reissue hand-off copy inline handler window=5 server1@ctl:GET_FEATURES:before
+1264 v6.19.14 reissue hand-off copy inline handler window=5 server1@ctl:GET_FEATURES:after
+1265 v6.19.14 reissue hand-off copy inline handler window=5 server1@ctl:END_USER_RECOVERY:before
+1266 v6.19.14 reissue hand-off copy inline handler window=5 server1@ctl:END_USER_RECOVERY:after
+1267 v6.19.14 queue hand-off copy inline handler window=5 server0@commit:before queue=0
+1268 v6.19.14 queue hand-off copy inline handler window=5 server0@commit:after queue=0
+1269 v6.19.14 queue hand-off copy inline handler window=5 server0@commit:before queue=1
+1270 v6.19.14 queue hand-off copy inline handler window=5 server0@commit:after queue=1
+1271 v6.19.14 queue hand-off copy inline handler window=5 server0@commit:before queue=0 nth=3
+1272 v6.19.14 queue hand-off copy inline handler window=5 server0@commit:after queue=1 nth=3
+1273 v6.19.14 queue hand-off copy inline handler window=5 server0@ring-close:before
+1274 v6.19.14 queue hand-off copy inline handler window=5 server0@ring-close:after
+1275 v6.19.14 queue hand-off copy inline handler window=5 server0@ring-close:before nth=2
+1276 v6.19.14 queue hand-off copy inline handler window=5 server0@ring-close:after nth=2
+1277 v6.19.14 queue hand-off copy inline handler window=5 server0@char-close:before
+1278 v6.19.14 queue hand-off copy inline handler window=5 server0@ctl:QUIESCE_DEV:before
+1279 v6.19.14 queue hand-off copy inline handler window=5 server0@ctl:QUIESCE_DEV:after
+1280 v6.19.14 queue hand-off copy inline handler window=5 server1@ctl:GET_DEV_INFO:before
+1281 v6.19.14 queue hand-off copy inline handler window=5 server1@ctl:GET_DEV_INFO:after
+1282 v6.19.14 queue hand-off copy inline handler window=5 server1@ctl:GET_PARAMS:before
+1283 v6.19.14 queue hand-off copy inline handler window=5 server1@ctl:GET_PARAMS:after
+1284 v6.19.14 queue hand-off copy inline handler window=5 server1@ctl:START_USER_RECOVERY:before
+1285 v6.19.14 queue hand-off copy inline handler window=5 server1@ctl:START_USER_RECOVERY:after
+1286 v6.19.14 queue hand-off copy inline handler window=5 server1@ctl:GET_FEATURES:before
+1287 v6.19.14 queue hand-off copy inline handler window=5 server1@ctl:GET_FEATURES:after
+1288 v6.19.14 queue hand-off copy inline handler window=5 server1@ctl:END_USER_RECOVERY:before
+1289 v6.19.14 queue hand-off copy inline handler window=5 server1@ctl:END_USER_RECOVERY:after
+1290 v6.19.14 fail-io hand-off copy inline handler window=5 server0@commit:before queue=0
+1291 v6.19.14 fail-io hand-off copy inline handler window=5 server0@commit:after queue=0
+1292 v6.19.14 fail-io hand-off copy inline handler window=5 server0@commit:before queue=1
+1293 v6.19.14 fail-io hand-off copy inline handler window=5 server0@commit:after queue=1
+1294 v6.19.14 fail-io hand-off copy inline handler window=5 server0@commit:before queue=0 nth=3
+1295 v6.19.14 fail-io hand-off copy inline handler window=5 server0@commit:after queue=1 nth=3
+1296 v6.19.14 fail-io hand-off copy inline handler window=5 server0@ring-close:before
+1297 v6.19.14 fail-io hand-off copy inline handler window=5 server0@ring-close:after
+1298 v6.19.14 fail-io hand-off copy inline handler window=5 server0@ring-close:before nth=2
+1299 v6.19.14 fail-io hand-off copy inline handler window=5 server0@ring-close:after nth=2
+1300 v6.19.14 fail-io hand-off copy inline handler window=5 server0@char-close:before
+1301 v6.19.14 fail-io hand-off copy inline handler window=5 server0@ctl:QUIESCE_DEV:before
+1302 v6.19.14 fail-io hand-off copy inline handler window=5 server0@ctl:QUIESCE_DEV:after
+1303 v6.19.14 fail-io hand-off copy inline handler window=5 server1@ctl:GET_DEV_INFO:before
+1304 v6.19.14 fail-io hand-off copy inline handler window=5 server1@ctl:GET_DEV_INFO:after
+1305 v6.19.14 fail-io hand-off copy inline handler window=5 server1@ctl:GET_PARAMS:before
+1306 v6.19.14 fail-io hand-off copy inline handler window=5 server1@ctl:GET_PARAMS:after
+1307 v6.19.14 fail-io hand-off copy inline handler window=5 server1@ctl:START_USER_RECOVERY:before
+1308 v6.19.14 fail-io hand-off copy inline handler window=5 server1@ctl:START_USER_RECOVERY:after
+1309 v6.19.14 fail-io hand-off copy inline handler window=5 server1@ctl:GET_FEATURES:before
+1310 v6.19.14 fail-io hand-off copy inline handler window=5 server1@ctl:GET_FEATURES:after
+1311 v6.19.14 fail-io hand-off copy inline handler window=5 server1@ctl:END_USER_RECOVERY:before
+1312 v6.19.14 fail-io hand-off copy inline handler window=5 server1@ctl:END_USER_RECOVERY:after
+1313 v7.4 reissue hand-off copy inline handler window=5 server0@commit:before queue=0
+1314 v7.4 reissue hand-off copy inline handler window=5 server0@commit:after queue=0
+1315 v7.4 reissue hand-off copy inline handler window=5 server0@commit:before queue=1
+1316 v7.4 reissue hand-off copy inline handler window=5 server0@commit:after queue=1
+1317 v7.4 reissue hand-off copy inline handler window=5 server0@ring-close:before
+1318 v7.4 reissue hand-off copy inline handler window=5 server0@ring-close:after
+1319 v7.4 reissue hand-off copy inline handler window=5 server0@ring-close:before nth=2
+1320 v7.4 reissue hand-off copy inline handler window=5 server0@ring-close:after nth=2
+1321 v7.4 reissue hand-off copy inline handler window=5 server0@char-close:before
+1322 v7.4 reissue hand-off copy inline handler window=5 server0@ctl:QUIESCE_DEV:before
+1323 v7.4 reissue hand-off copy inline handler window=5 server0@ctl:QUIESCE_DEV:after
+1324 v7.4 reissue hand-off copy inline handler window=5 server1@ctl:GET_DEV_INFO:before
+1325 v7.4 reissue hand-off copy inline handler window=5 server1@ctl:GET_DEV_INFO:after
+1326 v7.4 reissue hand-off copy inline handler window=5 server1@ctl:GET_PARAMS:before
+1327 v7.4 reissue hand-off copy inline handler window=5 server1@ctl:GET_PARAMS:after
+1328 v7.4 reissue hand-off copy inline handler window=5 server1@ctl:START_USER_RECOVERY:before
+1329 v7.4 reissue hand-off copy inline handler window=5 server1@ctl:START_USER_RECOVERY:after
+1330 v7.4 reissue hand-off copy inline handler window=5 server1@ctl:GET_FEATURES:before
+1331 v7.4 reissue hand-off copy inline handler window=5 server1@ctl:GET_FEATURES:after
+1332 v7.4 reissue hand-off copy inline handler window=5 server1@ctl:END_USER_RECOVERY:before
+1333 v7.4 reissue hand-off copy inline handler window=5 server1@ctl:END_USER_RECOVERY:after
+1334 v7.4 queue hand-off copy inline handler window=5 server0@commit:before queue=0
+1335 v7.4 queue hand-off copy inline handler window=5 server0@commit:after queue=0
+1336 v7.4 queue hand-off copy inline handler window=5 server0@commit:before queue=1
+1337 v7.4 queue hand-off copy inline handler window=5 server0@commit:after queue=1
+1338 v7.4 queue hand-off copy inline handler window=5 server0@commit:before queue=0 nth=3
+1339 v7.4 queue hand-off copy inline handler window=5 server0@commit:after queue=1 nth=3
+1340 v7.4 queue hand-off copy inline handler window=5 server0@ring-close:before
+1341 v7.4 queue hand-off copy inline handler window=5 server0@ring-close:after
+1342 v7.4 queue hand-off copy inline handler window=5 server0@ring-close:before nth=2
+1343 v7.4 queue hand-off copy inline handler window=5 server0@ring-close:after nth=2
+1344 v7.4 queue hand-off copy inline handler window=5 server0@char-close:before
+1345 v7.4 queue hand-off copy inline handler window=5 server0@ctl:QUIESCE_DEV:before
+1346 v7.4 queue hand-off copy inline handler window=5 server0@ctl:QUIESCE_DEV:after
+1347 v7.4 queue hand-off copy inline handler window=5 server1@ctl:GET_DEV_INFO:before
+1348 v7.4 queue hand-off copy inline handler window=5 server1@ctl:GET_DEV_INFO:after
+1349 v7.4 queue hand-off copy inline handler window=5 server1@ctl:GET_PARAMS:before
+1350 v7.4 queue hand-off copy inline handler window=5 server1@ctl:GET_PARAMS:after
+1351 v7.4 queue hand-off copy inline handler window=5 server1@ctl:START_USER_RECOVERY:before
+1352 v7.4 queue hand-off copy inline handler window=5 server1@ctl:START_USER_RECOVERY:after
+1353 v7.4 queue hand-off copy inline handler window=5 server1@ctl:GET_FEATURES:before
+1354 v7.4 queue hand-off copy inline handler window=5 server1@ctl:GET_FEATURES:after
+1355 v7.4 queue hand-off copy inline handler window=5 server1@ctl:END_USER_RECOVERY:before
+1356 v7.4 queue hand-off copy inline handler window=5 server1@ctl:END_USER_RECOVERY:after
+1357 v7.4 fail-io hand-off copy inline handler window=5 server0@commit:before queue=0
+1358 v7.4 fail-io hand-off copy inline handler window=5 server0@commit:after queue=0
+1359 v7.4 fail-io hand-off copy inline handler window=5 server0@commit:before queue=1
+1360 v7.4 fail-io hand-off copy inline handler window=5 server0@commit:after queue=1
+1361 v7.4 fail-io hand-off copy inline handler window=5 server0@commit:before queue=0 nth=3
+1362 v7.4 fail-io hand-off copy inline handler window=5 server0@commit:after queue=1 nth=3
+1363 v7.4 fail-io hand-off copy inline handler window=5 server0@ring-close:before
+1364 v7.4 fail-io hand-off copy inline handler window=5 server0@ring-close:after
+1365 v7.4 fail-io hand-off copy inline handler window=5 server0@ring-close:before nth=2
+1366 v7.4 fail-io hand-off copy inline handler window=5 server0@ring-close:after nth=2
+1367 v7.4 fail-io hand-off copy inline handler window=5 server0@char-close:before
+1368 v7.4 fail-io hand-off copy inline handler window=5 server0@ctl:QUIESCE_DEV:before
+1369 v7.4 fail-io hand-off copy inline handler window=5 server0@ctl:QUIESCE_DEV:after
+1370 v7.4 fail-io hand-off copy inline handler window=5 server1@ctl:GET_DEV_INFO:before
+1371 v7.4 fail-io hand-off copy inline handler window=5 server1@ctl:GET_DEV_INFO:after
+1372 v7.4 fail-io hand-off copy inline handler window=5 server1@ctl:GET_PARAMS:before
+1373 v7.4 fail-io hand-off copy inline handler window=5 server1@ctl:GET_PARAMS:after
+1374 v7.4 fail-io hand-off copy inline handler window=5 server1@ctl:START_USER_RECOVERY:before
+1375 v7.4 fail-io hand-off copy inline handler window=5 server1@ctl:START_USER_RECOVERY:after
+1376 v7.4 fail-io hand-off copy inline handler window=5 server1@ctl:GET_FEATURES:before
+1377 v7.4 fail-io hand-off copy inline handler window=5 server1@ctl:GET_FEATURES:after
+1378 v7.4 fail-io hand-off copy inline handler window=5 server1@ctl:END_USER_RECOVERY:before
+1379 v7.4 fail-io hand-off copy inline handler window=5 server1@ctl:END_USER_RECOVERY:after
 
-# Not in the 1389: the v6.19.14 driver cannot recover from these (TestKillDriverLimit).
+# Not in the 1379: the v6.19.14 driver cannot recover from these (TestKillDriverLimit).
 L01 v6.19.14 reissue hand-off copy goroutine handler window=5 server1@fetch:after queue=0
 L02 v6.19.14 reissue hand-off copy goroutine handler window=5 server1@fetch:before queue=1
 L03 v6.19.14 reissue mid-stream copy goroutine handler window=1 write others-held server0@write:torn req=12 server1@fetch:after queue=0
 L04 v6.19.14 reissue mid-stream copy goroutine handler window=1 write others-held server0@write:torn req=12 server1@fetch:before queue=1
 L05 v6.19.14 reissue mid-stream copy goroutine handler window=1 fua others-held server0@fua:before-sync req=8 server1@fetch:after queue=0
 L06 v6.19.14 reissue mid-stream copy goroutine handler window=1 fua others-held server0@fua:before-sync req=8 server1@fetch:before queue=1
+
+# Not in the 1379 either, and not run: a pass on the model would prove nothing.
+U01 v6.12 reissue hand-off copy goroutine handler window=5 server1@ring-setup:before [a real v6.12 cannot recover: the model lacks its mm check]
+U02 v6.12 reissue hand-off user-copy goroutine handler window=5 server1@fetch:before queue=0 [a real v6.12 cannot recover: the model lacks its mm check]
+U03 v6.12 reissue mid-stream copy goroutine handler window=1 write others-held server0@write:torn req=12 server1@ring-setup:before [a real v6.12 cannot recover: the model lacks its mm check]
+U04 v6.12 reissue mid-stream copy goroutine handler window=1 write others-done server0@write:torn req=12 server1@fetch:before queue=0 [a real v6.12 cannot recover: the model lacks its mm check]
+U05 v6.12 reissue mid-stream copy goroutine handler window=1 fua others-held server0@fua:before-sync req=8 server1@ring-setup:before [a real v6.12 cannot recover: the model lacks its mm check]
+U06 v6.12 reissue mid-stream copy goroutine handler window=1 fua others-done server0@fua:before-sync req=8 server1@fetch:before queue=0 [a real v6.12 cannot recover: the model lacks its mm check]

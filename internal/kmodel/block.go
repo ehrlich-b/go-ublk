@@ -32,6 +32,11 @@ var ErrRequestPending = errors.New("kmodel: request still pending")
 
 // Wait blocks until the request completes and returns its error.
 func (r *Request) Wait(timeout time.Duration) error {
+	select { // a finished request is never pending, however short the timeout
+	case <-r.done:
+		return r.err
+	default:
+	}
 	select {
 	case <-r.done:
 		return r.err

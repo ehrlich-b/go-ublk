@@ -372,8 +372,10 @@ func (q *Queue) Err() error {
 
 // Abandon makes the engines exit without the kernel stopping the device: they
 // stop dispatching, commit what handlers still hold, and close their rings.
+// It also ends a Drain.
 func (q *Queue) Abandon() {
 	for _, e := range q.engines {
+		e.draining.Store(false)
 		e.abandon()
 	}
 }

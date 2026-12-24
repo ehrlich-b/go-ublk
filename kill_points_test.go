@@ -72,8 +72,9 @@ const (
 )
 
 // killPoints is the table. limit holds the points the v6.19 driver makes
-// unrecoverable whatever the server does (TestKillDriverLimit).
-func killPoints() (points, limit []killPoint) {
+// unrecoverable whatever the server does (TestKillDriverLimit). unproven holds
+// the points a pass on the model would say nothing about; they are not run.
+func killPoints() (points, limit, unproven []killPoint) {
 	kinds := []ioKind{ioWrite, ioFUA, ioFlush, ioRead, ioParts}
 
 	// 1. Reissue mode: every phase of every kind of request.
@@ -162,7 +163,7 @@ func killPoints() (points, limit []killPoint) {
 	unmodelled := func(v kmodel.Version, k killAt) string {
 		if v == kmodel.V6_12 && k.gen > 0 &&
 			(k.step == "ring-setup:before" && k.nth == 1 || k.step == "fetch:before" && k.q == 0) {
-			return "proves nothing for v6.12: the model lacks its mm check"
+			return "a real v6.12 cannot recover: the model lacks its mm check"
 		}
 		return ""
 	}
@@ -174,6 +175,8 @@ func killPoints() (points, limit []killPoint) {
 			}
 			if note := unmodelled(p.v, k); note != "" {
 				p.note = note
+				unproven = append(unproven, p)
+				return
 			}
 		}
 		points = append(points, p)
@@ -295,17 +298,17 @@ func killPoints() (points, limit []killPoint) {
 			}
 			kills = append(kills, recovering[:10]...)
 			for _, k := range kills {
-				if v == kmodel.V6_12 && k.nth == 3 && strings.HasPrefix(k.step, "commit:") {
+				if (v == kmodel.V6_12 || mode == RecoveryReissue) && k.nth == 3 && strings.HasPrefix(k.step, "commit:") {
 					continue // without a drain a thread commits only the request it was in
 				}
 				add(killPoint{v: v, mode: mode, scenario: handOff, window: hw, inline: true, kills: []killAt{k}})
 			}
 		}
 	}
-	return points, limit
+	return points, limit, unproven
 }
 
-func killListText(points, limit []killPoint) string {
+func killListText(points, limit, unproven []killPoint) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "# Kill points of TestKillAnywhere (%d), one per line.\n"+
 		"# Regenerate: GOUBLK_KILL_UPDATE=1 go test -run 'TestKillList' .\n", len(points))
@@ -316,12 +319,16 @@ func killListText(points, limit []killPoint) string {
 	for i, p := range limit {
 		fmt.Fprintf(&b, "L%02d %s\n", i+1, p)
 	}
+	fmt.Fprintf(&b, "\n# Not in the %d either, and not run: a pass on the model would prove nothing.\n", len(points))
+	for i, p := range unproven {
+		fmt.Fprintf(&b, "U%02d %s\n", i+1, p)
+	}
 	return b.String()
 }
 
 func TestKillList(t *testing.T) {
-	points, limit := killPoints()
-	want := killListText(points, limit)
+	points, limit, unproven := killPoints()
+	want := killListText(points, limit, unproven)
 	if os.Getenv("GOUBLK_KILL_UPDATE") == "1" {
 		if err := os.WriteFile(killList, []byte(want), 0o644); err != nil {
 			t.Fatal(err)
@@ -352,7 +359,7 @@ func TestKillList(t *testing.T) {
 // With GOUBLK_KMODEL=1 it runs every point; without, every 20th, so that a
 // plain "go test ./..." stays short.
 func TestKillAnywhere(t *testing.T) {
-	points, _ := killPoints()
+	points, _, _ := killPoints()
 	stride := 1
 	if !kmodel.Enabled() {
 		stride = 20

@@ -221,7 +221,7 @@ The model shows that go-ublk is right about the driver as written. It does not s
 
 In go-ublk:
 
-- `Detach` told the engines to leave as soon as `QUIESCE_DEV` returned. That command stops new dispatch but waits for one idle tag per queue, not for the requests the server has, so one already delivered and not yet looked at was dropped, and with `RecoveryQueue` or `RecoveryFailIO` the driver ended it with `EIO`. The engines now serve everything delivered first.
+- `Detach` told the engines to leave as soon as `QUIESCE_DEV` returned. That command stops new dispatch but waits for one idle tag per queue, not for the requests the server has, so one already delivered and not yet looked at was dropped, and with `RecoveryQueue` or `RecoveryFailIO` the driver ended it with `EIO`. In those two modes the engines now serve what was delivered first, for at most 10 seconds.
 - Queues were set up and fetched one at a time. On v6.19.14 a recovering server killed during the setup of a later queue, or one whose setup of that queue failed, left a device that could be neither recovered nor deleted (below). Every queue is now prepared before the first fetch, and abandoning a prepared queue submits nothing.
 - `ublk-loop -recovery` tried to recover a device left `DEAD` by a server killed before `START_DEV` or after `STOP_DEV`. It failed after 30 seconds, on every restart. It now deletes the device and creates it again.
 - `Recover` retried a `DEAD` device for 30 seconds and then asked whether the previous server was still running. It now refuses at once and says what to do.

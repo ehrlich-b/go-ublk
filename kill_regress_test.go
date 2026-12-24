@@ -234,7 +234,7 @@ var killRegressions = []string{
 
 // TestKillRegressPoints runs those points.
 func TestKillRegressPoints(t *testing.T) {
-	points, _ := killPoints()
+	points, _, _ := killPoints()
 	byName := map[string]killPoint{}
 	for _, p := range points {
 		byName[p.String()] = p

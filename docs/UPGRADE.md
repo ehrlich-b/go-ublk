@@ -47,8 +47,11 @@ The server that lets go is the old one, so what its `Detach` does applies to the
 upgrade. In v0.3.0, on kernels 6.16 and later, `Detach` can drop requests the
 kernel had already delivered. With `RecoveryReissue` (which `ublk-loop` uses)
 the kernel hands those to the new server and nothing is lost. With
-`RecoveryQueue` or `RecoveryFailIO` they fail with `EIO`; `main` serves them
-before letting go.
+`RecoveryQueue` or `RecoveryFailIO` they fail with `EIO`. `main` serves them
+before letting go in those two modes, **for at most 10 seconds**: a backlog that
+takes longer (slow storage, most easily with inline dispatch) is cut off, and
+what is still unserved fails with `EIO`. To lose nothing there, stop or slow the
+writers first, or use `RecoveryReissue`.
 
 ## If the server crashes instead
 
@@ -102,12 +105,12 @@ v7.4), with go-ublk's real control plane and queue engines and a file held in
 memory (a memfd) as the disk. A "server process" there is a simulated process
 inside the test binary.
 
-- `TestKillAnywhere`: a server killed at 1389 named points, listed in
+- `TestKillAnywhere`: a server killed at 1379 named points, listed in
   [testdata/kill-points.txt](../testdata/kill-points.txt), while serving reads,
   writes, FUA writes and flushes, during hand-offs, during recovery, at first
   start and at the final stop. Every acknowledged write read back, no request was
   answered twice and no device was left. The one exception is the v6.19.14
-  window above, pinned in `TestKillDriverLimit` and not counted in the 1389.
+  window above, pinned in `TestKillDriverLimit` and not counted in the 1379.
 - `TestKillRandom`: the same checks with the server killed at whatever its nth
   step happens to be, half the time the next server too. It found nothing the
   table had not. Run it with
@@ -122,8 +125,9 @@ GOUBLK_KMODEL=1 go test -race -count=1 . -run 'TestKill|TestHandoffUnderLoad' -t
 Not tested: any real kernel for these points, batch I/O, zero copy, power loss,
 the driver's task work and races inside one control command, and a new version
 taking over from v0.3.0. A kill after a v6.12 server has mapped a queue and
-before it has fetched it passes on the model and proves nothing (the model lacks
-the driver's check); those points are marked in the list.
+before it has fetched it would pass on the model, which lacks the driver's
+check; a real v6.12 cannot recover from it. Those points are listed apart, not
+run and not counted.
 
 ## Proving it on a real kernel
 

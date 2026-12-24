@@ -480,7 +480,9 @@ on v6.0-v6.3 every command go-ublk sends fails with ENODEV. 6.4-6.7 remain unver
 27. **[FIXED — 2026-12-24] A planned hand-off failed requests with `EIO` on kernels with
     QUIESCE (6.16+), with `RecoveryQueue` or `RecoveryFailIO`.** `QUIESCE_DEV` stops new dispatch
     but leaves delivered requests with the server, and `Detach` abandoned the engines at once, so
-    they dropped what they had not looked at. They now serve it first (`Queue.Drain`).
+    they dropped what they had not looked at. In those two modes they now serve it first
+    (`Queue.Drain`), for at most 10 seconds; what is left then still fails
+    (`TestDetachBacklog`).
     `TestKillRegressDetachDrain` fails on 971fe3a and passes. Found and checked on the kernel
     model only. `RecoveryReissue` lost nothing: the kernel reissued them.
     Reading the engine for this also found that a commit queued just as an engine was abandoned
