@@ -169,7 +169,7 @@ v6.12 has a race here that no server can prevent. The cancel of each queue's fir
 go-ublk cannot see that the work is pending, so it does two things about it:
 
 - `Recover` pauses for 250 ms after `START_USER_RECOVERY`, before it sends any `FETCH_REQ`. If the work runs then, the state is still `QUIESCED` and there are no commands, `ublk_queue_reinit(ub, ublk_get_queue(ub, i));` (v6.12:2726) having cleared them, so it does nothing. A driver has the race if it lacks `UBLK_F_QUIESCE`, or at least may have it.
-- If the work comes even later, the new server's device fails. `ublk-loop -recovery` then calls `Detach` and exits instead of `Close`, which would delete the device, and the next start recovers it. `TestRecoverLateQuiesceWork` runs both cases.
+- If the work comes even later, the new server's device fails. `ublk-loop -recovery` then calls `Detach` and exits instead of `Close`, which would delete the device, and the next start recovers it. `TestRecoverLateQuiesceWork` runs both cases. `TestUpgradeSurvivesLateQuiesce` does the second with `ublk-loop` itself.
 
 One gap is left. If the work runs after the first `FETCH_REQ` but before `END_USER_RECOVERY`, that command still succeeds, and the device is `LIVE` with cancelled commands that no later cancel or timeout will notice. Such a device has to be deleted. Only the pause protects against this.
 

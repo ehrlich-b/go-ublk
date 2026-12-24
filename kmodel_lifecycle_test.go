@@ -17,6 +17,7 @@ import (
 	"ublk.ehrlich.dev/go-ublk/internal/ctrl"
 	"ublk.ehrlich.dev/go-ublk/internal/kmodel"
 	"ublk.ehrlich.dev/go-ublk/internal/queue"
+	"ublk.ehrlich.dev/go-ublk/internal/testkernel"
 	"ublk.ehrlich.dev/go-ublk/internal/uapi"
 	"ublk.ehrlich.dev/go-ublk/internal/uring"
 )
@@ -44,17 +45,15 @@ func newModelHostConfig(t *testing.T, cfg kmodel.Config) *modelHost {
 	t.Helper()
 	h := &modelHost{t: t, k: kmodel.New(cfg)}
 	h.become()
-	oldCtrl, oldQueue, oldOpen, oldClose := createController, newDeviceQueue, openCharFile, closeCharFile
-	createController = func() (*ctrl.Controller, error) {
-		p := h.me.Load()
-		return ctrl.NewFakeController(p.ControlRing, nil)
-	}
-	newDeviceQueue = func(cfg queue.QueueConfig) (deviceQueue, error) {
-		p := h.me.Load()
-		return queue.NewFakeQueue(cfg, func(entries uint32) (queue.Ring, error) { return p.NewIORing(cfg.CharFd, entries) })
-	}
-	openCharFile = func(path string) (int, error) { return h.me.Load().OpenChar(path) }
-	closeCharFile = h.k.CloseChar
+	restore := installTestKernel(testkernel.Kernel{
+		Controller: func() (*ctrl.Controller, error) { return ctrl.NewFakeController(h.me.Load().ControlRing, nil) },
+		Queue: func(cfg queue.QueueConfig) (*queue.Queue, error) {
+			p := h.me.Load()
+			return queue.NewFakeQueue(cfg, func(entries uint32) (queue.Ring, error) { return p.NewIORing(cfg.CharFd, entries) })
+		},
+		OpenChar:  func(path string) (int, error) { return h.me.Load().OpenChar(path) },
+		CloseChar: h.k.CloseChar,
+	})
 	installSysfsReader(t, nil, os.ErrNotExist)
 	t.Cleanup(func() {
 		if why := h.k.Missing(); why != "" {
@@ -63,7 +62,7 @@ func newModelHostConfig(t *testing.T, cfg kmodel.Config) *modelHost {
 		if v := h.k.Violations(); len(v) > 0 {
 			t.Errorf("the driver was misused: %v", v)
 		}
-		createController, newDeviceQueue, openCharFile, closeCharFile = oldCtrl, oldQueue, oldOpen, oldClose
+		restore()
 	})
 	return h
 }

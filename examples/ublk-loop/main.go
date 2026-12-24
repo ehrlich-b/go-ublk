@@ -284,13 +284,17 @@ func leaveForRecovery(id uint32, lifecycle deviceLifecycle, cause error) error {
 	if err := lifecycle.Detach(); err != nil {
 		log.Printf("detach: %v", err)
 	}
-	if info, err := getDeviceInfo(id); err == nil && info.State == ublk.KernelStateDead {
-		if err := deleteDevice(id); err != nil {
-			log.Printf("delete stopped device %d: %v", id, err)
-		}
-		return cause
+	info, err := getDeviceInfo(id)
+	if err != nil {
+		return fmt.Errorf("%w; the device was not found afterwards: %w", cause, err)
 	}
-	return fmt.Errorf("%w; the device is kept, start the server again to recover it", cause)
+	if info.State == ublk.KernelStateDead {
+		if err := deleteDevice(id); err != nil {
+			return fmt.Errorf("%w; the device was stopped, and deleting it failed: %w", cause, err)
+		}
+		return fmt.Errorf("%w; the device had been stopped and is deleted", cause)
+	}
+	return fmt.Errorf("%w; the device is kept (kernel state %s), start the server again to recover it", cause, info.State)
 }
 
 // stderrLogger implements ublk.Logger, the public logging hook: two methods over

@@ -87,6 +87,9 @@ func fakeShutdown(t *testing.T, mode string) {
 		fake.signal = syscall.SIGUSR2
 	case "failed":
 		fake.failed = errFakeServing
+	case "recovery-gone":
+		fake.failed = errFakeServing
+		getDeviceInfo = func(uint32) (ublk.KernelDeviceInfo, error) { return ublk.KernelDeviceInfo{}, syscall.ENODEV }
 	case "recovery-failed", "recovery-stopped":
 		fake.failed = errFakeServing
 		state := ublk.KernelStateQuiesced
@@ -173,7 +176,8 @@ func TestLoopLeavesFailedDevice(t *testing.T) {
 		wantStderr             string
 	}{
 		{name: "recovery-failed", detach: 1, wantCode: 1, wantStderr: "start the server again to recover it"},
-		{name: "recovery-stopped", detach: 1, delete: 1, wantCode: 1, wantStderr: errFakeServing.Error()},
+		{name: "recovery-stopped", detach: 1, delete: 1, wantCode: 1, wantStderr: "had been stopped and is deleted"},
+		{name: "recovery-gone", detach: 1, wantCode: 1, wantStderr: "not found"},
 		{name: "failed", closes: 1, wantStderr: errFakeServing.Error()}, // without -recovery the disk is gone
 	} {
 		t.Run(tc.name, func(t *testing.T) {

@@ -128,9 +128,11 @@ func serveUntil(stop <-chan os.Signal, dev *ublk.Device) error {
 }
 ```
 
-The end matters as much as the start. A device can fail under a healthy server: another process sent `QUIESCE_DEV`, or, on kernels before 6.16, the driver was late in noticing the *previous* server's exit and quiesced the device again just after the new one took it over. The disk is intact and its I/O is waiting, but `Close` would delete it. `Detach` and exit, and let the restarted service recover it.
+The end matters as much as the start. A device can fail under a healthy server: another process sent `QUIESCE_DEV`, or an older driver interfered with an upgrade (next paragraph). The disk is intact and its I/O is waiting, but `Close` would delete it. `Detach` and exit, and let the restarted service recover it.
 
-`Recover` waits (up to a minute) for the kernel to finish releasing the previous process, so it can run the moment systemd restarts the service. On kernels before 6.16 it also pauses for a quarter of a second, which leaves that late work little chance to do harm. A reissued write may reach the backend twice, which block semantics allow; a backend must not depend on seeing each write exactly once.
+**Upgrades on kernels before 6.16, such as 6.12,** have a race in the driver. It can be late in handling the old server's exit and quiesce the device again just after the new server took it over. The new server then fails with "queue 0 stopped unexpectedly". With the code above, or `ublk-loop`, the service restarts once more and the disk stays. A server that calls `Close` at that point deletes the disk under its users.
+
+`Recover` waits (up to a minute) for the kernel to finish releasing the previous process, so it can run the moment systemd restarts the service. On kernels before 6.16 it also pauses for a quarter of a second, which makes the race above unlikely. A reissued write may reach the backend twice, which block semantics allow; a backend must not depend on seeing each write exactly once.
 
 ## Signal handling in the server
 
