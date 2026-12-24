@@ -1,4 +1,4 @@
-# Kill points of TestKillAnywhere (1232), one per line.
+# Kill points of TestKillAnywhere (1389), one per line.
 # Regenerate: GOUBLK_KILL_UPDATE=1 go test -run 'TestKillList' .
 0001 v6.12 reissue mid-stream copy goroutine handler window=1 write others-done server0@arrive req=12
 0002 v6.12 reissue mid-stream user-copy goroutine handler window=1 write others-held server0@arrive req=12
@@ -1232,8 +1232,165 @@
 1230 v7.4 reissue first-start copy goroutine handler window=-1 server0@fetch:after queue=1
 1231 v7.4 reissue first-start copy goroutine handler window=-1 server0@open:before
 1232 v7.4 reissue first-start copy goroutine handler window=-1 server0@open:after
+1233 v6.12 reissue hand-off copy inline handler window=5 server0@commit:before queue=0
+1234 v6.12 reissue hand-off copy inline handler window=5 server0@commit:after queue=0
+1235 v6.12 reissue hand-off copy inline handler window=5 server0@commit:before queue=1
+1236 v6.12 reissue hand-off copy inline handler window=5 server0@commit:after queue=1
+1237 v6.12 reissue hand-off copy inline handler window=5 server0@ring-close:before
+1238 v6.12 reissue hand-off copy inline handler window=5 server0@ring-close:after
+1239 v6.12 reissue hand-off copy inline handler window=5 server0@ring-close:before nth=2
+1240 v6.12 reissue hand-off copy inline handler window=5 server0@ring-close:after nth=2
+1241 v6.12 reissue hand-off copy inline handler window=5 server0@char-close:before
+1242 v6.12 reissue hand-off copy inline handler window=5 server1@ctl:GET_DEV_INFO:before
+1243 v6.12 reissue hand-off copy inline handler window=5 server1@ctl:GET_DEV_INFO:after
+1244 v6.12 reissue hand-off copy inline handler window=5 server1@ctl:GET_PARAMS:before
+1245 v6.12 reissue hand-off copy inline handler window=5 server1@ctl:GET_PARAMS:after
+1246 v6.12 reissue hand-off copy inline handler window=5 server1@ctl:START_USER_RECOVERY:before
+1247 v6.12 reissue hand-off copy inline handler window=5 server1@ctl:START_USER_RECOVERY:after
+1248 v6.12 reissue hand-off copy inline handler window=5 server1@ctl:GET_FEATURES:before
+1249 v6.12 reissue hand-off copy inline handler window=5 server1@ctl:GET_FEATURES:after
+1250 v6.12 reissue hand-off copy inline handler window=5 server1@ctl:END_USER_RECOVERY:before
+1251 v6.12 reissue hand-off copy inline handler window=5 server1@ctl:END_USER_RECOVERY:after
+1252 v6.19.14 reissue hand-off copy inline handler window=5 server0@commit:before queue=0
+1253 v6.19.14 reissue hand-off copy inline handler window=5 server0@commit:after queue=0
+1254 v6.19.14 reissue hand-off copy inline handler window=5 server0@commit:before queue=1
+1255 v6.19.14 reissue hand-off copy inline handler window=5 server0@commit:after queue=1
+1256 v6.19.14 reissue hand-off copy inline handler window=5 server0@commit:before queue=0 nth=3
+1257 v6.19.14 reissue hand-off copy inline handler window=5 server0@commit:after queue=1 nth=3
+1258 v6.19.14 reissue hand-off copy inline handler window=5 server0@ring-close:before
+1259 v6.19.14 reissue hand-off copy inline handler window=5 server0@ring-close:after
+1260 v6.19.14 reissue hand-off copy inline handler window=5 server0@ring-close:before nth=2
+1261 v6.19.14 reissue hand-off copy inline handler window=5 server0@ring-close:after nth=2
+1262 v6.19.14 reissue hand-off copy inline handler window=5 server0@char-close:before
+1263 v6.19.14 reissue hand-off copy inline handler window=5 server0@ctl:QUIESCE_DEV:before
+1264 v6.19.14 reissue hand-off copy inline handler window=5 server0@ctl:QUIESCE_DEV:after
+1265 v6.19.14 reissue hand-off copy inline handler window=5 server1@ctl:GET_DEV_INFO:before
+1266 v6.19.14 reissue hand-off copy inline handler window=5 server1@ctl:GET_DEV_INFO:after
+1267 v6.19.14 reissue hand-off copy inline handler window=5 server1@ctl:GET_PARAMS:before
+1268 v6.19.14 reissue hand-off copy inline handler window=5 server1@ctl:GET_PARAMS:after
+1269 v6.19.14 reissue hand-off copy inline handler window=5 server1@ctl:START_USER_RECOVERY:before
+1270 v6.19.14 reissue hand-off copy inline handler window=5 server1@ctl:START_USER_RECOVERY:after
+1271 v6.19.14 reissue hand-off copy inline handler window=5 server1@ctl:GET_FEATURES:before
+1272 v6.19.14 reissue hand-off copy inline handler window=5 server1@ctl:GET_FEATURES:after
+1273 v6.19.14 reissue hand-off copy inline handler window=5 server1@ctl:END_USER_RECOVERY:before
+1274 v6.19.14 reissue hand-off copy inline handler window=5 server1@ctl:END_USER_RECOVERY:after
+1275 v6.19.14 queue hand-off copy inline handler window=5 server0@commit:before queue=0
+1276 v6.19.14 queue hand-off copy inline handler window=5 server0@commit:after queue=0
+1277 v6.19.14 queue hand-off copy inline handler window=5 server0@commit:before queue=1
+1278 v6.19.14 queue hand-off copy inline handler window=5 server0@commit:after queue=1
+1279 v6.19.14 queue hand-off copy inline handler window=5 server0@commit:before queue=0 nth=3
+1280 v6.19.14 queue hand-off copy inline handler window=5 server0@commit:after queue=1 nth=3
+1281 v6.19.14 queue hand-off copy inline handler window=5 server0@ring-close:before
+1282 v6.19.14 queue hand-off copy inline handler window=5 server0@ring-close:after
+1283 v6.19.14 queue hand-off copy inline handler window=5 server0@ring-close:before nth=2
+1284 v6.19.14 queue hand-off copy inline handler window=5 server0@ring-close:after nth=2
+1285 v6.19.14 queue hand-off copy inline handler window=5 server0@char-close:before
+1286 v6.19.14 queue hand-off copy inline handler window=5 server0@ctl:QUIESCE_DEV:before
+1287 v6.19.14 queue hand-off copy inline handler window=5 server0@ctl:QUIESCE_DEV:after
+1288 v6.19.14 queue hand-off copy inline handler window=5 server1@ctl:GET_DEV_INFO:before
+1289 v6.19.14 queue hand-off copy inline handler window=5 server1@ctl:GET_DEV_INFO:after
+1290 v6.19.14 queue hand-off copy inline handler window=5 server1@ctl:GET_PARAMS:before
+1291 v6.19.14 queue hand-off copy inline handler window=5 server1@ctl:GET_PARAMS:after
+1292 v6.19.14 queue hand-off copy inline handler window=5 server1@ctl:START_USER_RECOVERY:before
+1293 v6.19.14 queue hand-off copy inline handler window=5 server1@ctl:START_USER_RECOVERY:after
+1294 v6.19.14 queue hand-off copy inline handler window=5 server1@ctl:GET_FEATURES:before
+1295 v6.19.14 queue hand-off copy inline handler window=5 server1@ctl:GET_FEATURES:after
+1296 v6.19.14 queue hand-off copy inline handler window=5 server1@ctl:END_USER_RECOVERY:before
+1297 v6.19.14 queue hand-off copy inline handler window=5 server1@ctl:END_USER_RECOVERY:after
+1298 v6.19.14 fail-io hand-off copy inline handler window=5 server0@commit:before queue=0
+1299 v6.19.14 fail-io hand-off copy inline handler window=5 server0@commit:after queue=0
+1300 v6.19.14 fail-io hand-off copy inline handler window=5 server0@commit:before queue=1
+1301 v6.19.14 fail-io hand-off copy inline handler window=5 server0@commit:after queue=1
+1302 v6.19.14 fail-io hand-off copy inline handler window=5 server0@commit:before queue=0 nth=3
+1303 v6.19.14 fail-io hand-off copy inline handler window=5 server0@commit:after queue=1 nth=3
+1304 v6.19.14 fail-io hand-off copy inline handler window=5 server0@ring-close:before
+1305 v6.19.14 fail-io hand-off copy inline handler window=5 server0@ring-close:after
+1306 v6.19.14 fail-io hand-off copy inline handler window=5 server0@ring-close:before nth=2
+1307 v6.19.14 fail-io hand-off copy inline handler window=5 server0@ring-close:after nth=2
+1308 v6.19.14 fail-io hand-off copy inline handler window=5 server0@char-close:before
+1309 v6.19.14 fail-io hand-off copy inline handler window=5 server0@ctl:QUIESCE_DEV:before
+1310 v6.19.14 fail-io hand-off copy inline handler window=5 server0@ctl:QUIESCE_DEV:after
+1311 v6.19.14 fail-io hand-off copy inline handler window=5 server1@ctl:GET_DEV_INFO:before
+1312 v6.19.14 fail-io hand-off copy inline handler window=5 server1@ctl:GET_DEV_INFO:after
+1313 v6.19.14 fail-io hand-off copy inline handler window=5 server1@ctl:GET_PARAMS:before
+1314 v6.19.14 fail-io hand-off copy inline handler window=5 server1@ctl:GET_PARAMS:after
+1315 v6.19.14 fail-io hand-off copy inline handler window=5 server1@ctl:START_USER_RECOVERY:before
+1316 v6.19.14 fail-io hand-off copy inline handler window=5 server1@ctl:START_USER_RECOVERY:after
+1317 v6.19.14 fail-io hand-off copy inline handler window=5 server1@ctl:GET_FEATURES:before
+1318 v6.19.14 fail-io hand-off copy inline handler window=5 server1@ctl:GET_FEATURES:after
+1319 v6.19.14 fail-io hand-off copy inline handler window=5 server1@ctl:END_USER_RECOVERY:before
+1320 v6.19.14 fail-io hand-off copy inline handler window=5 server1@ctl:END_USER_RECOVERY:after
+1321 v7.4 reissue hand-off copy inline handler window=5 server0@commit:before queue=0
+1322 v7.4 reissue hand-off copy inline handler window=5 server0@commit:after queue=0
+1323 v7.4 reissue hand-off copy inline handler window=5 server0@commit:before queue=1
+1324 v7.4 reissue hand-off copy inline handler window=5 server0@commit:after queue=1
+1325 v7.4 reissue hand-off copy inline handler window=5 server0@commit:before queue=0 nth=3
+1326 v7.4 reissue hand-off copy inline handler window=5 server0@commit:after queue=1 nth=3
+1327 v7.4 reissue hand-off copy inline handler window=5 server0@ring-close:before
+1328 v7.4 reissue hand-off copy inline handler window=5 server0@ring-close:after
+1329 v7.4 reissue hand-off copy inline handler window=5 server0@ring-close:before nth=2
+1330 v7.4 reissue hand-off copy inline handler window=5 server0@ring-close:after nth=2
+1331 v7.4 reissue hand-off copy inline handler window=5 server0@char-close:before
+1332 v7.4 reissue hand-off copy inline handler window=5 server0@ctl:QUIESCE_DEV:before
+1333 v7.4 reissue hand-off copy inline handler window=5 server0@ctl:QUIESCE_DEV:after
+1334 v7.4 reissue hand-off copy inline handler window=5 server1@ctl:GET_DEV_INFO:before
+1335 v7.4 reissue hand-off copy inline handler window=5 server1@ctl:GET_DEV_INFO:after
+1336 v7.4 reissue hand-off copy inline handler window=5 server1@ctl:GET_PARAMS:before
+1337 v7.4 reissue hand-off copy inline handler window=5 server1@ctl:GET_PARAMS:after
+1338 v7.4 reissue hand-off copy inline handler window=5 server1@ctl:START_USER_RECOVERY:before
+1339 v7.4 reissue hand-off copy inline handler window=5 server1@ctl:START_USER_RECOVERY:after
+1340 v7.4 reissue hand-off copy inline handler window=5 server1@ctl:GET_FEATURES:before
+1341 v7.4 reissue hand-off copy inline handler window=5 server1@ctl:GET_FEATURES:after
+1342 v7.4 reissue hand-off copy inline handler window=5 server1@ctl:END_USER_RECOVERY:before
+1343 v7.4 reissue hand-off copy inline handler window=5 server1@ctl:END_USER_RECOVERY:after
+1344 v7.4 queue hand-off copy inline handler window=5 server0@commit:before queue=0
+1345 v7.4 queue hand-off copy inline handler window=5 server0@commit:after queue=0
+1346 v7.4 queue hand-off copy inline handler window=5 server0@commit:before queue=1
+1347 v7.4 queue hand-off copy inline handler window=5 server0@commit:after queue=1
+1348 v7.4 queue hand-off copy inline handler window=5 server0@commit:before queue=0 nth=3
+1349 v7.4 queue hand-off copy inline handler window=5 server0@commit:after queue=1 nth=3
+1350 v7.4 queue hand-off copy inline handler window=5 server0@ring-close:before
+1351 v7.4 queue hand-off copy inline handler window=5 server0@ring-close:after
+1352 v7.4 queue hand-off copy inline handler window=5 server0@ring-close:before nth=2
+1353 v7.4 queue hand-off copy inline handler window=5 server0@ring-close:after nth=2
+1354 v7.4 queue hand-off copy inline handler window=5 server0@char-close:before
+1355 v7.4 queue hand-off copy inline handler window=5 server0@ctl:QUIESCE_DEV:before
+1356 v7.4 queue hand-off copy inline handler window=5 server0@ctl:QUIESCE_DEV:after
+1357 v7.4 queue hand-off copy inline handler window=5 server1@ctl:GET_DEV_INFO:before
+1358 v7.4 queue hand-off copy inline handler window=5 server1@ctl:GET_DEV_INFO:after
+1359 v7.4 queue hand-off copy inline handler window=5 server1@ctl:GET_PARAMS:before
+1360 v7.4 queue hand-off copy inline handler window=5 server1@ctl:GET_PARAMS:after
+1361 v7.4 queue hand-off copy inline handler window=5 server1@ctl:START_USER_RECOVERY:before
+1362 v7.4 queue hand-off copy inline handler window=5 server1@ctl:START_USER_RECOVERY:after
+1363 v7.4 queue hand-off copy inline handler window=5 server1@ctl:GET_FEATURES:before
+1364 v7.4 queue hand-off copy inline handler window=5 server1@ctl:GET_FEATURES:after
+1365 v7.4 queue hand-off copy inline handler window=5 server1@ctl:END_USER_RECOVERY:before
+1366 v7.4 queue hand-off copy inline handler window=5 server1@ctl:END_USER_RECOVERY:after
+1367 v7.4 fail-io hand-off copy inline handler window=5 server0@commit:before queue=0
+1368 v7.4 fail-io hand-off copy inline handler window=5 server0@commit:after queue=0
+1369 v7.4 fail-io hand-off copy inline handler window=5 server0@commit:before queue=1
+1370 v7.4 fail-io hand-off copy inline handler window=5 server0@commit:after queue=1
+1371 v7.4 fail-io hand-off copy inline handler window=5 server0@commit:before queue=0 nth=3
+1372 v7.4 fail-io hand-off copy inline handler window=5 server0@commit:after queue=1 nth=3
+1373 v7.4 fail-io hand-off copy inline handler window=5 server0@ring-close:before
+1374 v7.4 fail-io hand-off copy inline handler window=5 server0@ring-close:after
+1375 v7.4 fail-io hand-off copy inline handler window=5 server0@ring-close:before nth=2
+1376 v7.4 fail-io hand-off copy inline handler window=5 server0@ring-close:after nth=2
+1377 v7.4 fail-io hand-off copy inline handler window=5 server0@char-close:before
+1378 v7.4 fail-io hand-off copy inline handler window=5 server0@ctl:QUIESCE_DEV:before
+1379 v7.4 fail-io hand-off copy inline handler window=5 server0@ctl:QUIESCE_DEV:after
+1380 v7.4 fail-io hand-off copy inline handler window=5 server1@ctl:GET_DEV_INFO:before
+1381 v7.4 fail-io hand-off copy inline handler window=5 server1@ctl:GET_DEV_INFO:after
+1382 v7.4 fail-io hand-off copy inline handler window=5 server1@ctl:GET_PARAMS:before
+1383 v7.4 fail-io hand-off copy inline handler window=5 server1@ctl:GET_PARAMS:after
+1384 v7.4 fail-io hand-off copy inline handler window=5 server1@ctl:START_USER_RECOVERY:before
+1385 v7.4 fail-io hand-off copy inline handler window=5 server1@ctl:START_USER_RECOVERY:after
+1386 v7.4 fail-io hand-off copy inline handler window=5 server1@ctl:GET_FEATURES:before
+1387 v7.4 fail-io hand-off copy inline handler window=5 server1@ctl:GET_FEATURES:after
+1388 v7.4 fail-io hand-off copy inline handler window=5 server1@ctl:END_USER_RECOVERY:before
+1389 v7.4 fail-io hand-off copy inline handler window=5 server1@ctl:END_USER_RECOVERY:after
 
-# Not in the 1232: the v6.19.14 driver cannot recover from these (TestKillDriverLimit).
+# Not in the 1389: the v6.19.14 driver cannot recover from these (TestKillDriverLimit).
 L01 v6.19.14 reissue hand-off copy goroutine handler window=5 server1@fetch:after queue=0
 L02 v6.19.14 reissue hand-off copy goroutine handler window=5 server1@fetch:before queue=1
 L03 v6.19.14 reissue mid-stream copy goroutine handler window=1 write others-held server0@write:torn req=12 server1@fetch:after queue=0

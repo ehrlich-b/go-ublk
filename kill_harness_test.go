@@ -971,7 +971,9 @@ func (r *killRun) killWindow(specs []ioSpec) ([]*ioState, bool) {
 }
 
 // handOffWindow detaches the server with requests in its hands and others
-// arriving, and recovers the device in a new one.
+// arriving, and recovers the device in a new one. With goroutine dispatch the
+// requests are in the backend; with inline dispatch each queue's thread is in
+// its first one and the others are delivered but not looked at.
 func (r *killRun) handOffWindow(specs []ioSpec) ([]*ioState, bool) {
 	const parked = 6 // three per queue: each keeps an idle tag, so QUIESCE_DEV can finish
 	old := r.cur.Load()
@@ -986,10 +988,14 @@ func (r *killRun) handOffWindow(specs []ioSpec) ([]*ioState, bool) {
 	for _, s := range specs[:parked] {
 		states = append(states, r.submit(s))
 	}
+	taken := parked
+	if r.pt.inline {
+		taken = 2 // one per queue's thread
+	}
 	if !r.until("the server did not take the requests", func() bool {
 		r.mu.Lock()
 		defer r.mu.Unlock()
-		return r.held == parked
+		return r.held == taken
 	}) {
 		return nil, false
 	}
@@ -1003,6 +1009,11 @@ func (r *killRun) handOffWindow(specs []ioSpec) ([]*ioState, bool) {
 		}) {
 			return nil, false
 		}
+	}
+	if r.pt.inline {
+		// Give Detach time to tell the engines to leave while their threads
+		// are still in the handler. Either order is correct.
+		time.Sleep(2 * time.Millisecond)
 	}
 	for _, s := range specs[parked:] {
 		st := r.submit(s)

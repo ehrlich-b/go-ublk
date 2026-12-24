@@ -280,6 +280,28 @@ func killPoints() (points, limit []killPoint) {
 			add(killPoint{v: v, mode: RecoveryReissue, scenario: firstStart, window: -1, kills: []killAt{k}})
 		}
 	}
+	// 9. Hand-offs with inline dispatch: QUIESCE_DEV returns while requests
+	// are delivered and unread, which Detach must still serve. In the modes
+	// without reissue that is the only way they can succeed.
+	for _, v := range kmodel.Versions {
+		for _, mode := range recoveryModes(v) {
+			if v == kmodel.V6_12 && mode != RecoveryReissue {
+				continue // no QUIESCE_DEV: they fail by design
+			}
+			kills := slices.Clone(detach)
+			if v != kmodel.V6_12 {
+				kills = append(kills, killAt{0, "ctl:QUIESCE_DEV:before", -1, -1, 1},
+					killAt{0, "ctl:QUIESCE_DEV:after", -1, -1, 1})
+			}
+			kills = append(kills, recovering[:10]...)
+			for _, k := range kills {
+				if v == kmodel.V6_12 && k.nth == 3 && strings.HasPrefix(k.step, "commit:") {
+					continue // without a drain a thread commits only the request it was in
+				}
+				add(killPoint{v: v, mode: mode, scenario: handOff, window: hw, inline: true, kills: []killAt{k}})
+			}
+		}
+	}
 	return points, limit
 }
 
