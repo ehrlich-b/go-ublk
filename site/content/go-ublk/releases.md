@@ -56,7 +56,7 @@ following. To use it now, ask for the branch:
 - A late completion of a request can no longer complete the tag's next delivery, and a late handler panic stays off it.
 - Descriptor and request ranges are validated before dispatch in every mode, batch completion fields are checked, and FLUSH is treated as having no payload. During a live resize, the new range check widens before requests in a grown range can arrive, and a shrink does not reject requests already delivered.
 - A failed batch commit is no longer resent, so the failed queue can exit.
-- `Device.Size` reports the last size the kernel confirmed; v0.3.0 asks the backend each time when `Params.Size` is 0.
+- `Device.Size` reports the last size the kernel confirmed; v0.3.0 asks the backend each time when `DeviceParams.Size` is 0.
 - A `STOP_DEV` that finishes after its timeout is reported as an orderly stop.
 - `Recover` refuses a dead device at once, waits up to a minute for the kernel to release the previous server, pauses on kernels before 6.16 so that their late quiesce is unlikely to hit the new server, and carries on after a v6.12 server that ended just after `START_USER_RECOVERY`.
 - `Detach` of a failed device skips `QUIESCE_DEV`.

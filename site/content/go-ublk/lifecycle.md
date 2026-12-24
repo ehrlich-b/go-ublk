@@ -121,7 +121,7 @@ dev, err := ublk.Recover(ctx, ids[0], ublk.DefaultParams(backend), nil)
 
 ## Resizing
 
-**`device.Resize(newSize)`** changes the size of a running device (`UPDATE_SIZE`, kernel 6.16+). The backend must already serve the new size when you call it. A shrink does not drain outstanding requests, so keep the old range available until the I/O issued against it has completed; if the completion is lost, `Size` reports the last confirmed size (on `main`; in v0.3.0, a device created with `Params.Size` 0 reports whatever the backend's `Size` returns) and both ranges must stay available until the kernel's size is known. The kernel then updates `/dev/ublkbN`'s capacity and notifies listeners (a filesystem must still be grown separately). On older kernels `Resize` returns an error matching `ErrNotImplemented`.
+**`device.Resize(newSize)`** changes the size of a running device (`UPDATE_SIZE`, kernel 6.16+). The backend must already serve the new size when you call it. A shrink does not drain outstanding requests, so keep the old range available until the I/O issued against it has completed; if the completion is lost, `Size` reports the last confirmed size (on `main`; in v0.3.0, a device created with `DeviceParams.Size` 0 reports whatever the backend's `Size` returns) and both ranges must stay available until the kernel's size is known. The kernel then updates `/dev/ublkbN`'s capacity and notifies listeners (a filesystem must still be grown separately). On older kernels `Resize` returns an error matching `ErrNotImplemented`.
 
 ## States
 
