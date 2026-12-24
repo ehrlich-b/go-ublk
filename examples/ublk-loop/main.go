@@ -294,7 +294,7 @@ func leaveForRecovery(id uint32, lifecycle deviceLifecycle, cause error) error {
 		}
 		return fmt.Errorf("%w; the device had been stopped and is deleted", cause)
 	}
-	return fmt.Errorf("%w; the device is kept (kernel state %s), start the server again to recover it", cause, info.State)
+	return fmt.Errorf("%w; the device is kept (kernel state %s), start the server again with -id=%d to recover it", cause, info.State, id)
 }
 
 // stderrLogger implements ublk.Logger, the public logging hook: two methods over

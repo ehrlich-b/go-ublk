@@ -61,7 +61,7 @@ func fakeShutdown(t *testing.T, mode string) {
 	fake := &fakeLoopLifecycle{t: t, signal: syscall.SIGTERM}
 	createAndServe = func(_ context.Context, params ublk.DeviceParams, _ *ublk.Options) (*ublk.Device, error) {
 		fmt.Printf("fake CreateAndServe recovery=%t\n", params.Recovery == ublk.RecoveryReissue)
-		return &ublk.Device{Path: "fake-device"}, nil
+		return &ublk.Device{ID: 3, Path: "fake-device"}, nil
 	}
 	lifecycleFor = func(*ublk.Device) deviceLifecycle { return fake }
 	shutdownAfter = func(duration time.Duration) <-chan time.Time {
@@ -175,7 +175,7 @@ func TestLoopLeavesFailedDevice(t *testing.T) {
 		wantCode               int
 		wantStderr             string
 	}{
-		{name: "recovery-failed", detach: 1, wantCode: 1, wantStderr: "start the server again to recover it"},
+		{name: "recovery-failed", detach: 1, wantCode: 1, wantStderr: "start the server again with -id=3 to recover it"},
 		{name: "recovery-stopped", detach: 1, delete: 1, wantCode: 1, wantStderr: "had been stopped and is deleted"},
 		{name: "recovery-gone", detach: 1, wantCode: 1, wantStderr: "not found"},
 		{name: "failed", closes: 1, wantStderr: errFakeServing.Error()}, // without -recovery the disk is gone
