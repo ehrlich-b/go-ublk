@@ -563,10 +563,14 @@ func newKillRun(t *testing.T, pt killPoint, sab sabotage, drop string) *killRun 
 	})
 	installSysfsReader(t, nil, os.ErrNotExist)
 	t.Cleanup(restore)
-	file, err := os.CreateTemp(t.TempDir(), "disk")
+	// A file in memory: pread, pwrite and fdatasync on it are real calls, and a
+	// killed process loses nothing that a disk would have kept. A real disk
+	// only adds stalls, long enough on a busy host to look like a hung server.
+	fd, err := unix.MemfdCreate("disk", unix.MFD_CLOEXEC)
 	if err != nil {
 		t.Fatal(err)
 	}
+	file := os.NewFile(uintptr(fd), "disk")
 	t.Cleanup(func() { _ = file.Close() })
 	if err := file.Truncate(1 << 20); err != nil {
 		t.Fatal(err)
