@@ -108,6 +108,10 @@ binary.
   start and at the final stop. Every acknowledged write read back, no request was
   answered twice and no device was left. The one exception is the v6.19.14
   window above, pinned in `TestKillDriverLimit` and not counted in the 1389.
+- `TestKillRandom`: the same checks with the server killed at whatever its nth
+  step happens to be, half the time the next server too. It found nothing the
+  table had not. Run it with
+  `GOUBLK_KILL_RANDOM=300 go test -count=1 . -run TestKillRandom`.
 - `TestHandoffUnderLoad`: ten hand-offs during a steady stream, with the same
   data at the end as without them.
 
