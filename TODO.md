@@ -483,6 +483,9 @@ on v6.0-v6.3 every command go-ublk sends fails with ENODEV. 6.4-6.7 remain unver
     they dropped what they had not looked at. They now serve it first (`Queue.Drain`).
     `TestKillRegressDetachDrain` fails on 971fe3a and passes. Found and checked on the kernel
     model only. `RecoveryReissue` lost nothing: the kernel reissued them.
+    Reading the engine for this also found that a commit queued just as an engine was abandoned
+    could be left unsubmitted, in one narrow ordering shown only on the queue tests' fake
+    (`TestEngineAbandonSubmitsCommit`).
 
 28. **[MITIGATED — 2026-12-24] On v6.19.14 a server killed while recovering can leave a device
     that cannot be recovered or deleted.** A driver defect (docs/KERNEL-MODEL.md): it needs one

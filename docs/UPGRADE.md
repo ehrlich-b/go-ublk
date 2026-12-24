@@ -102,12 +102,12 @@ v7.4), with go-ublk's real control plane and queue engines and a real file as
 the disk. A "server process" there is a simulated process inside the test
 binary.
 
-- `TestKillAnywhere`: a server killed at 1232 named points, listed in
+- `TestKillAnywhere`: a server killed at 1389 named points, listed in
   [testdata/kill-points.txt](../testdata/kill-points.txt), while serving reads,
   writes, FUA writes and flushes, during hand-offs, during recovery, at first
   start and at the final stop. Every acknowledged write read back, no request was
   answered twice and no device was left. The one exception is the v6.19.14
-  window above, pinned in `TestKillDriverLimit` and not counted in the 1232.
+  window above, pinned in `TestKillDriverLimit` and not counted in the 1389.
 - `TestHandoffUnderLoad`: ten hand-offs during a steady stream, with the same
   data at the end as without them.
 
