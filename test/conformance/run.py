@@ -134,6 +134,8 @@ def main():
     clone = work / "lib-ublk"
     head = checkout(options.libublk.resolve(), os.environ.get("LIBUBLK_REV", "main"), clone)
     print(f"lib-ublk head {head}", flush=True)
+    # The table TestABIMatchesLibUblk compares against must be this lib-ublk's.
+    subprocess.run([sys.executable, "-B", str(GOUBLK / "scripts/libublk-abi.py"), "--check", str(clone)], check=True)
     shutil.copyfile(GOUBLK / "test/conformance/goublk_shim.zig", clone / "src/goublk_shim.zig")
     evidence = (options.evidence or work / ("control-" + options.control if options.control else "evidence")).resolve()
     (evidence / "results.json").unlink(missing_ok=True)
