@@ -78,6 +78,7 @@ go-ublk/
     ├── uring/         # io_uring implementation
     ├── uapi/          # Kernel UAPI structs
     ├── kmodel/        # Model of the ublk driver, for tests only (GOUBLK_KMODEL=1)
+    ├── testkernel/    # Hook that lets the examples' tests use the model
     ├── interfaces/    # Internal interfaces (Backend)
     ├── logging/       # Structured logger
     └── constants/     # Shared constants
