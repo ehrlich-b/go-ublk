@@ -3,6 +3,7 @@ package ublk
 import (
 	"context"
 	"errors"
+	"fmt"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -168,4 +169,89 @@ func TestKillRegressRecoveryQueueFails(t *testing.T) {
 	}
 	h.within("Close", d2.Close)
 	h.wantNoDevices()
+}
+
+// killRegressions are the points of TestKillAnywhere's table that fail on the
+// revision before the fixes (971fe3a), by name: 48 lose I/O across a hand-off
+// without a drain, 7 leave a v6.19.14 device that cannot be recovered.
+var killRegressions = []string{
+	"v6.19.14 reissue hand-off user-copy goroutine handler window=5 server1@ctl:GET_QUEUE_AFFINITY:before queue=1",
+	"v6.19.14 reissue hand-off copy goroutine handler window=5 server1@ctl:GET_QUEUE_AFFINITY:after queue=1",
+	"v6.19.14 reissue hand-off user-copy goroutine handler window=5 server1@ring-setup:before nth=2",
+	"v6.19.14 reissue mid-stream copy goroutine handler window=1 write others-done server0@write:torn req=12 server1@ctl:GET_QUEUE_AFFINITY:before queue=1",
+	"v6.19.14 reissue mid-stream copy goroutine handler window=1 write others-done server0@write:torn req=12 server1@ring-setup:before nth=2",
+	"v6.19.14 reissue mid-stream copy goroutine handler window=1 fua others-done server0@fua:before-sync req=8 server1@ctl:GET_QUEUE_AFFINITY:before queue=1",
+	"v6.19.14 reissue mid-stream copy goroutine handler window=1 fua others-done server0@fua:before-sync req=8 server1@ring-setup:before nth=2",
+	"v6.19.14 queue hand-off copy inline handler window=5 server0@commit:before queue=0 nth=3",
+	"v6.19.14 queue hand-off copy inline handler window=5 server0@commit:after queue=1 nth=3",
+	"v6.19.14 queue hand-off copy inline handler window=5 server1@ctl:GET_DEV_INFO:before",
+	"v6.19.14 queue hand-off copy inline handler window=5 server1@ctl:GET_DEV_INFO:after",
+	"v6.19.14 queue hand-off copy inline handler window=5 server1@ctl:GET_PARAMS:before",
+	"v6.19.14 queue hand-off copy inline handler window=5 server1@ctl:GET_PARAMS:after",
+	"v6.19.14 queue hand-off copy inline handler window=5 server1@ctl:START_USER_RECOVERY:before",
+	"v6.19.14 queue hand-off copy inline handler window=5 server1@ctl:START_USER_RECOVERY:after",
+	"v6.19.14 queue hand-off copy inline handler window=5 server1@ctl:GET_FEATURES:before",
+	"v6.19.14 queue hand-off copy inline handler window=5 server1@ctl:GET_FEATURES:after",
+	"v6.19.14 queue hand-off copy inline handler window=5 server1@ctl:END_USER_RECOVERY:before",
+	"v6.19.14 queue hand-off copy inline handler window=5 server1@ctl:END_USER_RECOVERY:after",
+	"v6.19.14 fail-io hand-off copy inline handler window=5 server0@commit:before queue=0 nth=3",
+	"v6.19.14 fail-io hand-off copy inline handler window=5 server0@commit:after queue=1 nth=3",
+	"v6.19.14 fail-io hand-off copy inline handler window=5 server1@ctl:GET_DEV_INFO:before",
+	"v6.19.14 fail-io hand-off copy inline handler window=5 server1@ctl:GET_DEV_INFO:after",
+	"v6.19.14 fail-io hand-off copy inline handler window=5 server1@ctl:GET_PARAMS:before",
+	"v6.19.14 fail-io hand-off copy inline handler window=5 server1@ctl:GET_PARAMS:after",
+	"v6.19.14 fail-io hand-off copy inline handler window=5 server1@ctl:START_USER_RECOVERY:before",
+	"v6.19.14 fail-io hand-off copy inline handler window=5 server1@ctl:START_USER_RECOVERY:after",
+	"v6.19.14 fail-io hand-off copy inline handler window=5 server1@ctl:GET_FEATURES:before",
+	"v6.19.14 fail-io hand-off copy inline handler window=5 server1@ctl:GET_FEATURES:after",
+	"v6.19.14 fail-io hand-off copy inline handler window=5 server1@ctl:END_USER_RECOVERY:before",
+	"v6.19.14 fail-io hand-off copy inline handler window=5 server1@ctl:END_USER_RECOVERY:after",
+	"v7.4 queue hand-off copy inline handler window=5 server0@commit:before queue=0 nth=3",
+	"v7.4 queue hand-off copy inline handler window=5 server0@commit:after queue=1 nth=3",
+	"v7.4 queue hand-off copy inline handler window=5 server1@ctl:GET_DEV_INFO:before",
+	"v7.4 queue hand-off copy inline handler window=5 server1@ctl:GET_DEV_INFO:after",
+	"v7.4 queue hand-off copy inline handler window=5 server1@ctl:GET_PARAMS:before",
+	"v7.4 queue hand-off copy inline handler window=5 server1@ctl:GET_PARAMS:after",
+	"v7.4 queue hand-off copy inline handler window=5 server1@ctl:START_USER_RECOVERY:before",
+	"v7.4 queue hand-off copy inline handler window=5 server1@ctl:START_USER_RECOVERY:after",
+	"v7.4 queue hand-off copy inline handler window=5 server1@ctl:GET_FEATURES:before",
+	"v7.4 queue hand-off copy inline handler window=5 server1@ctl:GET_FEATURES:after",
+	"v7.4 queue hand-off copy inline handler window=5 server1@ctl:END_USER_RECOVERY:before",
+	"v7.4 queue hand-off copy inline handler window=5 server1@ctl:END_USER_RECOVERY:after",
+	"v7.4 fail-io hand-off copy inline handler window=5 server0@commit:before queue=0 nth=3",
+	"v7.4 fail-io hand-off copy inline handler window=5 server0@commit:after queue=1 nth=3",
+	"v7.4 fail-io hand-off copy inline handler window=5 server1@ctl:GET_DEV_INFO:before",
+	"v7.4 fail-io hand-off copy inline handler window=5 server1@ctl:GET_DEV_INFO:after",
+	"v7.4 fail-io hand-off copy inline handler window=5 server1@ctl:GET_PARAMS:before",
+	"v7.4 fail-io hand-off copy inline handler window=5 server1@ctl:GET_PARAMS:after",
+	"v7.4 fail-io hand-off copy inline handler window=5 server1@ctl:START_USER_RECOVERY:before",
+	"v7.4 fail-io hand-off copy inline handler window=5 server1@ctl:START_USER_RECOVERY:after",
+	"v7.4 fail-io hand-off copy inline handler window=5 server1@ctl:GET_FEATURES:before",
+	"v7.4 fail-io hand-off copy inline handler window=5 server1@ctl:GET_FEATURES:after",
+	"v7.4 fail-io hand-off copy inline handler window=5 server1@ctl:END_USER_RECOVERY:before",
+	"v7.4 fail-io hand-off copy inline handler window=5 server1@ctl:END_USER_RECOVERY:after",
+}
+
+// TestKillRegressPoints runs those points.
+func TestKillRegressPoints(t *testing.T) {
+	points, _ := killPoints()
+	byName := map[string]killPoint{}
+	for _, p := range points {
+		byName[p.String()] = p
+	}
+	for i, name := range killRegressions {
+		t.Run(fmt.Sprintf("%02d", i+1), func(t *testing.T) {
+			p, ok := byName[name]
+			if !ok {
+				t.Fatalf("no such kill point: %s", name)
+			}
+			fails := newKillRun(t, p, honest, "").run()
+			for _, f := range fails {
+				t.Error(f)
+			}
+			if len(fails) > 0 {
+				t.Log("point: ", p)
+			}
+		})
+	}
 }
