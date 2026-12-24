@@ -22,7 +22,8 @@ class ClaimTests(unittest.TestCase):
     def problems(self, releases=GOOD, library="lib-ublk is not public yet", facts=None,
                  extra=()):
         claims = {"facts": facts or {"tag": record("v0.3.0"), "tagged": record("2026-11-01"),
-                                     "other": record("2026-10-04")},
+                                     "other": record("2026-10-04"), "kernel": record("6.12.3")},
+                  "kernels": {"go-ublk/releases/index.html": ["6.12.3=kernel"]},
                   "pages": {name: ["v0.3.0=tag", "2026-11-01=tagged", "Nov 1, 2026=tagged"]
                             for name in ("README.md", "go-ublk/releases/index.html")}}
         with tempfile.TemporaryDirectory(prefix="ublk-claims-") as temporary:
@@ -102,9 +103,28 @@ class ClaimTests(unittest.TestCase):
                 self.assertTrue(checker.agrees(token, value))
                 self.assertFalse(checker.agrees(token, "2025-01-02"))
 
-    def test_kernel_versions_are_counted_not_judged(self):
+    def test_kernel_versions_are_told_apart(self):
         self.assertEqual(checker.tokens("Linux 6.12.3 and v7.3-rc5, go-ublk v0.3.0"),
-                         (["v0.3.0"], 2))
+                         (["v0.3.0"], ["6.12.3", "v7.3-rc5"]))
+
+    def test_a_changed_kernel_version_fails(self):
+        self.assert_fails("releases/index.html: kernel version 1 is '6.12.4'",
+                          releases=GOOD.replace("6.12.3", "6.12.4"))
+
+    def test_an_added_or_removed_kernel_version_fails(self):
+        self.assert_fails("kernel version 2 is '7.2.8'", releases=GOOD + "<p>7.2.8</p>")
+        self.assert_fails("kernel version 1 is nothing", releases=GOOD.replace("Linux 6.12.3", "Linux"))
+
+    def test_a_generated_page_must_match_its_data(self):
+        page = "reference/matrix/index.html"
+        original = checker.GENERATED[page]
+        checker.GENERATED[page] = lambda root: checker.kernel_counts("6.8.12 6.8.12")
+        try:
+            self.assertEqual(self.problems(extra=[(page, "6.8.12 and 6.8.12")]), [])
+            self.assert_fails("'6.8.13' is not in the page's data", extra=[(page, "6.8.12 and 6.8.13")])
+            self.assert_fails("'6.8.12' of the data is not on the page", extra=[(page, "6.8.12")])
+        finally:
+            checker.GENERATED[page] = original
 
 
 if __name__ == "__main__":

@@ -9,14 +9,23 @@ the dates and versions on it in order, each with the fact it states. The check
 fails when a page's list differs from what is on the page, or when a listed
 token no longer agrees with the value read from the fact's source.
 
-Most kernel versions (major 4 and up) are counted and not judged. What Ubuntu
-and Debian ship changes by the week, so the statements about that must be the
-ones site/claims-evidence.json gives, with its date; fetch-claim-evidence.py
-refreshes that file. An undated "current" after a kernel version fails.
+Kernel versions (major 4 and up) are judged separately. A page generated from a
+data file must hold exactly the versions in the data its template shows; see
+GENERATED. Every other page lists its versions in order under "kernels", each
+with the fact it comes from. A version that agrees with its source shows that the
+source names it, not that the sentence around it is true. A fact marked
+"unverified" is counted as such. The pattern does not see two-part versions
+without a "v", such as "7.1 and later".
+
+What Ubuntu and Debian ship changes by the week, so the statements about that
+must be the ones site/claims-evidence.json gives, with its date;
+fetch-claim-evidence.py refreshes that file. An undated "current" after a kernel
+version fails.
 
 Run "make site-check-claims". With --list, print every token with its context.
 """
 import argparse
+from collections import Counter
 from html.parser import HTMLParser
 import json
 from pathlib import Path
@@ -135,9 +144,52 @@ def is_kernel(token):
 
 
 def tokens(text):
-    """The judged tokens of a text, and the number of kernel versions passed over."""
+    """The dates and product versions of a text, and its kernel versions."""
     found = TOKEN.findall(text)
-    return [t for t in found if not is_kernel(t)], sum(map(is_kernel, found))
+    return [t for t in found if not is_kernel(t)], [t for t in found if is_kernel(t)]
+
+
+def kernel_counts(*texts):
+    return Counter(t for text in texts for t in tokens(" ".join(str(text or "").split()))[1])
+
+
+def data(root, name):
+    return json.loads((root / "site/data" / name).read_text(encoding="utf-8"))
+
+
+def uapi_versions(root, kind=None):
+    """What the uapi-table shortcode shows, of one kind or all."""
+    uapi = data(root, "uapi.json")
+    shown = [i for i in uapi["items"] if kind in (None, i["kind"])]
+    return kernel_counts(uapi["source"]["kernel"], *(
+        text for i in shown for text in (i.get("value"), i.get("summary"), i.get("details"),
+                                         i.get("notes"), i["go_ublk"].get("notes"))))
+
+
+def matrix_versions(root):
+    """What the matrix shortcode shows."""
+    runs = data(root, "matrix.json")["runs"]
+    return kernel_counts(*(run.get(k) for run in runs for k in
+                           ("kernel", "upstream", "distro", "family", "boot", "accel")),
+                         *(t.get(k) for run in runs for t in run.get("results") or []
+                           for k in ("test", "detail")))
+
+
+# Pages whose kernel versions all come from the data their template shows. A
+# version written by hand on one of them fails too.
+GENERATED = {
+    "reference/uapi/index.html": uapi_versions,
+    "guide/features/index.html": lambda root: uapi_versions(root, "feature"),
+    "reference/matrix/index.html": matrix_versions,
+}
+
+
+def first_difference(actual, expected, listed):
+    at = next((i for i, (a, b) in enumerate(zip(actual, expected)) if a != b),
+              min(len(actual), len(expected)))
+    now = repr(actual[at]) if at < len(actual) else "nothing"
+    was = f"{expected[at]!r} ({listed[at][1]})" if at < len(expected) else "nothing"
+    return at + 1, now, was
 
 
 def agrees(token, value):
@@ -254,8 +306,9 @@ def check_releases(root):
 
 
 def check(site, claims, readme, root=ROOT):
-    """Return (problems, tokens judged, kernel versions not judged)."""
-    problems, judged, skipped = [], 0, 0
+    """Return (problems, tokens judged, counts of kernel versions)."""
+    problems, judged = [], 0
+    kernel = Counter()
     values = {}
     for name, fact in claims["facts"].items():
         try:
@@ -263,29 +316,47 @@ def check(site, claims, readme, root=ROOT):
         except (OSError, KeyError, IndexError, ValueError) as error:
             problems.append(f"fact {name}: {error}")
     if problems:
-        return problems, 0, 0
+        return problems, 0, kernel
     latest = re.escape(latest_tag(root))
     found = pages(site, readme)
     used = set()
     for name, path in found.items():
         text = page_text(path)
         actual, kernels = tokens(text)
-        skipped += kernels
         listed = [entry.split("=", 1) for entry in claims["pages"].get(name, [])]
-        expected = [token for token, _ in listed]
-        if actual != expected:
-            at = next((i for i, (a, b) in enumerate(zip(actual, expected)) if a != b),
-                      min(len(actual), len(expected)))
-            now = repr(actual[at]) if at < len(actual) else "nothing"
-            was = f"{expected[at]!r} ({listed[at][1]})" if at < len(expected) else "nothing"
-            problems.append(f"{name}: token {at + 1} is {now} where site/claims.json lists {was}")
+        lists = [("token", actual, listed)]
+        if name in GENERATED:
+            try:
+                expected = GENERATED[name](root)
+            except (OSError, KeyError, ValueError) as error:
+                problems.append(f"{name}: cannot read its data: {error!r}")
+            else:
+                for token in sorted((Counter(kernels) - expected).elements()):
+                    problems.append(f"{name}: kernel version {token!r} is not in the page's data")
+                for token in sorted((expected - Counter(kernels)).elements()):
+                    problems.append(f"{name}: kernel version {token!r} of the data is not on the page")
+                kernel["generated"] += len(kernels)
         else:
+            lists.append(("kernel version", kernels,
+                          [entry.split("=", 1) for entry in claims.get("kernels", {}).get(name, [])]))
+        for what, actual, listed in lists:
+            expected = [token for token, _ in listed]
+            if actual != expected:
+                at, now, was = first_difference(actual, expected, listed)
+                problems.append(f"{name}: {what} {at} is {now} where site/claims.json lists {was}")
+                continue
             for token, fact in listed:
-                judged += 1
-                used.add(fact)
                 if fact not in values:
                     problems.append(f"{name}: {token!r} names unknown fact {fact}")
-                elif not agrees(token, values[fact]):
+                    continue
+                used.add(fact)
+                if what == "token":
+                    judged += 1
+                elif claims["facts"][fact].get("unverified"):
+                    kernel["unverified"] += 1
+                else:
+                    kernel["traced"] += 1
+                if not agrees(token, values[fact]):
                     problems.append(f"{name}: {token!r} disagrees with {fact}, which is {values[fact]}")
         for pattern, what in FORBIDDEN:
             match = re.search(pattern, text, re.I)
@@ -294,23 +365,25 @@ def check(site, claims, readme, root=ROOT):
     try:
         values = shipped(root)
     except (OSError, KeyError, TypeError, ValueError) as error:
-        return problems + [f"{EVIDENCE}: {error!r}"], judged, skipped
+        return problems + [f"{EVIDENCE}: {error!r}"], judged, kernel
     required = [(name, pattern.format(latest=latest)) for name, pattern in REQUIRED]
     required += [(name, pattern.format(**values)) for name, pattern in SHIPPED if name in found]
     for name, pattern in required:
         text = page_text(found[name]) if name in found else ""
         if not re.search(pattern, text):
             problems.append(f"{name}: missing the statement /{pattern}/")
-    for name in sorted(set(claims["pages"]) - set(found)):
+    for name in sorted(set(claims["pages"]) | set(claims.get("kernels", {}))):
+        if name in found:
+            continue
         problems.append(f"{name}: listed in site/claims.json but not built")
-    return problems, judged, skipped
+    return problems, judged, kernel
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("public", type=Path, help="the built site")
     parser.add_argument("--claims", type=Path, default=CLAIMS)
-    parser.add_argument("--list", action="store_true")
+    parser.add_argument("--list", action="store_true", help="print every token, kernel versions too")
     args = parser.parse_args()
     if not (args.public / "index.html").is_file():
         raise SystemExit(f"no built site in {args.public}; run make site")
@@ -320,10 +393,9 @@ def main():
         for name, path in pages(args.public, readme).items():
             text = page_text(path)
             for match in TOKEN.finditer(text):
-                if not is_kernel(match[0]):
-                    print(f"{name}\t{match[0]}\t{text[max(0, match.start() - 60):match.end() + 30]}")
+                print(f"{name}\t{match[0]}\t{text[max(0, match.start() - 60):match.end() + 30]}")
         return 0
-    problems, judged, skipped = check(args.public, claims, readme)
+    problems, judged, kernel = check(args.public, claims, readme)
     if not problems:
         problems = check_releases(ROOT)
     for problem in problems:
@@ -332,7 +404,9 @@ def main():
         print(f"FAIL: {len(problems)} problem(s)")
         return 1
     print(f"PASS: {judged} dates and versions on {len(claims['pages'])} pages agree with "
-          f"{len(claims['facts'])} sources; {skipped} kernel versions not matched to a source one by one")
+          f"{len(claims['facts'])} sources; kernel versions: {kernel['traced']} hand-written ones "
+          f"traced to a source, {kernel['unverified']} unverified, {kernel['generated']} on "
+          f"generated pages match their data")
     return 0
 
 
