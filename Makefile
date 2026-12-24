@@ -54,7 +54,7 @@ endif
 #==============================================================================
 
 .PHONY: all build verify suite release-check crash clean test test-unit test-uapi-fuzz test-integration test-large-io-kernel \
-	test-large-io-kernel-compile deps tidy fmt lint vet help
+	test-large-io-kernel-compile conformance deps tidy fmt lint vet help
 
 all: deps build test
 
@@ -127,6 +127,13 @@ test-unit:
 	@echo "Running unit tests..."
 	$(GOTEST) -v ./...
 	$(GOTEST) -v -tags=!integration ./test/unit/...
+
+# lib-ublk's device-free conformance test with go-ublk as one more row, and the
+# comparison of the two libraries' wire layouts. Needs a lib-ublk repository
+# (LIBUBLK=...) and its toolchains, zig 0.15.2 among them. No device or root.
+conformance:
+	@test -n "$(LIBUBLK)" || { echo "usage: make conformance LIBUBLK=<lib-ublk repository>"; exit 2; }
+	python3 -B test/conformance/run.py "$(LIBUBLK)"
 
 # Synthetic userspace fuzzing only. Each target has an explicit time budget;
 # cap process/package concurrency as well as input sizes in the fuzz functions.

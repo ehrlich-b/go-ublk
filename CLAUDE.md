@@ -48,6 +48,12 @@ make test-unit          # Run unit tests (on Linux)
 The commands above are device-free on Linux. The documentation check runs them
 in a temporary source copy so build outputs stay outside the working checkout.
 
+**Needs a lib-ublk repository and its toolchains** (see `docs/INTERNALS.md`):
+
+```console
+make conformance LIBUBLK=/path/to/lib-ublk.git
+```
+
 **Unrun guest examples.** The following commands require a disposable VM.
 
 ```bash

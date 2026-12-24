@@ -1,7 +1,8 @@
 // Package testkernel lets tests of other packages, such as the examples, run
 // go-ublk's public API against something other than the running kernel. Being
 // internal, it cannot be reached from outside this module, and nothing but
-// tests calls it.
+// tests and the conformance server (test/conformance, built only with
+// -tags conformance) calls it.
 package testkernel
 
 import (

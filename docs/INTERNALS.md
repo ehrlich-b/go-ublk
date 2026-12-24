@@ -108,6 +108,14 @@ errnos (`queue.Errno`), which newer kernels pass through `errno_to_blk_status`.
   scripts against it.
 - `test/suite` (`make suite`) is the real-kernel conformance suite; `test/matrix`
   boots it under many kernels. Every finding from those runs is in `TODO.md`.
+- `make conformance LIBUBLK=<repository>` compares go-ublk with lib-ublk, the Zig
+  library that speaks the same protocol (`test/conformance`). lib-ublk's device-free
+  runner builds its RAM server for C and seven bindings; the wrapper adds go-ublk as
+  a ninth row, served by lib-ublk's own fake driver, and checks the same I/O,
+  lifecycle events and teardown. That fake is permissive (it does not require FETCH
+  first or the server's real pid), so a pass says nothing about those; the kernel
+  model above does. The runner needs lib-ublk's toolchains: zig 0.15.2, cargo, Go,
+  clang++, node, bwrap and the `lang` compiler (`LANG_COMPILER`).
 
 ## Key files
 
