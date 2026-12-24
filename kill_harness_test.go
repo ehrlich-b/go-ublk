@@ -41,6 +41,9 @@ const (
 	diskSectors   = 16 * regionSectors // the part of the disk the stream uses
 	partBytes     = 4096
 	harnessWait   = 30 * time.Second // longer than anything healthy takes
+	// A request may sit in an fdatasync of the real file, which on a busy host
+	// has taken more than harnessWait.
+	requestWait = 3 * time.Minute
 )
 
 type ioKind int
@@ -276,6 +279,7 @@ type killRun struct {
 	killed    []landed // where each kill landed
 	writes    []span   // complete pwrites
 	syncs     []span   // complete fdatasyncs
+	syncing   atomic.Int32
 	delivered map[int][]*kmodel.Process
 	gate      chan struct{}
 	hold      map[int]bool
@@ -486,7 +490,10 @@ func (b *killBackend) write(p []byte, off int64, fua bool) (int, error) {
 
 func (b *killBackend) sync() error {
 	start := b.r.seq.Add(1)
-	if err := unix.Fdatasync(int(b.r.file.Fd())); err != nil {
+	b.r.syncing.Add(1)
+	err := unix.Fdatasync(int(b.r.file.Fd()))
+	b.r.syncing.Add(-1)
+	if err != nil {
 		return err
 	}
 	b.r.mu.Lock()
@@ -764,7 +771,7 @@ func (r *killRun) submit(spec ioSpec) *ioState {
 	r.mu.Unlock()
 	st.req = r.h.k.SubmitFlags(r.id, spec.q, opOf(spec.kind), flags, spec.sector, data)
 	go func() {
-		err := st.req.Wait(3 * harnessWait)
+		err := st.req.Wait(2 * requestWait)
 		r.mu.Lock()
 		st.err, st.ack = err, r.seq.Add(1)
 		r.mu.Unlock()
@@ -775,7 +782,7 @@ func (r *killRun) submit(spec ioSpec) *ioState {
 
 // await waits for the requests, replacing the server if it has been killed.
 func (r *killRun) await(states []*ioState) bool {
-	end := time.Now().Add(harnessWait)
+	end := time.Now().Add(requestWait)
 	for _, st := range states {
 		for done := false; !done; {
 			select {
@@ -786,10 +793,12 @@ func (r *killRun) await(states []*ioState) bool {
 					if !r.recover() {
 						return false
 					}
-					end = time.Now().Add(harnessWait)
+					end = time.Now().Add(requestWait)
 				}
 				if time.Now().After(end) {
-					r.timeout(fmt.Sprintf("request %d (%s) never completed", st.spec.n, st.spec.kind))
+					r.stuck = true
+					r.failf("TIMEOUT (harness): request %d (%s) never completed after %v; kills done %d of %d; fdatasync calls in progress: %d",
+						st.spec.n, st.spec.kind, requestWait, r.killsDone(), len(r.pt.kills), r.syncing.Load())
 					return false
 				}
 			}
