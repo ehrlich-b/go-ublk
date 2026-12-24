@@ -162,6 +162,8 @@ There is no exit work, and the window looks different: `GET_DEV_INFO` copies the
 3. The last close of `/dev/ublkcN` clears `UB_STATE_OPEN` at once.
 4. If every tag was in use there is no command to cancel. Only a request timing out gets the driver to look: `if (!ubq_daemon_is_dying(ubq))` (v6.12:1224), then `if (ublk_abort_requests(ub, ubq)) {` (v6.12:1238). The driver sets no timeout of its own, so this takes the block layer's default of 30 seconds. `Recover` waits a minute for this reason.
 
+v6.12 has a race here that no server can prevent. The cancel of each queue's first command schedules the work, so it can be scheduled a second time while it runs, and `START_USER_RECOVERY` does not wait for it. If that second run is late, it finds the new server in place: `if (ub->dev_info.state != UBLK_S_DEV_LIVE)` (v6.12:1564) lets it quiesce a device that is live again, and its last step, `ublk_cancel_dev(ub);` (v6.12:1569), cancels the new server's commands. `TestV612LateQuiesceWork` shows it on the model. The drivers with exit work do not have it, because `UB_STATE_OPEN` stays set until that work is done.
+
 ### Cleaning up
 
 `STOP_DEV` and `DEL_DEV` are safe at any point of the above, including inside the window, and neither asks who the owner is.
@@ -201,6 +203,8 @@ In go-ublk:
 - `ublk-loop -recovery` tried to recover a device left `DEAD` by a server killed before `START_DEV` or after `STOP_DEV`. It failed after 30 seconds, on every restart. It now deletes the device and creates it again.
 - `Recover` retried a `DEAD` device for 30 seconds and then asked whether the previous server was still running. It now refuses at once and says what to do.
 - `Recover` gave up after 30 seconds, when the v6.12 driver may only then be noticing the crash. It now waits a minute.
+
+In the v6.12 driver: a late `quiesce_work` can stop a device that was already recovered (above). go-ublk cannot see that the work is pending, so nothing was changed for it.
 
 In the hand-written fakes:
 

@@ -8,8 +8,10 @@ import (
 	"syscall"
 	"testing"
 	"time"
+	"unsafe"
 
 	"ublk.ehrlich.dev/go-ublk/internal/uapi"
+	"ublk.ehrlich.dev/go-ublk/internal/uring"
 )
 
 const (
@@ -408,6 +410,63 @@ func TestModelCanFail(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// TestV612LateQuiesceWork is a race in the v6.12 driver, not in go-ublk. Each
+// queue whose command is cancelled schedules quiesce_work, and nothing waits
+// for a second run of it before START_USER_RECOVERY. A server that closes its
+// queues' rings one after the other can leave one behind, which then quiesces
+// the device under its new server and cancels that server's commands.
+func TestV612LateQuiesceWork(t *testing.T) {
+	r := newRig(V6_12, "", true)
+	r.add(reissue)
+	old := r.k.Spawn()
+	fd, err := old.OpenChar("/dev/ublkc0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var rings [2]*IORing
+	buf := make([]byte, 4*65536)
+	for q := range rings {
+		if rings[q], err = old.NewIORing(fd, 4); err != nil {
+			t.Fatal(err)
+		}
+		for tag := range 2 {
+			sqe := rings[q].GetSQE()
+			sqe.Opcode = uring.IORING_OP_URING_CMD
+			sqe.SetCmdOp(uapi.UblkIOCmd(uapi.UBLK_IO_FETCH_REQ))
+			*(*uapi.UblksrvIOCmd)(unsafe.Pointer(sqe.Cmd())) = uapi.UblksrvIOCmd{
+				QID: uint16(q), Tag: uint16(tag), Addr: uint64(uintptr(unsafe.Pointer(&buf[(2*q+tag)*65536]))),
+			}
+		}
+		if _, err := rings[q].Submit(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	r.do("START_DEV", uapi.UBLK_U_CMD_START_DEV, uint64(old.PID), nil, 0)
+	held := r.k.Submit(0, 1, uapi.UBLK_IO_OP_WRITE, 0, make([]byte, 4096))
+	_ = rings[0].Close()
+	r.k.Step() // quiesce_work, which waits for the request queue 1 holds
+	_ = rings[1].Close()
+	_ = r.k.CloseChar(fd)
+	for end := time.Now().Add(r.stuck); r.info().State != uapi.UBLK_S_DEV_QUIESCED && time.Now().Before(end); {
+		time.Sleep(time.Millisecond)
+	}
+	if got := fmt.Sprint(r.k.Pending()); got != "[quiesce_work]" {
+		t.Fatalf("pending work %s, want a second quiesce_work", got)
+	}
+	r.do("START_USER_RECOVERY", uapi.UBLK_U_CMD_START_USER_RECOVERY, 0, nil, 0)
+	next := r.serve(false)
+	r.do("END_USER_RECOVERY", uapi.UBLK_U_CMD_END_USER_RECOVERY, uint64(next.PID), nil, 0)
+	r.io("request the old server held", held, nil)
+	r.state("after recovery", uapi.UBLK_S_DEV_LIVE)
+	r.k.Resume()
+	r.settle()
+	r.state("after the late quiesce_work", uapi.UBLK_S_DEV_QUIESCED)
+	r.del()
+	if r.err != nil {
+		t.Fatal(r.err)
 	}
 }
 

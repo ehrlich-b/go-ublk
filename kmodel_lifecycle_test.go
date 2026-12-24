@@ -449,6 +449,9 @@ func TestRecoverAfterDetach(t *testing.T) {
 				time.AfterFunc(20*time.Millisecond, b.open)
 				h.within("Detach", d.Detach)
 				h.become()
+				if v == kmodel.V6_12 {
+					h.settle() // that driver can quiesce the device late: TestV612LateQuiesceWork
+				}
 				if err := held.Wait(modelWait); err != nil {
 					t.Errorf("request in flight at Detach: %v", err)
 				}
