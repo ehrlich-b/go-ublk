@@ -21,7 +21,7 @@ Two files were read, `include/uapi/linux/ublk_cmd.h` and `drivers/block/ublk_drv
 
 v6.19.14 is the newest 6.x release, and it has the "live, no owner" window. v7.4 is there for `TRY_STOP_DEV`, `REG_BUF` and `UNREG_BUF`, which go-ublk sends and no 6.x driver has.
 
-A citation such as `ub->ub_disk = NULL;` (v6.12:1612, v6.19.14:2025, v7.4:3036) means that line of `ublk_drv.c` in each version, and that the line contains the quoted text. `TestSourceCitations` checks the checksums and every citation on this page and in the model:
+A citation such as `ub->ub_disk = NULL;` (v6.12:1612, v6.19.14:2025, v7.4:3036) means that line of `ublk_drv.c` in each version, and that the line contains the quoted text. `TestSourceCitations` checks every citation on this page and in the model against `internal/kmodel/testdata/ublk_drv-lines.txt`, which holds the cited lines. Given the source, it also checks the checksums and that file:
 
 ```bash
 K=/tmp/ublk-src
@@ -32,6 +32,8 @@ for t in torvalds/v6.12 gregkh/v6.19.14 torvalds/v7.4; do
 done
 GOUBLK_KMODEL_SRC=$K go test -count=1 -run TestSourceCitations ./internal/kmodel
 ```
+
+After changing a citation, run it with `GOUBLK_KMODEL_WRITE_DOC=1` as well, which rewrites the file.
 
 ## Running the tests on the model
 
@@ -164,6 +166,13 @@ There is no exit work, and the window looks different: `GET_DEV_INFO` copies the
 
 v6.12 has a race here that no server can prevent. The cancel of each queue's first command schedules the work, so it can be scheduled a second time while it runs, and `START_USER_RECOVERY` does not wait for it. If that second run is late, it finds the new server in place: `if (ub->dev_info.state != UBLK_S_DEV_LIVE)` (v6.12:1564) lets it quiesce a device that is live again, and its last step, `ublk_cancel_dev(ub);` (v6.12:1569), cancels the new server's commands. `TestV612LateQuiesceWork` shows it on the model. The drivers with exit work do not have it, because `UB_STATE_OPEN` stays set until that work is done.
 
+go-ublk cannot see that the work is pending, so it does two things about it:
+
+- `Recover` pauses for 250 ms after `START_USER_RECOVERY`, before it sends any `FETCH_REQ`. If the work runs then, the state is still `QUIESCED` and there are no commands, `ublk_queue_reinit(ub, ublk_get_queue(ub, i));` (v6.12:2726) having cleared them, so it does nothing. A driver has the race if it lacks `UBLK_F_QUIESCE`, or at least may have it.
+- If the work comes even later, the new server's device fails. `ublk-loop -recovery` then calls `Detach` and exits instead of `Close`, which would delete the device, and the next start recovers it. `TestRecoverLateQuiesceWork` runs both cases.
+
+One gap is left. If the work runs after the first `FETCH_REQ` but before `END_USER_RECOVERY`, that command still succeeds, and the device is `LIVE` with cancelled commands that no later cancel or timeout will notice. Such a device has to be deleted. Only the pause protects against this.
+
 ### Cleaning up
 
 `STOP_DEV` and `DEL_DEV` are safe at any point of the above, including inside the window, and neither asks who the owner is.
@@ -202,9 +211,11 @@ In go-ublk:
 
 - `ublk-loop -recovery` tried to recover a device left `DEAD` by a server killed before `START_DEV` or after `STOP_DEV`. It failed after 30 seconds, on every restart. It now deletes the device and creates it again.
 - `Recover` retried a `DEAD` device for 30 seconds and then asked whether the previous server was still running. It now refuses at once and says what to do.
+- `ublk-loop -recovery` called `Close`, which deletes the device, when the device failed under it. After the v6.12 race above, or a `QUIESCE_DEV` from another process, the disk was intact and could have been recovered. It now lets go of it and exits.
+- `Recover` went on retrying a device that was stopped or deleted while it waited. It now looks at the state before each retry.
 - `Recover` gave up after 30 seconds, when the v6.12 driver may only then be noticing the crash. It now waits a minute.
 
-In the v6.12 driver: a late `quiesce_work` can stop a device that was already recovered (above). go-ublk cannot see that the work is pending, so nothing was changed for it.
+In the v6.12 driver: a late `quiesce_work` can stop a device that was already recovered (above).
 
 In the hand-written fakes:
 

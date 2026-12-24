@@ -1,0 +1,184 @@
+# The lines of the Linux ublk driver that docs/KERNEL-MODEL.md and the model cite,
+# written by TestSourceCitations from the files with these checksums. Do not edit.
+v6.12 ublk_cmd.h 228b0e1814e0512ea1e139ad222042adcb20ba47d6e8faf8a33c1f75a43960ec
+v6.12 ublk_drv.c 88c03e8fb6969670cd98a8354af367ac7888e38ea829eff37182af8d9300d67c
+v6.12:697 clear_bit(UB_STATE_USED, &ub->state);
+v6.12:1067 blk_mq_requeue_request(req, false);
+v6.12:1069 ublk_put_req_ref(ubq, req);
+v6.12:1076 io->flags |= UBLK_IO_FLAG_OWNED_BY_SRV;
+v6.12:1095 blk_mq_requeue_request(rq, false);
+v6.12:1133 io->flags |= UBLK_IO_FLAG_NEED_GET_DATA;
+v6.12:1145 io->flags &= ~UBLK_IO_FLAG_NEED_GET_DATA;
+v6.12:1224 if (!ubq_daemon_is_dying(ubq))
+v6.12:1238 if (ublk_abort_requests(ub, ubq)) {
+v6.12:1274 if (unlikely(ubq->canceling)) {
+v6.12:1306 if (test_and_set_bit(UB_STATE_OPEN, &ub->state))
+v6.12:1316 clear_bit(UB_STATE_OPEN, &ub->state);
+v6.12:1419 ubq->canceling = true;
+v6.12:1457 io_uring_cmd_done(io->cmd, UBLK_IO_RES_ABORT, 0, issue_flags);
+v6.12:1493 schedule_work(&ub->quiesce_work);
+v6.12:1495 schedule_work(&ub->stop_work);
+v6.12:1555 ub->dev_info.state = UBLK_S_DEV_QUIESCED;
+v6.12:1564 if (ub->dev_info.state != UBLK_S_DEV_LIVE)
+v6.12:1569 ublk_cancel_dev(ub);
+v6.12:1598 if (ub->dev_info.state == UBLK_S_DEV_DEAD)
+v6.12:1605 del_gendisk(ub->ub_disk);
+v6.12:1610 ub->dev_info.state = UBLK_S_DEV_DEAD;
+v6.12:1612 ub->ub_disk = NULL;
+v6.12:1634 complete_all(&ub->completion);
+v6.12:1760 ublk_fill_io_cmd(io, cmd, ub_cmd->addr);
+v6.12:1787 ublk_commit_completion(ub, ub_cmd);
+v6.12:2089 idr_remove(&ublk_index_idr, ub->ub_number);
+v6.12:2138 ublk_stop_dev(ub);
+v6.12:2167 cdev_device_del(&ub->cdev, &ub->cdev_dev);
+v6.12:2273 ub->dev_info.state = UBLK_S_DEV_LIVE;
+v6.12:2430 ret = ublk_alloc_dev_number(ub, header->dev_id);
+v6.12:2522 if (!test_bit(UB_STATE_DELETED, &ub->state)) {
+v6.12:2546 if (wait && wait_event_interruptible(ublk_idr_wq, ublk_idr_freed(idx)))
+v6.12:2578 if (copy_to_user(argp, &ub->dev_info, sizeof(ub->dev_info)))
+v6.12:2659 ub->params.types &= UBLK_PARAM_TYPE_ALL;
+v6.12:2702 if (!ublk_can_use_recovery(ub))
+v6.12:2704 if (!ub->nr_queues_ready)
+v6.12:2719 if (test_bit(UB_STATE_OPEN, &ub->state) ||
+v6.12:2726 ublk_queue_reinit(ub, ublk_get_queue(ub, i));
+v6.12:2731 init_completion(&ub->completion);
+v6.12:2748 if (wait_for_completion_interruptible(&ub->completion))
+v6.12:2768 blk_mq_kick_requeue_list(ub->ub_disk->queue);
+v6.12:2769 ub->dev_info.state = UBLK_S_DEV_LIVE;
+v6.12:2916 if (cmd_op == UBLK_U_CMD_GET_FEATURES) {
+v6.12:2933 case UBLK_CMD_START_DEV:
+v6.12:2936 case UBLK_CMD_STOP_DEV:
+v6.12:2939 case UBLK_CMD_GET_DEV_INFO:
+v6.12:2940 case UBLK_CMD_GET_DEV_INFO2:
+v6.12:2943 case UBLK_CMD_ADD_DEV:
+v6.12:2946 case UBLK_CMD_DEL_DEV:
+v6.12:2949 case UBLK_CMD_DEL_DEV_ASYNC:
+v6.12:2952 case UBLK_CMD_GET_QUEUE_AFFINITY:
+v6.12:2955 case UBLK_CMD_GET_PARAMS:
+v6.12:2958 case UBLK_CMD_SET_PARAMS:
+v6.12:2961 case UBLK_CMD_START_USER_RECOVERY:
+v6.12:2964 case UBLK_CMD_END_USER_RECOVERY:
+v6.12:2968 ret = -ENOTSUPP;
+v6.19.14 ublk_cmd.h b33e00cd199499fb8ba2ca8e4edb5ef0c737ef37ce9ff45d2c813cf5aae44b90
+v6.19.14 ublk_drv.c 22af048208d4c733a49df224c2a773d22e7b13a6e4bef2d2b020e9f2bd921987
+v6.19.14:866 clear_bit(UB_STATE_USED, &ub->state);
+v6.19.14:1162 io->flags |= UBLK_IO_FLAG_OWNED_BY_SRV;
+v6.19.14:1190 blk_mq_requeue_request(rq, false);
+v6.19.14:1315 io->flags |= UBLK_IO_FLAG_NEED_GET_DATA;
+v6.19.14:1448 if (unlikely(ubq->canceling)) {
+v6.19.14:1546 if (test_and_set_bit(UB_STATE_OPEN, &ub->state))
+v6.19.14:1658 static void ublk_ch_release_work_fn(struct work_struct *work)
+v6.19.14:1679 schedule_delayed_work(&ub->exit_work, 1);
+v6.19.14:1736 ublk_stop_dev_unlocked(ub);
+v6.19.14:1740 ub->dev_info.state = UBLK_S_DEV_QUIESCED;
+v6.19.14:1742 ub->dev_info.state = UBLK_S_DEV_FAIL_IO;
+v6.19.14:1754 clear_bit(UB_STATE_OPEN, &ub->state);
+v6.19.14:1771 schedule_delayed_work(&ub->exit_work, 0);
+v6.19.14:1819 blk_mq_requeue_request(req, false);
+v6.19.14:1821 io->res = -EIO;
+v6.19.14:1865 ublk_set_canceling(ub, true);
+v6.19.14:1904 io_uring_cmd_done(io->cmd, UBLK_IO_RES_ABORT, issue_flags);
+v6.19.14:2023 ub->dev_info.state = UBLK_S_DEV_DEAD;
+v6.19.14:2025 ub->ub_disk = NULL;
+v6.19.14:2036 if (ub->dev_info.state == UBLK_S_DEV_DEAD)
+v6.19.14:2041 del_gendisk(ub->ub_disk);
+v6.19.14:2086 complete_all(&ub->completion);
+v6.19.14:2295 ublk_fill_io_cmd(io, cmd);
+v6.19.14:2361 io->flags &= ~UBLK_IO_FLAG_NEED_GET_DATA;
+v6.19.14:2473 __ublk_complete_rq(req, io, ublk_dev_need_map_io(ub));
+v6.19.14:2794 idr_remove(&ublk_index_idr, ub->ub_number);
+v6.19.14:2864 cdev_device_del(&ub->cdev, &ub->cdev_dev);
+v6.19.14:3002 ub->dev_info.state = UBLK_S_DEV_LIVE;
+v6.19.14:3187 ret = ublk_alloc_dev_number(ub, header->dev_id);
+v6.19.14:3285 if (!test_bit(UB_STATE_DELETED, &ub->state)) {
+v6.19.14:3309 if (wait && wait_event_interruptible(ublk_idr_wq, ublk_idr_freed(idx)))
+v6.19.14:3341 dev_info.ublksrv_pid = -1;
+v6.19.14:3346 p = pid_task(pid, PIDTYPE_TGID);
+v6.19.14:3438 ub->params.types &= UBLK_PARAM_TYPE_ALL;
+v6.19.14:3454 if (ublk_nosrv_should_stop_dev(ub))
+v6.19.14:3474 if (test_bit(UB_STATE_OPEN, &ub->state) || !ublk_dev_in_recoverable_state(ub)) {
+v6.19.14:3479 init_completion(&ub->completion);
+v6.19.14:3495 if (wait_for_completion_interruptible(&ub->completion))
+v6.19.14:3513 ub->dev_info.state = UBLK_S_DEV_LIVE;
+v6.19.14:3516 blk_mq_kick_requeue_list(ub->ub_disk->queue);
+v6.19.14:3548 p->dev_sectors = new_size;
+v6.19.14:3644 ublk_set_canceling(ub, true);
+v6.19.14:3811 if (cmd_op == UBLK_U_CMD_GET_FEATURES) {
+v6.19.14:3828 case UBLK_CMD_START_DEV:
+v6.19.14:3831 case UBLK_CMD_STOP_DEV:
+v6.19.14:3834 case UBLK_CMD_GET_DEV_INFO:
+v6.19.14:3835 case UBLK_CMD_GET_DEV_INFO2:
+v6.19.14:3838 case UBLK_CMD_ADD_DEV:
+v6.19.14:3841 case UBLK_CMD_DEL_DEV:
+v6.19.14:3844 case UBLK_CMD_DEL_DEV_ASYNC:
+v6.19.14:3847 case UBLK_CMD_GET_QUEUE_AFFINITY:
+v6.19.14:3850 case UBLK_CMD_GET_PARAMS:
+v6.19.14:3853 case UBLK_CMD_SET_PARAMS:
+v6.19.14:3856 case UBLK_CMD_START_USER_RECOVERY:
+v6.19.14:3859 case UBLK_CMD_END_USER_RECOVERY:
+v6.19.14:3862 case UBLK_CMD_UPDATE_SIZE:
+v6.19.14:3865 case UBLK_CMD_QUIESCE_DEV:
+v7.4 ublk_cmd.h 8a9b33dbec41f4ff9fd7713def797c83dc34fd343f6c336e4a61115d3c053071
+v7.4 ublk_drv.c e1bd2f6f7cf1ebe785fe8b6fabf23f5639e78fefbaa746302f5c195e2baa776b
+v7.4:1343 clear_bit(UB_STATE_USED, &ub->state);
+v7.4:1647 io->flags |= UBLK_IO_FLAG_OWNED_BY_SRV;
+v7.4:1675 blk_mq_requeue_request(rq, false);
+v7.4:1821 io->flags |= UBLK_IO_FLAG_NEED_GET_DATA;
+v7.4:2216 if (unlikely(ubq->canceling)) {
+v7.4:2421 if (test_and_set_bit(UB_STATE_OPEN, &ub->state))
+v7.4:2548 static void ublk_ch_release_work_fn(struct work_struct *work)
+v7.4:2569 schedule_delayed_work(&ub->exit_work, 1);
+v7.4:2629 ublk_stop_dev_unlocked(ub);
+v7.4:2633 ub->dev_info.state = UBLK_S_DEV_QUIESCED;
+v7.4:2635 ub->dev_info.state = UBLK_S_DEV_FAIL_IO;
+v7.4:2648 clear_bit(UB_STATE_OPEN, &ub->state);
+v7.4:2671 schedule_delayed_work(&ub->exit_work, 0);
+v7.4:2727 blk_mq_requeue_request(req, false);
+v7.4:2729 io->res = -EIO;
+v7.4:2791 ublk_set_canceling(ub, true);
+v7.4:2844 io_uring_cmd_done(cmd, UBLK_IO_RES_ABORT, issue_flags);
+v7.4:3034 ub->dev_info.state = UBLK_S_DEV_DEAD;
+v7.4:3036 ub->ub_disk = NULL;
+v7.4:3047 if (ub->dev_info.state == UBLK_S_DEV_DEAD)
+v7.4:3052 del_gendisk(ub->ub_disk);
+v7.4:3161 wake_up_var(&ub->nr_queue_ready);
+v7.4:3383 ublk_fill_io_cmd(io, cmd);
+v7.4:3456 io->flags &= ~UBLK_IO_FLAG_NEED_GET_DATA;
+v7.4:3574 __ublk_complete_rq(req, io, ublk_dev_need_map_io(ub), NULL);
+v7.4:4458 idr_remove(&ublk_index_idr, ub->ub_number);
+v7.4:4534 cdev_device_del(&ub->cdev, &ub->cdev_dev);
+v7.4:4732 ub->dev_info.state = UBLK_S_DEV_LIVE;
+v7.4:4939 ret = ublk_alloc_dev_number(ub, header->dev_id);
+v7.4:5059 if (!test_and_set_bit(UB_STATE_DELETED, &ub->state)) {
+v7.4:5086 if (wait && wait_event_interruptible(ublk_idr_wq, ublk_idr_freed(idx)))
+v7.4:5122 ublk_ctrl_stop_dev(ub);
+v7.4:5145 dev_info.ublksrv_pid = -1;
+v7.4:5150 p = pid_task(pid, PIDTYPE_TGID);
+v7.4:5244 ub->params.types &= UBLK_PARAM_TYPE_ALL;
+v7.4:5259 if (ublk_nosrv_should_stop_dev(ub))
+v7.4:5279 if (test_bit(UB_STATE_OPEN, &ub->state) || !ublk_dev_in_recoverable_state(ub)) {
+v7.4:5300 if (ublk_wait_dev_ready_and_lock(ub))
+v7.4:5333 ub->dev_info.state = UBLK_S_DEV_LIVE;
+v7.4:5336 blk_mq_kick_requeue_list(ub->ub_disk->queue);
+v7.4:5368 p->dev_sectors = new_size;
+v7.4:5470 ublk_set_canceling(ub, true);
+v7.4:5661 index = ida_alloc_max(&ub->buf_ida, USHRT_MAX, GFP_KERNEL);
+v7.4:5785 ida_free(&ub->buf_ida, index);
+v7.4:5978 if (cmd_op == UBLK_U_CMD_GET_FEATURES) {
+v7.4:5995 case UBLK_CMD_START_DEV:
+v7.4:5998 case UBLK_CMD_STOP_DEV:
+v7.4:6002 case UBLK_CMD_GET_DEV_INFO:
+v7.4:6003 case UBLK_CMD_GET_DEV_INFO2:
+v7.4:6006 case UBLK_CMD_ADD_DEV:
+v7.4:6009 case UBLK_CMD_DEL_DEV:
+v7.4:6012 case UBLK_CMD_DEL_DEV_ASYNC:
+v7.4:6015 case UBLK_CMD_GET_QUEUE_AFFINITY:
+v7.4:6018 case UBLK_CMD_GET_PARAMS:
+v7.4:6021 case UBLK_CMD_SET_PARAMS:
+v7.4:6024 case UBLK_CMD_START_USER_RECOVERY:
+v7.4:6027 case UBLK_CMD_END_USER_RECOVERY:
+v7.4:6030 case UBLK_CMD_UPDATE_SIZE:
+v7.4:6033 case UBLK_CMD_QUIESCE_DEV:
+v7.4:6036 case UBLK_CMD_TRY_STOP_DEV:
+v7.4:6039 case UBLK_CMD_REG_BUF:
+v7.4:6042 case UBLK_CMD_UNREG_BUF:

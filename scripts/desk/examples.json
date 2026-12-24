@@ -20,7 +20,7 @@
   },
   "CLAUDE.md:3": {
     "language": "",
-    "sha256": "1f911e340dcca58aad3bf4cb82bc827062ff80a6797953b2bb94c0879ad6de17",
+    "sha256": "a2d103601ed2f24b1b98bc1a509b5d8a51abe709af11051f6fc7de7ca5bd5054",
     "role": "illustration",
     "reason": "Declarative configuration, tree, diagnostic output or worked protocol diagram. UNRUN."
   },
@@ -311,9 +311,9 @@
   },
   "site/content/go-ublk/deployment.md:3": {
     "language": "go",
-    "sha256": "bc5ac7e0cbb2a9e010fb183c0b0142fe93c5bf7a717bc918b43767192665f1bf",
+    "sha256": "cc8bd6750883bd5b63fb37b2580cc8edf24bc822b968fb5225e2a9720ab7795f",
     "role": "kernel",
-    "reason": "Device lifecycle/recovery excerpt requires a kernel device and application context. UNRUN."
+    "reason": "Device lifecycle/recovery excerpt; TestRestartPattern runs the same code against the kernel model and compares the text. UNRUN on a kernel."
   },
   "site/content/go-ublk/getting-started.md:1": {
     "language": "sh",
@@ -1223,5 +1223,17 @@
     "role": "run-shell",
     "reason": "Device-free source/SDK map and complete documentation inventory audit; no source acquisition or measurements.",
     "stdout": "PASS support map: two pinned repositories; release and measurements required-unrun; no parity claim\n"
+  },
+  "docs/KERNEL-MODEL.md:1": {
+    "language": "bash",
+    "sha256": "13e956e17374e46694d62d50bccacce6b4a9134cb02b0e1a2b54f8fa0199348d",
+    "role": "network",
+    "reason": "Fetches the kernel source from a public mirror. UNRUN."
+  },
+  "docs/KERNEL-MODEL.md:2": {
+    "language": "bash",
+    "sha256": "6f5eb08c114d1597a32a5586d0dcffb3c22374d7d0349ae10bf1f0a99b4f3f55",
+    "role": "maintenance",
+    "reason": "Runs the whole test suite on the kernel model; too long for the documentation check. UNRUN."
   }
 }

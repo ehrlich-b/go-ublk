@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -16,9 +17,12 @@ import (
 
 const (
 	docPath = "../../docs/KERNEL-MODEL.md"
+	// quotedPath has the text of every source line that is cited.
+	quotedPath = "testdata/ublk_drv-lines.txt"
 	// envSource names a directory with <tag>/ublk_cmd.h and <tag>/ublk_drv.c.
 	envSource = "GOUBLK_KMODEL_SRC"
-	// envWriteDoc set to 1 rewrites the document's generated tables.
+	// envWriteDoc set to 1 rewrites the document's generated tables and, given
+	// the source, quotedPath.
 	envWriteDoc = "GOUBLK_KMODEL_WRITE_DOC"
 )
 
@@ -116,52 +120,26 @@ var (
 	sourceLine = regexp.MustCompile("(?m)^\\| (v[0-9.]+) \\| \\S+ \\| (\\S+) \\| `([0-9a-f]{64})` \\|$")
 )
 
-// TestSourceCitations checks every line number against the kernel source.
-func TestSourceCitations(t *testing.T) {
-	dir := os.Getenv(envSource)
-	if dir == "" {
-		t.Skipf("%s is not set; docs/KERNEL-MODEL.md says how to fetch the source", envSource)
-	}
-	raw, err := os.ReadFile(docPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	doc := string(raw)
-	sums := sourceLine.FindAllStringSubmatch(doc, -1)
-	if len(sums) != 2*len(Versions) {
-		t.Fatalf("the document lists %d source files, want %d", len(sums), 2*len(Versions))
-	}
-	driver := map[string][]string{}
-	for _, m := range sums {
-		data, err := os.ReadFile(filepath.Join(dir, m[1], m[2]))
-		if err != nil {
-			t.Fatal(err)
+// citations returns every citation of a ublk_drv.c line, by version, in the
+// model and the document, each with where it is made.
+func citations(t *testing.T, doc string) map[string]map[Src]string {
+	t.Helper()
+	all := map[string]map[Src]string{}
+	add := func(where, version string, s Src) {
+		if all[version] == nil {
+			all[version] = map[Src]string{}
 		}
-		if got := fmt.Sprintf("%x", sha256.Sum256(data)); got != m[3] {
-			t.Fatalf("%s %s has sha256 %s, the document says %s", m[1], m[2], got, m[3])
-		}
-		if m[2] == "ublk_drv.c" {
-			driver[m[1]] = strings.Split(string(data), "\n")
-		}
-	}
-	checked := 0
-	check := func(where, version string, s Src) {
-		t.Helper()
-		checked++
-		lines := driver[version]
-		if s.Line < 1 || s.Line > len(lines) || !strings.Contains(lines[s.Line-1], s.Text) {
-			t.Errorf("%s: %s ublk_drv.c:%d does not contain %q", where, version, s.Line, s.Text)
-		}
+		all[version][s] = where
 	}
 	for _, v := range Versions {
 		for _, tr := range Transitions {
 			if tr.Src[v].Line != 0 {
-				check(tr.Name, v.String(), tr.Src[v])
+				add("transition "+tr.Name, v.String(), tr.Src[v])
 			}
 		}
 		for _, c := range Commands {
 			if c.Case[v].Line != 0 {
-				check(c.Name, v.String(), c.Case[v])
+				add("command "+c.Name, v.String(), c.Case[v])
 			}
 		}
 	}
@@ -173,14 +151,102 @@ func TestSourceCitations(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			check("document", version, Src{n, m[1]})
+			add("document", version, Src{n, m[1]})
 			prose++
 		}
 	}
-	if all := len(anyCite.FindAllString(doc, -1)); prose != all {
-		t.Errorf("%d of the document's %d citations are in the form that is checked", prose, all)
+	if n := len(anyCite.FindAllString(doc, -1)); prose != n {
+		t.Errorf("%d of the document's %d citations are in the form that is checked", prose, n)
 	}
-	t.Logf("%d citations checked, %d of them in prose", checked, prose)
+	return all
+}
+
+// quotedLines renders the cited lines of the source in dir, after checking
+// that it is the source the document names.
+func quotedLines(t *testing.T, dir string, sums [][]string, cited map[string]map[Src]string) string {
+	t.Helper()
+	var b strings.Builder
+	b.WriteString("# The lines of the Linux ublk driver that docs/KERNEL-MODEL.md and the model cite,\n" +
+		"# written by TestSourceCitations from the files with these checksums. Do not edit.\n")
+	for _, m := range sums {
+		data, err := os.ReadFile(filepath.Join(dir, m[1], m[2]))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := fmt.Sprintf("%x", sha256.Sum256(data)); got != m[3] {
+			t.Fatalf("%s %s has sha256 %s, the document says %s", m[1], m[2], got, m[3])
+		}
+		fmt.Fprintf(&b, "%s %s %s\n", m[1], m[2], m[3])
+		if m[2] != "ublk_drv.c" {
+			continue
+		}
+		var lines []int
+		for s := range cited[m[1]] {
+			lines = append(lines, s.Line)
+		}
+		slices.Sort(lines)
+		source := strings.Split(string(data), "\n")
+		for _, n := range slices.Compact(lines) {
+			if n < 1 || n > len(source) {
+				t.Fatalf("%s ublk_drv.c has no line %d", m[1], n)
+			}
+			fmt.Fprintf(&b, "%s:%d %s\n", m[1], n, strings.TrimSpace(source[n-1]))
+		}
+	}
+	return b.String()
+}
+
+// TestSourceCitations checks every cited line number against the text quoted
+// for it. The lines come from quotedPath, so this needs no kernel source; where
+// GOUBLK_KMODEL_SRC names it, quotedPath is itself checked against the source.
+func TestSourceCitations(t *testing.T) {
+	raw, err := os.ReadFile(docPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sums := sourceLine.FindAllStringSubmatch(string(raw), -1)
+	if len(sums) != 2*len(Versions) {
+		t.Fatalf("the document lists %d source files, want %d", len(sums), 2*len(Versions))
+	}
+	cited := citations(t, string(raw))
+	if dir := os.Getenv(envSource); dir != "" {
+		want := quotedLines(t, dir, sums, cited)
+		if os.Getenv(envWriteDoc) == "1" {
+			if err := os.WriteFile(quotedPath, []byte(want), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if got, err := os.ReadFile(quotedPath); err != nil || string(got) != want {
+			t.Errorf("%s does not match the source (%v); run the test with %s=1", quotedPath, err, envWriteDoc)
+		}
+	}
+
+	quoted, err := os.ReadFile(quotedPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := map[string]string{}
+	for _, line := range strings.Split(string(quoted), "\n") {
+		at, rest, _ := strings.Cut(line, " ")
+		text[at] = rest
+	}
+	for _, m := range sums {
+		if want := m[1] + " " + m[2] + " " + m[3] + "\n"; !strings.Contains(string(quoted), want) {
+			t.Errorf("%s was not taken from the %s %s the document names", quotedPath, m[1], m[2])
+		}
+	}
+	checked := 0
+	for version, srcs := range cited {
+		for s, where := range srcs {
+			checked++
+			if got, ok := text[fmt.Sprintf("%s:%d", version, s.Line)]; !ok {
+				t.Errorf("%s: %s ublk_drv.c:%d is not in %s; run the test with %s and %s=1", where, version, s.Line, quotedPath, envSource, envWriteDoc)
+			} else if !strings.Contains(got, s.Text) {
+				t.Errorf("%s: %s ublk_drv.c:%d is %q, which does not contain %q", where, version, s.Line, got, s.Text)
+			}
+		}
+	}
+	t.Logf("%d citations checked", checked)
 }
 
 // TestOnlyTestsImportTheModel keeps the model out of anything that serves a
