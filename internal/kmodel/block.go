@@ -18,7 +18,11 @@ type Request struct {
 	Sector uint64
 	Nr     uint32 // sectors
 	Data   []byte // payload of a write, or filled by a read
+	Flags  uint32 // UBLK_IO_F_* bits of the descriptor, such as FUA
 	pos    int    // bytes already transferred
+	queue  int
+	served int // times the driver handed it to a server
+	ended  bool
 	err    error
 	done   chan struct{}
 }
@@ -36,22 +40,38 @@ func (r *Request) Wait(timeout time.Duration) error {
 	}
 }
 
+// Served is how often the driver handed the request to a server. Read it only
+// after Wait has returned.
+func (r *Request) Served() int { return r.served }
+
+// Sent is how many bytes of the request have completed, for one still going
+// around after a partial completion. Call it from a step hook only.
+func (r *Request) Sent() int { return r.pos }
+
 func (r *Request) end(err error) {
+	r.ended = true
 	r.err = err
 	close(r.done)
 }
 
 // Submit sends a request to hardware queue qid of a device's disk.
 func (k *Kernel) Submit(id uint32, qid int, op uint8, sector uint64, data []byte) *Request {
+	return k.SubmitFlags(id, qid, op, 0, sector, data)
+}
+
+// SubmitFlags is Submit with UBLK_IO_F_* bits for the request's descriptor.
+func (k *Kernel) SubmitFlags(id uint32, qid int, op uint8, flags uint32, sector uint64, data []byte) *Request {
 	k.mu.Lock()
 	defer k.mu.Unlock()
-	r := &Request{Op: op, Sector: sector, Nr: uint32(len(data) / uapi.SectorSize), Data: data, done: make(chan struct{})}
+	r := &Request{Op: op, Flags: flags, Sector: sector, Nr: uint32(len(data) / uapi.SectorSize), Data: data,
+		queue: qid, done: make(chan struct{})}
 	d := k.devs[id]
 	if d == nil || d.disk == nil || d.disk.dead {
 		r.end(syscall.ENXIO)
 		return r
 	}
 	q := d.queues[qid]
+	k.at(Step{Name: "arrive", Req: r, Queue: qid, Tag: -1, Proc: k.procs[d.tgid]})
 	q.waiting = append(q.waiting, r)
 	d.runQueue(q)
 	return r
@@ -146,6 +166,11 @@ func (d *device) failReq(q *hwQueue, t *tag) {
 }
 
 func (d *device) endRequest(r *Request, err error) {
+	if r.ended {
+		d.k.doubled++
+		d.k.violate("device %d: a request was ended twice", d.info.DevID)
+		return
+	}
 	r.end(err)
 	d.k.cond.Broadcast()
 }
@@ -167,7 +192,7 @@ func (d *device) dispatch(q *hwQueue, i int, r *Request) {
 	if d.has(uapi.UBLK_F_NEED_GET_DATA) && r.Op == uapi.UBLK_IO_OP_WRITE {
 		if d.k.count("ask-data") {
 			t.flags |= TagNeedGetData
-			d.completeCmd(t, uapi.UBLK_IO_RES_NEED_GET_DATA)
+			d.completeCmd(q, i, uapi.UBLK_IO_RES_NEED_GET_DATA)
 		}
 		return
 	}
@@ -180,6 +205,7 @@ func (d *device) start(q *hwQueue, i int) {
 		return
 	}
 	t := &q.tags[i]
+	t.req.served++
 	d.writeDesc(q, i)
 	if r := t.req; r.Op == uapi.UBLK_IO_OP_WRITE {
 		if d.has(uapi.UBLK_F_USER_COPY) {
@@ -189,15 +215,22 @@ func (d *device) start(q *hwQueue, i int) {
 			copy(userMemory(t.addr, len(r.Data)-r.pos), r.Data[r.pos:])
 		}
 	}
-	d.completeCmd(t, uapi.UBLK_IO_RES_OK)
+	d.completeCmd(q, i, uapi.UBLK_IO_RES_OK)
 }
 
 // completeCmd is ublk_complete_io_cmd: the tag now belongs to the server.
-func (d *device) completeCmd(t *tag, res int32) {
+func (d *device) completeCmd(q *hwQueue, i int, res int32) {
+	t := &q.tags[i]
 	t.flags = t.flags&^TagActive | TagOwned
 	cmd := t.cmd
 	t.cmd = nil
+	// Read before complete, which may release the file and with it the tags.
+	r, proc := t.req, cmd.ring.proc
+	cmd.req, cmd.queue, cmd.tag = r, int(q.id), i
 	cmd.complete(res)
+	if !proc.dead {
+		d.k.at(Step{Name: "deliver", Req: r, Queue: int(q.id), Tag: i, Proc: proc})
+	}
 }
 
 func (d *device) writeDesc(q *hwQueue, i int) {
@@ -208,7 +241,7 @@ func (d *device) writeDesc(q *hwQueue, i int) {
 		stride = int(d.info.IODescSize)
 	}
 	iod := (*uapi.UblksrvIODesc)(unsafe.Pointer(&q.desc[i*stride]))
-	*iod = uapi.UblksrvIODesc{OpFlags: uint32(r.Op), NrSectors: r.Nr - uint32(r.pos/uapi.SectorSize),
+	*iod = uapi.UblksrvIODesc{OpFlags: uint32(r.Op) | r.Flags, NrSectors: r.Nr - uint32(r.pos/uapi.SectorSize),
 		StartSector: r.Sector + uint64(r.pos/uapi.SectorSize), Addr: t.addr}
 }
 

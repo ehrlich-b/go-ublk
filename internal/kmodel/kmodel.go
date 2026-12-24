@@ -104,6 +104,9 @@ type Kernel struct {
 	taken      map[string]int
 	missed     map[string]int
 	violations []string
+	hook       func(Step) bool // see OnStep
+	refused    int             // io commands answered with an error
+	doubled    int             // second completions of block requests
 }
 
 // Event is one transition the model took.
@@ -472,9 +475,13 @@ func (p *Process) Kernel() *Kernel { return p.k }
 // the ring and the open files is deferred work: "cancel" returns the active
 // commands, "close" drops /dev/ublkcN, and the driver may queue its own.
 func (p *Process) Kill() {
+	p.k.mu.Lock()
+	defer p.k.mu.Unlock()
+	p.killLocked()
+}
+
+func (p *Process) killLocked() {
 	k := p.k
-	k.mu.Lock()
-	defer k.mu.Unlock()
 	if p.dead {
 		return
 	}

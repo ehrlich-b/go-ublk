@@ -71,8 +71,12 @@ func (r *CtrlRing) SubmitCtrlCmdContext(ctx context.Context, op uint32, cmd *uap
 	if nr := op & 0xff; (nr == uapi.UBLK_CMD_START_DEV || nr == uapi.UBLK_CMD_END_USER_RECOVERY) && int(h.Data) == os.Getpid() {
 		h.Data = uint64(r.proc.PID)
 	}
+	step := Step{Name: "ctl:" + ctlName(op) + ":before", Queue: -1, Tag: -1, Proc: r.proc}
+	if op&0xff == uapi.UBLK_CMD_GET_QUEUE_AFFINITY {
+		step.Queue = int(h.Data)
+	}
 	k.mu.Lock()
-	if r.proc.dead {
+	if k.at(step) {
 		k.mu.Unlock()
 		return nil, ErrKilled
 	}
@@ -83,6 +87,8 @@ func (r *CtrlRing) SubmitCtrlCmdContext(ctx context.Context, op uint32, cmd *uap
 		k.mu.Lock()
 		res := k.control(c, op, h, buf)
 		delete(r.proc.calls, c)
+		step.Name = "ctl:" + ctlName(op) + ":after"
+		k.at(step) // the command took effect; a kill here hides its result
 		k.mu.Unlock()
 		done <- res
 	}()
@@ -92,6 +98,9 @@ func (r *CtrlRing) SubmitCtrlCmdContext(ctx context.Context, op uint32, cmd *uap
 	}
 	select {
 	case res := <-done:
+		if r.proc.Dead() {
+			return nil, ErrKilled
+		}
 		return finish(res), nil
 	case <-ctx.Done():
 	}
@@ -101,6 +110,9 @@ func (r *CtrlRing) SubmitCtrlCmdContext(ctx context.Context, op uint32, cmd *uap
 	k.mu.Unlock()
 	select {
 	case res := <-done:
+		if r.proc.Dead() {
+			return nil, ErrKilled
+		}
 		return finish(res), fmt.Errorf("control command cancelled (%w): %w", ctx.Err(), uring.ErrCtrlCanceled)
 	case <-time.After(cancelGrace):
 		return nil, fmt.Errorf("control command still running %s after cancel (%w): %w", cancelGrace, ctx.Err(), uring.ErrCtrlTimeout)
@@ -117,6 +129,8 @@ type IORing struct {
 	sq     []uring.SQE
 	sqLen  int
 	cq     []uring.CQE
+	cqStep []Step // what each entry of cq is about
+	reaped bool   // the head of cq has had its "reap" step
 	wakeFd int
 	wakeUD uint64
 	armed  bool
@@ -147,7 +161,12 @@ func (r *IORing) wake() {
 }
 
 func (r *IORing) post(userData uint64, res int32) {
+	r.postStep(userData, res, Step{Queue: -1, Tag: -1})
+}
+
+func (r *IORing) postStep(userData uint64, res int32, about Step) {
 	r.cq = append(r.cq, uring.CQE{UserData: userData, Res: res})
+	r.cqStep = append(r.cqStep, about)
 	r.wake()
 }
 
@@ -174,11 +193,53 @@ func (r *IORing) submit() (int, error) {
 		return 0, ErrKilled
 	}
 	n := r.sqLen
+	// A SIGKILL does not stop io_uring_enter halfway through submitting: a
+	// process killed "before" issues none of the batch, "after" all of it.
+	var steps []Step
+	for i := range r.sq[:n] {
+		if s, ok := r.stepOf(&r.sq[i]); ok {
+			steps = append(steps, s)
+		}
+	}
+	at := func(when string) bool {
+		for _, s := range steps {
+			s.Name += when
+			if r.proc.k.at(s) {
+				return true
+			}
+		}
+		return false
+	}
+	if at(":before") {
+		return 0, ErrKilled
+	}
 	r.sqLen = 0
 	for i := range r.sq[:n] {
 		r.issue(&r.sq[i])
 	}
+	if at(":after") {
+		return n, ErrKilled
+	}
 	return n, nil
+}
+
+// stepOf describes a per-tag command about to be issued.
+func (r *IORing) stepOf(sqe *uring.SQE) (Step, bool) {
+	if sqe.Opcode != uring.IORING_OP_URING_CMD {
+		return Step{}, false
+	}
+	cmd := (*uapi.UblksrvIOCmd)(unsafe.Pointer(sqe.Cmd()))
+	name := map[uint32]string{uapi.UBLK_IO_FETCH_REQ: "fetch", uapi.UBLK_IO_COMMIT_AND_FETCH_REQ: "commit",
+		uapi.UBLK_IO_NEED_GET_DATA: "get-data"}[sqe.CmdOp()&0xff]
+	if name == "" {
+		return Step{}, false
+	}
+	s := Step{Name: name, Queue: int(cmd.QID), Tag: int(cmd.Tag), Proc: r.proc}
+	d := r.char.dev
+	if s.Queue < len(d.queues) && s.Tag < len(d.queues[s.Queue].tags) {
+		s.Req = d.queues[s.Queue].tags[s.Tag].req
+	}
+	return s, true
 }
 
 func (r *IORing) issue(sqe *uring.SQE) {
@@ -190,6 +251,9 @@ func (r *IORing) issue(sqe *uring.SQE) {
 	case uring.IORING_OP_URING_CMD:
 		cmd := *(*uapi.UblksrvIOCmd)(unsafe.Pointer(sqe.Cmd()))
 		if res, queued := r.proc.k.ioCommand(r, sqe.CmdOp(), cmd, sqe.UserData); !queued {
+			if res < 0 && res != uapi.UBLK_IO_RES_ABORT {
+				r.proc.k.refused++
+			}
 			r.post(sqe.UserData, res)
 		}
 	default:
@@ -246,8 +310,16 @@ func (r *IORing) pollWake() {
 func (r *IORing) PeekCQE() *uring.CQE {
 	r.proc.k.mu.Lock()
 	defer r.proc.k.mu.Unlock()
-	if len(r.cq) == 0 {
+	if len(r.cq) == 0 || r.proc.dead {
 		return nil
+	}
+	if !r.reaped {
+		r.reaped = true
+		s := r.cqStep[0]
+		s.Name, s.Proc = "reap", r.proc
+		if r.proc.k.at(s) {
+			return nil
+		}
 	}
 	c := r.cq[0]
 	return &c
@@ -265,6 +337,8 @@ func (r *IORing) CQAdvance(n uint32) {
 	r.proc.k.mu.Lock()
 	defer r.proc.k.mu.Unlock()
 	r.cq = r.cq[n:]
+	r.cqStep = r.cqStep[n:]
+	r.reaped = false
 }
 
 // Close tears the ring down: io_uring cancels the commands it still holds. A
@@ -273,8 +347,11 @@ func (r *IORing) Close() error {
 	k := r.proc.k
 	k.mu.Lock()
 	defer k.mu.Unlock()
-	if !r.closed && !r.proc.dead {
+	s := Step{Name: "ring-close:before", Queue: -1, Tag: -1, Proc: r.proc}
+	if !r.closed && !k.at(s) {
 		r.cancelAll()
+		s.Name = "ring-close:after"
+		k.at(s)
 	}
 	r.closed = true
 	return nil

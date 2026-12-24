@@ -35,11 +35,18 @@ type ioCmd struct {
 	ring     *IORing
 	char     *char
 	userData uint64
+	// What the completion is about, for the "reap" step; set by completeCmd.
+	req        *Request
+	queue, tag int
 }
 
 // complete is io_uring_cmd_done.
 func (c *ioCmd) complete(res int32) {
-	c.ring.post(c.userData, res)
+	info := Step{Queue: -1, Tag: -1}
+	if c.req != nil {
+		info = Step{Req: c.req, Queue: c.queue, Tag: c.tag}
+	}
+	c.ring.postStep(c.userData, res, info)
 	c.char.cmds--
 	c.char.maybeRelease()
 }
@@ -50,7 +57,8 @@ func (p *Process) OpenChar(path string) (int, error) {
 	k := p.k
 	k.mu.Lock()
 	defer k.mu.Unlock()
-	if p.dead {
+	open := Step{Name: "open:before", Queue: -1, Tag: -1, Proc: p}
+	if k.at(open) {
 		return -1, ErrKilled
 	}
 	digits, ok := strings.CutPrefix(path, "/dev/ublkc")
@@ -75,6 +83,12 @@ func (p *Process) OpenChar(path string) (int, error) {
 	d.char = c
 	p.chars = append(p.chars, c)
 	k.chars[fd] = c
+	open.Name = "open:after"
+	if k.at(open) { // the exit closes the file
+		delete(k.chars, fd)
+		_ = unix.Close(fd)
+		return -1, ErrKilled
+	}
 	return fd, nil
 }
 
@@ -86,6 +100,7 @@ func (k *Kernel) CloseChar(fd int) error {
 	if c == nil {
 		return syscall.EBADF
 	}
+	k.at(Step{Name: "char-close:before", Queue: -1, Tag: -1, Proc: c.proc})
 	delete(k.chars, fd)
 	if !c.proc.dead { // otherwise the exit closes it
 		c.closed = true
