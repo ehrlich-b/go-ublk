@@ -1,0 +1,46 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log"
+	"os"
+	"strings"
+	"time"
+
+	"ublk.ehrlich.dev/go-ublk"
+)
+
+// DOCS_SNIPPET
+
+// receipt stands in for the one CreateContext returns: the deletion fails once
+// and the retry succeeds. No controller is opened.
+type receipt struct{ retries int }
+
+func (r *receipt) Wait(context.Context) (ublk.CreationCleanupResult, error) {
+	return ublk.CreationCleanupResult{State: ublk.CreationCleanupFailed, Err: errors.New("first delete failed")}, nil
+}
+
+func (r *receipt) Retry(context.Context) (ublk.CreationCleanupResult, error) {
+	r.retries++
+	return ublk.CreationCleanupResult{State: ublk.CreationCleanupDeleted}, nil
+}
+
+func main() {
+	plain := CreationFailure(context.Background(), os.ErrPermission)
+	if !errors.Is(plain, os.ErrPermission) {
+		log.Fatal("creation cause lost")
+	}
+	r := &receipt{}
+	err := reportCreationFailure(context.Background(), os.ErrPermission, r)
+	if r.retries != 1 || !errors.Is(err, os.ErrPermission) || !strings.Contains(err.Error(), "device deleted") ||
+		!strings.Contains(err.Error(), "first delete failed") {
+		log.Fatalf("retry outcome: %d %v", r.retries, err)
+	}
+	// An invalid parameter set fails validation before any controller is opened.
+	if Serve(context.Background(), ublk.DeviceParams{}) == nil {
+		log.Fatal("empty parameters were accepted")
+	}
+	fmt.Println("PASS creation example failure paths")
+}

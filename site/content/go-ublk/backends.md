@@ -9,6 +9,7 @@ A backend is where the device's bytes live. go-ublk asks it to read, write, flus
 
 ## The interface
 
+<!-- go: context=interfaces run=mock -->
 ```go
 type Backend interface {
 	ReadAt(p []byte, off int64) (n int, err error)
@@ -84,6 +85,7 @@ go-ublk does not call `Close`. `Device.Close` tears down the kernel device and l
 
 Run device examples in a disposable Linux VM.
 
+<!-- go: context=close-order -->
 ```go
 defer backend.Close()          // runs second
 device, err := ublk.CreateAndServe(ctx, ublk.DefaultParams(backend), nil)
@@ -137,9 +139,13 @@ Failed operations are counted in [metrics](/go-ublk/lifecycle/#metrics) and repo
 
 With `DeviceParams.Integrity`, every block carries metadata (for example an 8-byte T10-DIF tuple per 512 bytes). Implement `IntegrityBackend`:
 
+<!-- go: context=decls -->
 ```go
-func (b *store) WriteIntegrity(meta []byte, off int64) error // metadata for the blocks at off
-func (b *store) ReadIntegrity(meta []byte, off int64) error  // return what was stored
+type IntegrityBackend interface {
+	ublk.Backend
+	WriteIntegrity(meta []byte, off int64) error // metadata for the blocks at off
+	ReadIntegrity(meta []byte, off int64) error  // return what was stored
+}
 ```
 
 For an integrity device, `Flush` must make both data and metadata durable. To advertise FUA, implement `IntegrityFUABackend`: `WriteAtFUAWithIntegrity` must make the complete data and corresponding metadata durable before returning success, without retaining either buffer. When metadata is nil, the method must make the data durable without changing existing metadata. It supports concurrent calls like `Backend`; it does not promise atomicity for interrupted writes. Without it, FUA uses the block-layer write and flush fallback.
@@ -150,6 +156,7 @@ For an integrity device, `Flush` must make both data and metadata durable. To ad
 
 A backend that stores the device linearly in a file or block device can skip the copy entirely. Implement `ZeroCopyBackend`:
 
+<!-- go: context=zero-copy run=mock -->
 ```go
 func (b *fileBackend) ZeroCopyFile() (fd int, base int64) { return int(b.f.Fd()), 0 }
 ```
@@ -164,6 +171,7 @@ The file must be at least `base + Size()` bytes long; creation checks. Zero copy
 
 Run device examples in a disposable Linux VM.
 
+<!-- go: context=handler-switch -->
 ```go
 h := ublk.HandlerFunc(func(r *ublk.Request) {
 	switch r.Op {
@@ -194,6 +202,7 @@ A `Request` carries the operation (`OpRead`, `OpWrite`, `OpFlush`, `OpDiscard`, 
 
 A device-free, compile-checked adapter example (imports `syscall` and `ublk`):
 
+<!-- go: context=handler run=mock -->
 ```go
 backend := ublk.NewMockBackend(4096)
 var handler ublk.Handler = ublk.HandlerFunc(func(r *ublk.Request) {
@@ -223,6 +232,7 @@ A condensed version of `examples/ublk-loop`, which exports a regular file.
 The small `backendFile` interface accepts an `*os.File` and lets a test wrap it
 to observe `Sync` calls and inject failures without creating a device:
 
+<!-- go: context=backend run=mock -->
 ```go
 type backendFile interface {
 	io.ReaderAt

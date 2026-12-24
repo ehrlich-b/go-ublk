@@ -95,6 +95,7 @@ This is the pattern to copy, for starting and for ending; `ublk-loop` does the s
 
 Run device examples in a disposable Linux VM.
 
+<!-- go: context=restart -->
 ```go
 func startServer(ctx context.Context, id uint32, params ublk.DeviceParams, opts *ublk.Options) (*ublk.Device, error) {
 	info, err := ublk.GetDeviceInfo(id)

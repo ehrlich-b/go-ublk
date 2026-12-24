@@ -44,6 +44,7 @@ itself and the go-ublk reference.
 
 **Unrun kernel/guest example.** The offline documentation check does not execute this recipe.
 
+<!-- go: run=ramdisk -->
 ```go
 package main
 
@@ -111,6 +112,7 @@ Survive restarts with recovery:
 
 **Unrun kernel/guest example.** The offline documentation check does not execute this recipe.
 
+<!-- go: context=recover -->
 ```go
 params.Recovery = ublk.RecoveryReissue // in-flight I/O is reissued to the next server
 params.Tag = myTag                     // find the device again after a restart

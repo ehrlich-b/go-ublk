@@ -1,0 +1,21 @@
+package main
+
+import (
+	"syscall"
+
+	"ublk.ehrlich.dev/go-ublk"
+)
+
+type disk interface {
+	ReadAt(p []byte, off int64) (int, error)
+	Write(p []byte, off int64, durable bool) error
+	Sync() error
+	Size() int64
+}
+
+func fragment(store disk) {
+	// DOCS_SNIPPET
+	_ = params
+}
+
+func main() {}

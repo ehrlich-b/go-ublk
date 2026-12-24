@@ -44,6 +44,7 @@ The context given to `CreateAndServe` or `Start` (or `Options.Context`) bounds h
 
 Run device examples in a disposable Linux VM.
 
+<!-- go: context=signal -->
 ```go
 ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 defer stop()
@@ -106,6 +107,7 @@ Recovery lets a block device outlive the process serving it: for crash recovery,
 
 Run device examples in a disposable Linux VM.
 
+<!-- go: context=recover -->
 ```go
 // New server process, upgraded binary:
 ids, _ := ublk.FindDevices(myTag)        // devices created with DeviceParams.Tag = myTag

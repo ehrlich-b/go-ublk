@@ -62,6 +62,7 @@ discard is unsupported unless zero-copy is enabled.
 
 **Unrun implementation sketch.** Storage logic is omitted; this is not a complete backend.
 
+<!-- go: context=mybackend -->
 ```go
 func (b *MyBackend) Discard(offset, length int64) error {
     // Mark region as unused, potentially freeing space
@@ -78,6 +79,7 @@ also advertises it.
 
 **Unrun implementation sketch.** Storage logic is omitted; this is not a complete backend.
 
+<!-- go: context=mybackend -->
 ```go
 func (b *MyBackend) WriteZeroes(offset, length int64) error {
     // Punch a hole, or write zeros — but the bytes must read back zeroed

@@ -1,0 +1,22 @@
+package main
+
+import (
+	"bytes"
+	"testing"
+)
+
+// The example's backend, exercised without creating a device.
+func TestRAMDisk(t *testing.T) {
+	r := &ramDisk{data: make([]byte, 8192)}
+	want := bytes.Repeat([]byte{0x5a}, 512)
+	if n, err := r.WriteAt(want, 4096); n != 512 || err != nil {
+		t.Fatal(n, err)
+	}
+	got := make([]byte, 512)
+	if n, err := r.ReadAt(got, 4096); n != 512 || err != nil || !bytes.Equal(got, want) {
+		t.Fatal(n, err)
+	}
+	if r.Size() != 8192 || r.Flush() != nil || r.Close() != nil {
+		t.Fatal("size, flush or close")
+	}
+}

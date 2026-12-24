@@ -42,6 +42,7 @@ servers and device prerequisites, see [getting started](https://ublk.ehrlich.dev
 
 These examples require a Linux host with ublk support and appropriate privileges.
 
+<!-- go: run=ramdisk -->
 ```go
 package main
 
@@ -116,6 +117,7 @@ go build -o ramdisk . && sudo ./ramdisk
 Survive restarts with recovery:
 
 
+<!-- go: context=recover -->
 ```go
 params.Recovery = ublk.RecoveryReissue // in-flight I/O is reissued to the next server
 params.Tag = myTag                     // find the device again after a restart
@@ -183,6 +185,7 @@ retry. A separate bounded caller context controls waiting, not the cleanup
 operation itself. The example retries a completed failed deletion once; a pending
 operation is never retried as if it had failed.
 
+<!-- go: context=create run=mock -->
 <!-- begin creation example -->
 ```go
 func Serve(serveCtx context.Context, params ublk.DeviceParams) error {

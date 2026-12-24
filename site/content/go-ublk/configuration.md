@@ -9,6 +9,7 @@ A device is configured by a `DeviceParams` value, normally obtained from `Defaul
 
 Run device examples in a disposable Linux VM.
 
+<!-- go: context=serve -->
 ```go
 params := ublk.DefaultParams(backend)
 params.NumQueues = 4
@@ -112,6 +113,7 @@ Features requested automatically when the kernel has them, because they cost not
 
 ## Options
 
+<!-- go: context=options run=mock -->
 ```go
 type Options struct {
 	Context     context.Context // overrides the ctx argument of CreateAndServe

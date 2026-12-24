@@ -27,7 +27,7 @@ Three other settings come first:
 - Zero-copy file operations (`EnableZeroCopy`) are served in the kernel, so no dispatch mode applies to them.
 - User-copy devices keep goroutine dispatch under `DispatchAuto` and `DispatchAdaptive`.
 
-<!-- go: context=backend -->
+<!-- go: context=params -->
 ```go
 params := ublk.DefaultParams(backend)
 params.Dispatch = ublk.DispatchPool

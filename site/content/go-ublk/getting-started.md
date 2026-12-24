@@ -72,6 +72,7 @@ A RAM disk in about forty lines. The backend is a byte slice behind a lock; go-u
 
 Run device examples in a disposable Linux VM.
 
+<!-- go: run=ramdisk -->
 ```go
 package main
 
@@ -220,6 +221,7 @@ In your own program, the same takes two calls:
 
 Run device examples in a disposable Linux VM.
 
+<!-- go: context=cleanup -->
 ```go
 ids, err := ublk.ListDevices()
 if err != nil {
