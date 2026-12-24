@@ -72,7 +72,7 @@ A long-running server should watch `Done` and treat a non-nil `Err` as fatal for
 2. Waits for every queue to finish what its backend calls hold and exit, then frees their rings, mappings and `/dev/ublkcN`.
 3. Sends `DEL_DEV`, which deletes `/dev/ublkcN` and frees the ID. The kernel finishes it only when nothing holds the device any more, and an open file descriptor on `/dev/ublkbN` (even after `STOP_DEV` removed the node) keeps it alive: `Close` then waits up to `Options.StopTimeout` and returns an error, and the deletion completes when that descriptor is closed. Close your own descriptors on the block device before calling `Close`.
 
-If `STOP_DEV` fails (a timeout, or `SafeStop` with the device open), `Close` returns the error **with nothing torn down**: the device keeps serving and you can retry. After a timeout the kernel may still finish the stop; the `Device` then releases its queues and closes `Done` with a nil `Err`. If a queue does not exit, its memory is deliberately leaked rather than freed under a running backend call, `/dev/ublkcN` stays held, and `Close` returns an error instead of deleting a device it cannot safely release.
+If `STOP_DEV` fails (a timeout, or `SafeStop` with the device open), `Close` returns the error **with nothing torn down**: the device keeps serving and you can retry. After a timeout the kernel may still finish the stop; the `Device` then releases its queues and closes `Done` with a nil `Err` (on `main`; v0.3.0 reports a stop that finishes late as a failed device, with a non-nil `Err`). If a queue does not exit, its memory is deliberately leaked rather than freed under a running backend call, `/dev/ublkcN` stays held, and `Close` returns an error instead of deleting a device it cannot safely release.
 
 `Close` is idempotent. It does not close the backend; do that after `Close` returns.
 
@@ -101,7 +101,7 @@ Recovery lets a block device outlive the process serving it: for crash recovery,
 
 `RecoveryReissue` is the right choice for nearly everything: no I/O error ever reaches the application. A reissued write may reach the backend twice, which block-device semantics allow.
 
-**`device.Detach()`** lets go of a running or failed device without deleting it. On kernels with `QUIESCE` (6.16+) it first drains in-flight I/O with `QUIESCE_DEV`; without it (before 6.16, or with batch I/O) `RecoveryReissue` requeues outstanding requests and the other modes fail them. The process can then exit; applications keep `/dev/ublkbN` open, and new I/O waits (`RecoveryFailIO` fails it instead).
+**`device.Detach()`** lets go of a running or failed device without deleting it. (On `main` it skips `QUIESCE_DEV` for a failed device; v0.3.0 still sends it.) On kernels with `QUIESCE` (6.16+) it first drains in-flight I/O with `QUIESCE_DEV`; without it (before 6.16, or with batch I/O) `RecoveryReissue` requeues outstanding requests and the other modes fail them. The process can then exit; applications keep `/dev/ublkbN` open, and new I/O waits (`RecoveryFailIO` fails it instead).
 
 > [!NOTE]
 > Recovery as described here is `main`. In v0.3.0, `Recover` waits up to 30 seconds rather than a minute, retries a `dead` device for that long instead of refusing it at once, and has no pause before attaching on older kernels.

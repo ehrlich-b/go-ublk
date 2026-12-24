@@ -143,7 +143,7 @@ systemd stops the service with SIGTERM. Either cancel the serving context — wi
 
 Handle **SIGINT, SIGTERM and SIGHUP**. A Go program with no SIGHUP handler is killed by it, and logind sends SIGHUP to processes in a closing session — a server killed while `STOP_DEV` is draining strands that I/O. Ignore SIGPIPE too, so a vanished log pipe cannot kill the server. The examples do all of this.
 
-`Stop` and `Close` are bounded by `Options.StopTimeout` (default one minute). If the bound is hit the call returns an error and the device keeps serving, though the kernel may still finish the stop later (`Done` then closes with a nil `Err`); decide whether to retry or exit and leave the device for `Recover` or `DeleteDevice`.
+`Stop` and `Close` are bounded by `Options.StopTimeout` (default one minute). If the bound is hit the call returns an error and the device keeps serving, though the kernel may still finish the stop later (on `main`, `Done` then closes with a nil `Err`; v0.3.0 reports it as a failed device, with a non-nil `Err`); decide whether to retry or exit and leave the device for `Recover` or `DeleteDevice`.
 
 ## Restarts without recovery
 

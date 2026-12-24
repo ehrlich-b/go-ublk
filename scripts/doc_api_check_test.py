@@ -57,6 +57,11 @@ class DocAPITests(unittest.TestCase):
         self.assert_fails("Device has no field or method Grow",
                           path=tool.API_PAGE, append="\nCall `Device.Grow` first.\n")
 
+    def test_member_of_a_type_that_does_not_exist(self):
+        for span, owner in (("`DeviceParam.Inline`", "DeviceParam"), ("`Devices.CloseNow()`", "Devices")):
+            with self.subTest(span=span):
+                self.assert_fails(f"ublk has no type {owner}", path=tool.API_PAGE, append=f"\n{span}\n")
+
     def test_changed_signature(self):
         self.assert_fails("ExplainFeatures is func", path=tool.API_PAGE,
                           append="\n`" + self.extra[0] + "`\n")

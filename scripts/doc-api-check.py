@@ -178,6 +178,11 @@ class Checker:
             owner = VARIABLES.get(match[1], match[1])
             if owner in self.types:
                 self.member(where, owner, match[2])
+            elif owner[0].isupper() and owner not in NOT_OURS and not self.elsewhere(where, owner):
+                # A field named alone, such as Zoned.ZoneSize, stands for its type.
+                # Anything else fails: ublk has no such type.
+                held = [e["fields"][owner].lstrip("*") for e in self.types.values() if owner in e["fields"]]
+                self.member(where, next((t for t in held if t in self.types), owner), match[2])
             return
         match = CALL.match(span)
         if match:

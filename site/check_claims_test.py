@@ -19,7 +19,8 @@ def record(value):
 
 
 class ClaimTests(unittest.TestCase):
-    def problems(self, releases=GOOD, library="lib-ublk is not public yet", facts=None):
+    def problems(self, releases=GOOD, library="lib-ublk is not public yet", facts=None,
+                 extra=()):
         claims = {"facts": facts or {"tag": record("v0.3.0"), "tagged": record("2026-11-01"),
                                      "other": record("2026-10-04")},
                   "pages": {name: ["v0.3.0=tag", "2026-11-01=tagged", "Nov 1, 2026=tagged"]
@@ -27,7 +28,9 @@ class ClaimTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="ublk-claims-") as temporary:
             root = Path(temporary)
             for name, text in (("go-ublk/releases/index.html", releases),
-                               ("lib-ublk/index.html", library)):
+                               ("lib-ublk/index.html", library),
+                               ("quickstart/index.html", "lib-ublk is not public yet"),
+                               *extra):
                 (root / name).parent.mkdir(parents=True, exist_ok=True)
                 (root / name).write_text(text)
             (root / "README.md").write_text(
@@ -75,6 +78,20 @@ class ClaimTests(unittest.TestCase):
 
     def test_missing_statement_fails(self):
         self.assert_fails("missing the statement", library="lib-ublk is here")
+
+    def test_an_undated_statement_about_a_distribution_fails(self):
+        for text in ("7.0.0-38 current", "7.0.0-39 (proposed)", "6.12 (7.2 in trixie-backports)"):
+            with self.subTest(text=text):
+                self.assert_fails("without a date",
+                                  library=f"lib-ublk is not public yet. {text}")
+
+    def test_what_ubuntu_ships_must_match_the_capture(self):
+        fetched = checker.json.loads((checker.ROOT / checker.EVIDENCE).read_text())["fetched"]
+        for text in ("7.0.0-38 was in noble-updates on " + fetched,
+                     "7.0.0-56 was in noble-updates on 2001-01-01"):
+            with self.subTest(text=text):
+                self.assert_fails("missing the statement",
+                                  extra=[("guide/kernel-versions/index.html", text)])
 
     def test_dates_in_every_form(self):
         for token, value in (("2026-11-01", "2026-11-01"), ("Nov 1, 2026", "2026-11-01"),

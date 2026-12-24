@@ -141,7 +141,7 @@ On kernels older than 6.16 the only way to hand over is to stop the old server a
 
 **A recovering server that dies half-way.** If a new server dies after fetching only some tags of a queue, kernels without `0842186d2c4e` ("ublk: reset per-IO canceled flag on each fetch", CVE-2026-53124) can leave the cancellation of those fetches stuck forever. It is in mainline 7.1 and was backported to 7.0.10, so Ubuntu's `linux-hwe-7.0` has it from 7.0.0-28.
 
-**The reset path itself.** `f7700a4415af` ("ublk: fix use-after-free in `ublk_cancel_cmd()`") also covers the `USER_RECOVERY` reset path. It first appears in v7.1-rc3, carries no `Cc: stable`, and is not in 7.0.y or in any `linux-hwe-7.0` build through 7.0.0-39. Test recovery on the kernel you will ship. [Known kernel bugs](/guide/kernel-bugs/) has the details.
+**The reset path itself.** `f7700a4415af` ("ublk: fix use-after-free in `ublk_cancel_cmd()`") also covers the `USER_RECOVERY` reset path. It first appears in v7.1-rc3, carries no `Cc: stable`, and is not in 7.0.y or in any `linux-hwe-7.0` build through 7.0.0-56 (changelog read 2026-12-24). Test recovery on the kernel you will ship. [Known kernel bugs](/guide/kernel-bugs/) has the details.
 
 **Batch I/O.** Recovery for `UBLK_F_BATCH_IO` devices had its own fixes ("ublk: fix batch I/O recovery -ENODEV error", "ublk: fix canceling flag handling in batch I/O recovery"), both in 7.0. Recovering a batch device after `QUIESCE_DEV` also needs "ublk: clear force_abort in ublk_queue_reset_io_flags()" (7.3-rc3, stable 7.2.7); see [known kernel bugs](/guide/kernel-bugs/#found-by-go-ublks-kernel-matrix).
 

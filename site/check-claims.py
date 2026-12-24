@@ -9,7 +9,10 @@ the dates and versions on it in order, each with the fact it states. The check
 fails when a page's list differs from what is on the page, or when a listed
 token no longer agrees with the value read from the fact's source.
 
-Kernel versions (major 4 and up) are counted and not judged.
+Most kernel versions (major 4 and up) are counted and not judged. What Ubuntu
+and Debian ship changes by the week, so the statements about that must be the
+ones site/claims-evidence.json gives, with its date; fetch-claim-evidence.py
+refreshes that file. An undated "current" after a kernel version fails.
 
 Run "make site-check-claims". With --list, print every token with its context.
 """
@@ -47,12 +50,28 @@ FORBIDDEN = (
     (r"\b(?:planned|unreleased|unpublished)(?: \w+){0,2}? v0\.3\.0\b", "says v0.3.0 is not out"),
     (r"\bv0\.3\.0 (?:\w+ ){0,3}?(?:planned|unreleased|unpublished|not (?:yet )?(?:published|released|public))\b",
      "says v0.3.0 is not out"),
+    (r"\b\d+\.\d+\.\d+-\d+,? (?:is )?current\b", "calls a kernel build current without a date"),
+    (r"\b\d+\.\d+\.\d+-\d+ \(proposed\)", "leaves a build in proposed without a date"),
+    (r"\b\d+\.\d+ (?:is )?in trixie-backports\b", "says what a suite holds without a date"),
 )
 # Statements that must be there. {latest} is the newest tag.
 REQUIRED = (
     ("README.md", r"latest release is {latest}\b"),
     ("go-ublk/releases/index.html", r"latest release is {latest}\b"),
     ("lib-ublk/index.html", r"lib-ublk is not public yet"),
+    ("quickstart/index.html", r"lib-ublk is not public yet"),
+)
+# Statements about what distributions ship, filled from claims-evidence.json and
+# required of each of these pages that is built.
+EVIDENCE = "site/claims-evidence.json"
+SHIPPED = (
+    ("guide/kernel-versions/index.html", r"{hwe70_newest} was in noble-updates on {fetched}"),
+    ("guide/kernel-versions/index.html", r"trixie-backports had {trixie_backports} on {fetched}"),
+    ("guide/kernel-bugs/index.html", r"{azure_newest} was in noble-updates on {fetched}"),
+    ("guide/kernel-bugs/index.html", r"absent through {hwe70_read} \(changelog read {fetched}\)"),
+    ("guide/kernel-bugs/index.html", r"linux-hwe-7\.0 (?:from )?{force_abort}\b"),
+    ("guide/kernel-bugs/index.html", r"{cve_fixes} \(in noble-updates {cve_fixes_date}\)"),
+    ("guide/recovery/index.html", r"through {hwe70_read} \(changelog read {fetched}\)"),
 )
 
 
@@ -184,6 +203,27 @@ def fact_value(fact, root=ROOT):
     raise ValueError(f"unknown fact source {kind!r}")
 
 
+def shipped(root):
+    """The values SHIPPED is filled from, escaped for a pattern."""
+    evidence = json.loads((root / EVIDENCE).read_text(encoding="utf-8"))
+    ubuntu, changelog = evidence["ubuntu"], evidence["hwe70_changelog"]
+
+    def build(version):  # 7.0.0-56.56~24.04.1 is build 7.0.0-56
+        return re.match(r"[\d.]+-\d+", version)[0]
+
+    values = {
+        "fetched": evidence["fetched"],
+        "hwe70_newest": build(ubuntu["hwe70_newest"]["version"]),
+        "hwe70_read": build(changelog["through"]),
+        "force_abort": build(changelog["first_version_with"]["force_abort"]),
+        "cve_fixes": build(ubuntu["hwe70_cve_fixes"]["version"]),
+        "cve_fixes_date": ubuntu["hwe70_cve_fixes"]["noble_updates"],
+        "azure_newest": "-" + build(ubuntu["azure617_newest"]["version"]).split("-")[1],
+        "trixie_backports": re.match(r"\d+\.\d+", evidence["debian"]["trixie_backports_newest"])[0],
+    }
+    return {name: re.escape(value) for name, value in values.items()}
+
+
 def pages(site, readme):
     found = {p.relative_to(site).as_posix(): p for p in sorted(site.rglob("*.html"))}
     found["README.md"] = readme
@@ -244,10 +284,16 @@ def check(site, claims, readme, root=ROOT):
             match = re.search(pattern, text, re.I)
             if match:
                 problems.append(f"{name}: {what}: {match[0]!r}")
-    for name, pattern in REQUIRED:
+    try:
+        values = shipped(root)
+    except (OSError, KeyError, TypeError, ValueError) as error:
+        return problems + [f"{EVIDENCE}: {error!r}"], judged, skipped
+    required = [(name, pattern.format(latest=latest)) for name, pattern in REQUIRED]
+    required += [(name, pattern.format(**values)) for name, pattern in SHIPPED if name in found]
+    for name, pattern in required:
         text = page_text(found[name]) if name in found else ""
-        if not re.search(pattern.format(latest=latest), text):
-            problems.append(f"{name}: missing the statement /{pattern.format(latest=latest)}/")
+        if not re.search(pattern, text):
+            problems.append(f"{name}: missing the statement /{pattern}/")
     for name in sorted(set(claims["pages"]) - set(found)):
         problems.append(f"{name}: listed in site/claims.json but not built")
     return problems, judged, skipped
@@ -279,7 +325,7 @@ def main():
         print(f"FAIL: {len(problems)} problem(s)")
         return 1
     print(f"PASS: {judged} dates and versions on {len(claims['pages'])} pages agree with "
-          f"{len(claims['facts'])} sources; {skipped} kernel versions not judged")
+          f"{len(claims['facts'])} sources; {skipped} kernel versions not matched to a source one by one")
     return 0
 
 

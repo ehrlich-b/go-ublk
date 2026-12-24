@@ -42,4 +42,4 @@ None: v0.2.0 and later implement every `UBLK_F_*` feature, control command, I/O 
 
 ## Performance
 
-Only after the above. Candidates: io_uring `SQPOLL`, measuring and tuning the goroutine-per-request dispatch against `Inline` and batch I/O.
+Only after the above. Candidates: io_uring `SQPOLL`, measuring the [dispatch modes](/go-ublk/api/#dispatch-modes) already on `main` (pool, auto, adaptive) against `Inline` and batch I/O.

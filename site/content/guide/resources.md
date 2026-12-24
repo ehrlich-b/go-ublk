@@ -15,7 +15,7 @@ weight: 150
 | kublk ([`tools/testing/selftests/ublk/`](https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/tree/tools/testing/selftests/ublk)) | C | The server the kernel's own selftests drive, with null, loop, stripe and fault-injection targets. It is updated in the same patch series as the driver, so it is the first working example of every new feature: batch I/O, auto buffer registration, shared-memory zero copy, per-I/O daemons, recovery and quiesce. |
 | nbdublk (libnbd) | C | An NBD client that exposes a remote NBD export as a ublk device, built on `libublksrv` (libnbd builds it when libublksrv is installed); the kernel documentation cites it as an example. |
 | SPDK ublk target | C | SPDK can export its block devices to the host as ublk devices, with the `ublk_create_target` and `ublk_start_disk` RPCs ([docs](https://spdk.io/doc/ublk.html)). |
-| [e2b-dev/ublk-go](https://github.com/e2b-dev/ublk-go) | Go | An Apache-2.0 Go library, pure Go per its README, which states Linux 6.0+ and testing on 6.17. Version 0.1.3 was current at the time of writing. |
+| [e2b-dev/ublk-go](https://github.com/e2b-dev/ublk-go) | Go | An Apache-2.0 Go library, pure Go per its README, which states Linux 6.0+ and testing on 6.17. Version 0.1.3 was its latest release on 2026-12-24. |
 | [go-ublk](https://github.com/ehrlich-b/go-ublk) | Go | This project: an MIT-licensed, pure-Go library. See [go-ublk](/go-ublk/). |
 
 If you are writing a server in a new language, read kublk for the current protocol and libublk-rs or ublksrv for a long-lived, production-shaped design.
