@@ -183,7 +183,7 @@ type DeviceParams struct {
 	Tag uint64
 
 	// Device attributes
-	ReadOnly      bool // Make device read-only
+	ReadOnly      bool // Make device read-only: requests that would change it fail with EROFS
 	Rotational    bool // Device is rotational (HDD-like)
 	VolatileCache bool // Device has volatile cache
 	// EnableFUA advertises Force Unit Access. It is honored only with a
@@ -1251,6 +1251,7 @@ func (d *Device) startQueuesContext(ctx context.Context) error {
 			NumQueues:        d.queues,
 			Capacity:         capacity,
 			LogicalBlockSize: d.blockSize,
+			ReadOnly:         d.params.ReadOnly,
 			QueueID:          uint16(i),
 			Depth:            d.depth,
 			MaxIOSize:        d.maxIO,

@@ -98,6 +98,10 @@ Every control command go-ublk sends, with its `case` in the driver's dispatch sw
 | `UNREG_BUF` | 0x19 | unregister it | EOPNOTSUPP, EINVAL, ENOENT | none | none | 6042 |
 <!-- commands:end -->
 
+## Read-only devices
+
+For `UBLK_ATTR_READ_ONLY` the driver only marks the disk: `set_disk_ro(ub->ub_disk, true);` (v6.12:521, v6.19.14:584, v7.4:915). `ublk_setup_iod` builds the descriptor for whatever request reaches it, without looking at that mark, so refusing a write that got past the block layer is the server's job. go-ublk answers `EROFS`.
+
 ## Transitions
 
 Every step the model performs. "From" and "To" are device states in capitals, or the part of the device's state that changes.

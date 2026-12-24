@@ -501,6 +501,12 @@ on v6.0-v6.3 every command go-ublk sends fails with ENODEV. 6.4-6.7 remain unver
     "no such file or directory".** `Recover` had resumed it and then found no `/dev/ublkcN`. It now
     says the device was deleted, with `ENODEV` (`TestRecoverDeletedWhileOpening`). Found as a
     failure of `TestRecoverStoppedMeanwhile` on a loaded host.
+30. **[FIXED — 2026-12-24] A read-only device ran WRITE, DISCARD and WRITE_ZEROES against the
+    backend and reported success.** The driver only marks the disk read-only (`set_disk_ro`) and
+    passes on a request that gets past the block layer, whose `bio_check_ro` only warns. Such
+    requests now fail with `EROFS`, as do zone changes on a zoned device
+    (`TestReadOnlyDeviceRefusesWrites`, `TestReadOnlyEngineRefusesDiskChanges`). Found by comparing
+    what go-ublk and lib-ublk do with the same descriptors; on the kernel model only.
 
 ---
 

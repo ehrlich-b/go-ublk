@@ -94,6 +94,7 @@ type bufRegistrar interface {
 // engineConfig describes the tags one engine serves: [tagLo, tagHi) of one
 // queue. Without UBLK_F_PER_IO_DAEMON an engine serves its whole queue.
 type engineConfig struct {
+	readOnly         bool         // fail requests that change the disk with EROFS
 	capacity         func() int64 // atomic accepted capacity, including online resize
 	logicalBlockSize int
 	queueID          uint16
@@ -814,6 +815,15 @@ func (e *engine) dispatch(i int) {
 	e.tags[i] = tagHandling
 	e.handlers.Add(1)
 
+	// The driver only marks the disk read-only; a write that gets past the
+	// block layer (bio_check_ro only warns) still reaches the server.
+	if e.cfg.readOnly && r.Op.changesDisk(e.cfg.zoned) {
+		r.Offset, r.Length = 0, 0
+		r.state.Store(reqAsync)
+		r.Complete(syscall.EROFS)
+		return
+	}
+
 	base := int64(0)
 	if e.cfg.zeroCopy != nil {
 		base = e.cfg.zeroCopy.base
@@ -1298,4 +1308,16 @@ func (e *engine) abandon() {
 	e.releaseOnce.Do(func() { close(e.release) })
 	e.sleeping.Store(true) // force the wake write even if the engine is mid-loop
 	e.wake()
+}
+
+// changesDisk reports whether op would modify the device. Zone operations exist
+// only on zoned devices; elsewhere they stay unsupported operations.
+func (op Op) changesDisk(zoned bool) bool {
+	switch op {
+	case OpWrite, OpDiscard, OpWriteZeroes:
+		return true
+	case OpZoneOpen, OpZoneClose, OpZoneFinish, OpZoneAppend, OpZoneResetAll, OpZoneReset:
+		return zoned
+	}
+	return false
 }

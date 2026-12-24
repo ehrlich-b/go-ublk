@@ -27,6 +27,7 @@ type QueueConfig struct {
 	NumQueues        int   // accepted device queue count
 	Capacity         int64 // accepted device capacity in bytes
 	LogicalBlockSize int
+	ReadOnly         bool // refuse requests that change the disk
 	QueueID          uint16
 	Depth            int
 	MaxIOSize        int
@@ -235,6 +236,7 @@ func NewQueue(cfg QueueConfig) (*Queue, error) {
 			queueID:          cfg.QueueID,
 			capacity:         q.capacity.Load,
 			logicalBlockSize: cfg.LogicalBlockSize,
+			readOnly:         cfg.ReadOnly,
 			tagLo:            lo,
 			tagHi:            min(lo+per, cfg.Depth),
 			charFd:           cfg.CharFd,
