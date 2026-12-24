@@ -9,8 +9,11 @@
 #   bash site/deploy.sh                package, then ship
 #
 # The release ID is the SHA-256 of the build manifest (one "hash  path" line per
-# file, sorted), so identical output always gets the same ID and re-shipping it
-# is a no-op on the server.
+# file, sorted), so the same output gets the same ID and re-shipping it is a
+# no-op on the server. The same source can still give different output: Hugo's
+# highlighter abandons a pattern match after 250 ms of wall-clock time, so on a
+# loaded machine some code loses its coloring. package therefore builds a second
+# time and refuses if the two builds differ. HUGO names the hugo to use.
 set -euo pipefail
 cd "$(dirname "$0")"
 target=root@104.131.94.68
@@ -22,9 +25,20 @@ package() {
     exit 1
   fi
   if find public -type l | grep -q .; then echo 'Release cannot contain symlinks' >&2; exit 1; fi
+  hugo=${HUGO:-hugo}
+  # The options of `make site`.
+  second=$(mktemp -d)
+  trap 'rm -rf "$second"' EXIT
+  "$hugo" --source . --destination "$second" --gc --minify --cleanDestinationDir --panicOnWarning >&2
+  if ! differences=$(diff -rq -x build.json public "$second"); then
+    echo 'Not packaged: site/public differs from a second build of the same source:' >&2
+    echo "$differences" >&2
+    echo 'Run make site again, then package.' >&2
+    exit 1
+  fi
   commit=$(git rev-parse HEAD 2>/dev/null || echo unknown)
   dirty=$(git status --porcelain -- . 2>/dev/null | grep -q . && echo true || echo false)
-  hugo_version=$(hugo version 2>/dev/null | awk '{print $2}' || echo unknown)
+  hugo_version=$("$hugo" version 2>/dev/null | awk '{print $2}' || echo unknown)
   python3 - "$commit" "$dirty" "$hugo_version" <<'PY'
 import hashlib, json, sys, datetime
 from pathlib import Path
