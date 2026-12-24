@@ -1,4 +1,4 @@
-# Kill points of TestKillAnywhere (1172), one per line.
+# Kill points of TestKillAnywhere (1232), one per line.
 # Regenerate: GOUBLK_KILL_UPDATE=1 go test -run 'TestKillList' .
 0001 v6.12 reissue mid-stream copy goroutine handler window=1 write others-done server0@arrive req=12
 0002 v6.12 reissue mid-stream user-copy goroutine handler window=1 write others-held server0@arrive req=12
@@ -1172,8 +1172,68 @@
 1170 v7.4 reissue mid-stream copy goroutine handler window=1 fua others-held server0@write:torn req=8 need-get-data
 1171 v7.4 reissue mid-stream copy goroutine handler window=1 fua others-done server0@commit:before req=8 need-get-data
 1172 v7.4 reissue mid-stream copy goroutine handler window=1 fua others-held server0@commit:before req=8 need-get-data
+1173 v6.12 reissue first-start copy goroutine handler window=-1 server0@ctl:GET_FEATURES:before
+1174 v6.12 reissue first-start copy goroutine handler window=-1 server0@ctl:GET_FEATURES:after
+1175 v6.12 reissue first-start copy goroutine handler window=-1 server0@ctl:ADD_DEV:before
+1176 v6.12 reissue first-start copy goroutine handler window=-1 server0@ctl:ADD_DEV:after
+1177 v6.12 reissue first-start copy goroutine handler window=-1 server0@ctl:SET_PARAMS:before
+1178 v6.12 reissue first-start copy goroutine handler window=-1 server0@ctl:SET_PARAMS:after
+1179 v6.12 reissue first-start copy goroutine handler window=-1 server0@ctl:START_DEV:before
+1180 v6.12 reissue first-start copy goroutine handler window=-1 server0@ctl:START_DEV:after
+1181 v6.12 reissue first-start copy goroutine handler window=-1 server0@ctl:GET_QUEUE_AFFINITY:before queue=0
+1182 v6.12 reissue first-start copy goroutine handler window=-1 server0@ctl:GET_QUEUE_AFFINITY:after queue=0
+1183 v6.12 reissue first-start copy goroutine handler window=-1 server0@ring-setup:before
+1184 v6.12 reissue first-start copy goroutine handler window=-1 server0@fetch:before queue=0
+1185 v6.12 reissue first-start copy goroutine handler window=-1 server0@fetch:after queue=0
+1186 v6.12 reissue first-start copy goroutine handler window=-1 server0@ctl:GET_QUEUE_AFFINITY:before queue=1
+1187 v6.12 reissue first-start copy goroutine handler window=-1 server0@ctl:GET_QUEUE_AFFINITY:after queue=1
+1188 v6.12 reissue first-start copy goroutine handler window=-1 server0@ring-setup:before nth=2
+1189 v6.12 reissue first-start copy goroutine handler window=-1 server0@fetch:before queue=1
+1190 v6.12 reissue first-start copy goroutine handler window=-1 server0@fetch:after queue=1
+1191 v6.12 reissue first-start copy goroutine handler window=-1 server0@open:before
+1192 v6.12 reissue first-start copy goroutine handler window=-1 server0@open:after
+1193 v6.19.14 reissue first-start copy goroutine handler window=-1 server0@ctl:GET_FEATURES:before
+1194 v6.19.14 reissue first-start copy goroutine handler window=-1 server0@ctl:GET_FEATURES:after
+1195 v6.19.14 reissue first-start copy goroutine handler window=-1 server0@ctl:ADD_DEV:before
+1196 v6.19.14 reissue first-start copy goroutine handler window=-1 server0@ctl:ADD_DEV:after
+1197 v6.19.14 reissue first-start copy goroutine handler window=-1 server0@ctl:SET_PARAMS:before
+1198 v6.19.14 reissue first-start copy goroutine handler window=-1 server0@ctl:SET_PARAMS:after
+1199 v6.19.14 reissue first-start copy goroutine handler window=-1 server0@ctl:START_DEV:before
+1200 v6.19.14 reissue first-start copy goroutine handler window=-1 server0@ctl:START_DEV:after
+1201 v6.19.14 reissue first-start copy goroutine handler window=-1 server0@ctl:GET_QUEUE_AFFINITY:before queue=0
+1202 v6.19.14 reissue first-start copy goroutine handler window=-1 server0@ctl:GET_QUEUE_AFFINITY:after queue=0
+1203 v6.19.14 reissue first-start copy goroutine handler window=-1 server0@ring-setup:before
+1204 v6.19.14 reissue first-start copy goroutine handler window=-1 server0@fetch:before queue=0
+1205 v6.19.14 reissue first-start copy goroutine handler window=-1 server0@fetch:after queue=0
+1206 v6.19.14 reissue first-start copy goroutine handler window=-1 server0@ctl:GET_QUEUE_AFFINITY:before queue=1
+1207 v6.19.14 reissue first-start copy goroutine handler window=-1 server0@ctl:GET_QUEUE_AFFINITY:after queue=1
+1208 v6.19.14 reissue first-start copy goroutine handler window=-1 server0@ring-setup:before nth=2
+1209 v6.19.14 reissue first-start copy goroutine handler window=-1 server0@fetch:before queue=1
+1210 v6.19.14 reissue first-start copy goroutine handler window=-1 server0@fetch:after queue=1
+1211 v6.19.14 reissue first-start copy goroutine handler window=-1 server0@open:before
+1212 v6.19.14 reissue first-start copy goroutine handler window=-1 server0@open:after
+1213 v7.4 reissue first-start copy goroutine handler window=-1 server0@ctl:GET_FEATURES:before
+1214 v7.4 reissue first-start copy goroutine handler window=-1 server0@ctl:GET_FEATURES:after
+1215 v7.4 reissue first-start copy goroutine handler window=-1 server0@ctl:ADD_DEV:before
+1216 v7.4 reissue first-start copy goroutine handler window=-1 server0@ctl:ADD_DEV:after
+1217 v7.4 reissue first-start copy goroutine handler window=-1 server0@ctl:SET_PARAMS:before
+1218 v7.4 reissue first-start copy goroutine handler window=-1 server0@ctl:SET_PARAMS:after
+1219 v7.4 reissue first-start copy goroutine handler window=-1 server0@ctl:START_DEV:before
+1220 v7.4 reissue first-start copy goroutine handler window=-1 server0@ctl:START_DEV:after
+1221 v7.4 reissue first-start copy goroutine handler window=-1 server0@ctl:GET_QUEUE_AFFINITY:before queue=0
+1222 v7.4 reissue first-start copy goroutine handler window=-1 server0@ctl:GET_QUEUE_AFFINITY:after queue=0
+1223 v7.4 reissue first-start copy goroutine handler window=-1 server0@ring-setup:before
+1224 v7.4 reissue first-start copy goroutine handler window=-1 server0@fetch:before queue=0
+1225 v7.4 reissue first-start copy goroutine handler window=-1 server0@fetch:after queue=0
+1226 v7.4 reissue first-start copy goroutine handler window=-1 server0@ctl:GET_QUEUE_AFFINITY:before queue=1
+1227 v7.4 reissue first-start copy goroutine handler window=-1 server0@ctl:GET_QUEUE_AFFINITY:after queue=1
+1228 v7.4 reissue first-start copy goroutine handler window=-1 server0@ring-setup:before nth=2
+1229 v7.4 reissue first-start copy goroutine handler window=-1 server0@fetch:before queue=1
+1230 v7.4 reissue first-start copy goroutine handler window=-1 server0@fetch:after queue=1
+1231 v7.4 reissue first-start copy goroutine handler window=-1 server0@open:before
+1232 v7.4 reissue first-start copy goroutine handler window=-1 server0@open:after
 
-# Not in the 1172: the v6.19.14 driver cannot recover from these (TestKillDriverLimit).
+# Not in the 1232: the v6.19.14 driver cannot recover from these (TestKillDriverLimit).
 L01 v6.19.14 reissue hand-off copy goroutine handler window=5 server1@fetch:after queue=0
 L02 v6.19.14 reissue hand-off copy goroutine handler window=5 server1@fetch:before queue=1
 L03 v6.19.14 reissue mid-stream copy goroutine handler window=1 write others-held server0@write:torn req=12 server1@fetch:after queue=0

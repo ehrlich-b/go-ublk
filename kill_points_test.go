@@ -262,6 +262,24 @@ func killPoints() (points, limit []killPoint) {
 			}
 		}
 	}
+	// 8. The first server is killed while it creates the device.
+	var creating []killAt
+	for _, c := range []string{"GET_FEATURES", "ADD_DEV", "SET_PARAMS", "START_DEV"} {
+		creating = append(creating, killAt{0, "ctl:" + c + ":before", -1, -1, 1},
+			killAt{0, "ctl:" + c + ":after", -1, -1, 1})
+	}
+	for q := range 2 {
+		creating = append(creating, killAt{0, "ctl:GET_QUEUE_AFFINITY:before", -1, q, 1},
+			killAt{0, "ctl:GET_QUEUE_AFFINITY:after", -1, q, 1},
+			killAt{0, "ring-setup:before", -1, -1, q + 1},
+			killAt{0, "fetch:before", -1, q, 1}, killAt{0, "fetch:after", -1, q, 1})
+	}
+	creating = append(creating, killAt{0, "open:before", -1, -1, 1}, killAt{0, "open:after", -1, -1, 1})
+	for _, v := range kmodel.Versions {
+		for _, k := range creating {
+			add(killPoint{v: v, mode: RecoveryReissue, scenario: firstStart, window: -1, kills: []killAt{k}})
+		}
+	}
 	return points, limit
 }
 

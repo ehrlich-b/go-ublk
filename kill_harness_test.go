@@ -161,12 +161,15 @@ func (k killAt) String() string {
 type scenario int
 
 const (
-	midStream scenario = iota // kill while serving the stream
-	handOff                   // Detach and Recover in the middle of the stream
-	finalStop                 // kill while the last server removes the device
+	midStream  scenario = iota // kill while serving the stream
+	handOff                    // Detach and Recover in the middle of the stream
+	finalStop                  // kill while the last server removes the device
+	firstStart                 // kill while the first server creates the device
 )
 
-func (s scenario) String() string { return [...]string{"mid-stream", "hand-off", "final-stop"}[s] }
+func (s scenario) String() string {
+	return [...]string{"mid-stream", "hand-off", "final-stop", "first-start"}[s]
+}
 
 type killPoint struct {
 	v        kmodel.Version
@@ -585,6 +588,9 @@ func (r *killRun) newServer() *server {
 }
 
 func (r *killRun) start() bool {
+	if r.pt.scenario == firstStart {
+		return r.startKilled()
+	}
 	s := r.newServer()
 	err, ok := r.call("CreateAndServe", func() (err error) {
 		s.dev, err = CreateAndServe(context.Background(), r.params(s), nil)
@@ -595,6 +601,50 @@ func (r *killRun) start() bool {
 		return false
 	}
 	r.id = s.dev.ID
+	return true
+}
+
+// startKilled kills the first server while it creates the device and starts
+// the next one the way the deployment guide tells a service to (startServer):
+// recover the device if it can be, else delete it and create it again. The
+// device number is fixed, as it must be for that.
+func (r *killRun) startKilled() bool {
+	r.mu.Lock()
+	r.armed = true
+	r.mu.Unlock()
+	params := func(s *server) DeviceParams {
+		p := r.params(s)
+		p.DeviceID = 0
+		return p
+	}
+	s := r.newServer()
+	err, ok := r.call("CreateAndServe", func() (err error) {
+		s.dev, err = CreateAndServe(context.Background(), params(s), nil)
+		return err
+	})
+	if !ok {
+		return false
+	}
+	if !s.proc.Dead() {
+		r.failf("NOT REACHED: CreateAndServe survived (%v)", err)
+		return false
+	}
+	if !r.bury(s) {
+		return false
+	}
+	r.mu.Lock()
+	r.gen++
+	r.mu.Unlock()
+	next := r.newServer()
+	err, ok = r.call("startServer", func() (err error) {
+		next.dev, err = startServer(context.Background(), 0, params(next), nil)
+		return err
+	})
+	if !ok || err != nil {
+		r.failf("the next start: %v", err)
+		return false
+	}
+	r.id = next.dev.ID
 	return true
 }
 
@@ -831,7 +881,7 @@ func (r *killRun) readBack(when string) bool {
 func (r *killRun) window(w int) bool {
 	specs := streamWindow(w)
 	var states []*ioState
-	if w != r.pt.window || r.pt.scenario == finalStop {
+	if w != r.pt.window {
 		for _, s := range specs {
 			states = append(states, r.submit(s))
 		}
