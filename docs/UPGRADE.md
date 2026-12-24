@@ -98,9 +98,9 @@ still starting.
 ## What was tested, and what was not
 
 Tested on a model of the driver written from its source (v6.12, v6.19.14 and
-v7.4), with go-ublk's real control plane and queue engines and a file held in memory (memfd) as
-the disk. A "server process" there is a simulated process inside the test
-binary.
+v7.4), with go-ublk's real control plane and queue engines and a file held in
+memory (a memfd) as the disk. A "server process" there is a simulated process
+inside the test binary.
 
 - `TestKillAnywhere`: a server killed at 1389 named points, listed in
   [testdata/kill-points.txt](../testdata/kill-points.txt), while serving reads,
