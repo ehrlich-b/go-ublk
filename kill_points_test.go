@@ -1,6 +1,8 @@
 package ublk
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"os"
 	"slices"
@@ -360,5 +362,68 @@ func TestKillAnywhereCanFail(t *testing.T) {
 				t.Errorf("failures %q, want one starting %q", fails, c.want)
 			}
 		})
+	}
+}
+
+// TestKillDriverLimit pins the window go-ublk cannot close: on v6.19.14, a
+// recovering server killed after one queue's fetches and before the next
+// queue's leaves the device stuck. UBLK_IO_FLAG_CANCELED, set on each tag when
+// the previous server left, survives START_USER_RECOVERY and is cleared only
+// once every tag of the device is fetched (v6.19.14 ublk_reset_io_flags), and
+// ublk_cancel_cmd skips tags that have it, so the second server's commands are
+// never returned and /dev/ublkcN is never released. v7.4 clears the flag on
+// each fetch and recovers from the same points. The points are L01 to L06 of
+// the committed list; this covers their two steps.
+func TestKillDriverLimit(t *testing.T) {
+	for _, v := range []kmodel.Version{kmodel.V6_19, kmodel.V7_4} {
+		for _, at := range []struct {
+			step string
+			q    int
+		}{{"fetch:after", 0}, {"fetch:before", 1}} {
+			t.Run(fmt.Sprintf("%s/%s-queue-%d", v, at.step, at.q), func(t *testing.T) {
+				h := newModelHost(t, v)
+				b := newGatedBackend()
+				d, server := h.serve(b, RecoveryReissue)
+				h.kill(server, d, b)
+				h.settle()
+				waiting := h.write(d.ID, 0, make([]byte, 4096))
+
+				recovering := h.become()
+				h.k.OnStep(func(s kmodel.Step) bool {
+					return s.Proc == recovering && s.Name == at.step && s.Queue == at.q
+				})
+				if _, err := Recover(context.Background(), d.ID, modelParams(newGatedBackend(), RecoveryNone), nil); err == nil {
+					t.Fatal("the interrupted Recover succeeded")
+				}
+				h.k.OnStep(nil)
+				if !recovering.Dead() {
+					t.Fatal("the kill never happened")
+				}
+				h.become()
+				h.settle()
+
+				ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+				defer cancel()
+				d2, err := Recover(ctx, d.ID, modelParams(newGatedBackend(), RecoveryNone), nil)
+				if v == kmodel.V6_19 {
+					if !errors.Is(err, context.DeadlineExceeded) {
+						t.Fatalf("Recover = %v; the driver limit is gone, so these points belong in TestKillAnywhere", err)
+					}
+					s, ok := h.k.Device(d.ID)
+					if !ok || !s.Open || waiting.Wait(0) == nil {
+						t.Fatalf("device %+v (there: %v); want it held open with the request still waiting", s, ok)
+					}
+					return // nothing can release the device
+				}
+				if err != nil {
+					t.Fatalf("Recover: %v", err)
+				}
+				if err := waiting.Wait(modelWait); err != nil {
+					t.Errorf("request sent with no server: %v", err)
+				}
+				h.within("Close", d2.Close)
+				h.wantNoDevices()
+			})
+		}
 	}
 }
