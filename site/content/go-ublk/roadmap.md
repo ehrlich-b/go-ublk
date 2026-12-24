@@ -24,7 +24,7 @@ The October 2026 overhaul (see the [changelog](/go-ublk/releases/)) closed what 
 
 ## Kernel features not yet implemented
 
-None: as of v0.2.0 go-ublk implements every `UBLK_F_*` feature, control command, I/O command and parameter block in the 7.3-rc5 UAPI. The one combination not supported is shared-memory zero copy together with file zero copy. The [UAPI reference](/reference/uapi/) has per-item status.
+None: v0.2.0 and later implement every `UBLK_F_*` feature, control command, I/O command and parameter block in the 7.3-rc5 UAPI. The one combination not supported is shared-memory zero copy together with file zero copy. The [UAPI reference](/reference/uapi/) has per-item status.
 
 ## Testing and releases
 

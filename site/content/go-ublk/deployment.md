@@ -157,7 +157,7 @@ A server created without a recovery mode takes its block device with it when it 
 | Ubuntu `linux-aws-6.17`, 6.17.0-1020 | Verified on x86_64 |
 | Ubuntu 6.17 generic from about -24 through -40 (crash confirmed on -35 and -40); 6.17.0-1019-aws | **Avoid.** The host oopses on the first `ADD_DEV` |
 | Ubuntu 6.18 kernels | Check before use: the same packaging mistake was seen in that line |
-| Mainline 7.1 and later | Has all three teardown fixes; not yet in go-ublk's verified set |
+| Mainline 7.1 and later | Has all three teardown fixes; 7.1.13, 7.2.6 and 7.3-rc3 passed the conformance matrix (v0.2.0 release candidate, QEMU) |
 
 [Known kernel bugs](/guide/kernel-bugs/) has the details, and the [compatibility matrix](/reference/matrix/) has per-kernel test results.
 

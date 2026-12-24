@@ -9,17 +9,17 @@ Choose go-ublk when your storage logic is already in Go and your concrete job is
 to expose it as a Linux disk: a compressed local store, an offset-mapped remote
 image, a RAM test fixture, or a snapshot view. Your users want normal block clients
 and filesystems. They should not need a new file protocol just to read bytes.
-The verified API below is the **b04d520** source snapshot, documentation edition
-**2026-10-23**; it is not a promise about an unpinned future release.
+The API below is in v0.3.0 and on `main`; it is pre-1.0 and may change in a later
+release.
 
 The useful boundary is small. Implement ReadAt, WriteAt, Size, Flush and Close;
 pass the Backend to DefaultParams and CreateAndServe. Those are ordinary Go
 methods with positional offsets. You keep the data model, synchronization and
 persistence policy. The library owns the kernel control protocol, io_uring queue
 transport, tag reuse and device lifetime. The method definitions are in
-[interfaces.go](https://github.com/ehrlich-b/go-ublk/blob/b04d520a3f0fb6e4ddd825d52d78776f594a43a1/interfaces.go),
+[interfaces.go](https://github.com/ehrlich-b/go-ublk/blob/main/interfaces.go),
 and the lifecycle is implemented in
-[backend.go](https://github.com/ehrlich-b/go-ublk/blob/b04d520a3f0fb6e4ddd825d52d78776f594a43a1/backend.go).
+[backend.go](https://github.com/ehrlich-b/go-ublk/blob/main/backend.go).
 
 This is a useful integration point for a team that can test its mapping logic as
 a Go package before introducing kernel state. The shipped compressed RAM and
@@ -52,7 +52,7 @@ implementation.
 ## A concrete integration
 
 Use the existing
-[file exporter](https://github.com/ehrlich-b/go-ublk/tree/b04d520a3f0fb6e4ddd825d52d78776f594a43a1/examples/ublk-loop)
+[file exporter](https://github.com/ehrlich-b/go-ublk/tree/main/examples/ublk-loop)
 as the complete integration example. `loop.go` opens a scratch file, uses
 positional I/O and exposes Sync as Flush. `main.go` sets VolatileCache according
 to its buffered or O_DSYNC mode, calls CreateAndServe, handles signals and queue
@@ -70,7 +70,7 @@ Before attaching any kernel device, run the file backend tests and offline labs.
 Then use a separately authorized disposable guest to verify negotiated features,
 raw read/write/flush, failure handling and teardown. The
 [real-device checklist](/learn/walkthrough/#guest-handoff-requirements-still-to-execute)
-records the evidence still missing for this edition.
+records the evidence still missing.
 
 ## Alternatives and tradeoffs
 
@@ -89,7 +89,7 @@ projects; [lib-ublk](/lib-ublk/), not public yet, is a universal ublk library wi
 
 ## Limits you should decide on early
 
-This baseline is Linux-only and uses ioctl-encoded ublk commands, requiring at
+go-ublk is Linux-only and uses ioctl-encoded ublk commands, requiring at
 least Linux 6.4; a kernel version alone is insufficient capability validation.
 The API is pre-1.0. Backend calls can overlap across queues and within a queue,
 so a previously serial implementation needs a synchronization audit. The

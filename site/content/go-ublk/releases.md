@@ -6,8 +6,9 @@ weight: 90
 ---
 
 go-ublk is pre-1.0. Source and release tags are on
-[GitHub](https://github.com/ehrlich-b/go-ublk/tags). Current source uses the
-module path `ublk.ehrlich.dev/go-ublk`; its first published tag is **v0.3.0**.
+[GitHub](https://github.com/ehrlich-b/go-ublk/tags). The latest release is
+**v0.3.0**, tagged 2026-11-01, on the module path `ublk.ehrlich.dev/go-ublk`.
+`main` is ahead of it; see [On main, not yet released](#on-main-not-yet-released).
 v0.1.0 and v0.2.0 retain their original GitHub module path; they are not
 releases of the new vanity module. A module-path change requires updating
 application imports together, rather than using `replace` to mix both paths.
@@ -18,7 +19,9 @@ Until 1.0 the public API can change between minor versions. Code written against
 
 ## How releases are made
 
-Every tag passes the same gates, and the evidence ships with it:
+These are the gates a release is meant to pass. The committed kernel results are
+from the v0.2.0 release candidate (`4d9712f`); no matrix run at v0.3.0 is
+recorded in the repository.
 
 The optional [offline source acceptance](https://github.com/ehrlich-b/go-ublk/blob/main/docs/OFFLINE_ACCEPTANCE.md)
 produces a source-bound handoff for the device-free subset. It leaves every gate
@@ -31,19 +34,62 @@ below outstanding and cannot approve a release or establish power-loss durabilit
 
 Bug fixes that affect data integrity or teardown are listed first in a release's notes.
 
-## v0.3.0 (tag published 2026-11-01)
+## On main, not yet released
+
+`go get ublk.ehrlich.dev/go-ublk` installs v0.3.0, which has none of the
+following. To use it now, ask for the branch:
+`go get ublk.ehrlich.dev/go-ublk@main`.
+
+**New**
+
+- **Dispatch modes**: `DeviceParams.Dispatch` selects a goroutine per request (the default), a reused pool, or inline calls for handlers that declare they never block. See the [API additions](/go-ublk/api/).
+- `ublk.ExplainFeatures` applies device creation's feature negotiation to a report you supply, without touching the host.
+- `ublk-mem` has `-inline`, `-null` and dispatch flags, and `ublk-loop` exposes the dispatch options.
+
+**Fixed**
+
+- A late completion of a request can no longer complete the tag's next delivery, and a late handler panic stays off it.
+- Descriptor and request ranges are validated before dispatch in every mode, batch completion fields are checked, and FLUSH is treated as having no payload.
+- A failed batch commit is no longer resent, so the failed queue can exit.
+- A live grow widens the queue limits before new requests can arrive, and a shrink keeps requests already delivered.
+- A `STOP_DEV` that finishes after its timeout is reported as an orderly stop.
+- `Recover` refuses a dead device at once, waits up to a minute for the kernel to release the previous server, survives the older kernels' late quiesce, and carries on after a v6.12 server that ended just after `START_USER_RECOVERY`.
+- A failed sysfs device listing is reported to recovery callers instead of looking empty.
+- `ublk-loop -recovery` lets go of a device that failed under it and exits, deletes and recreates a leftover dead device, and returns a failing status when it cannot stop cleanly. `ublk-mem` exits on a serving or teardown failure.
+
+**Testing**
+
+- A model of the kernel's side of ublk, written from the driver source, runs the control-plane, queue and whole-device tests without a kernel device.
+
+## v0.3.0 (2026-11-01)
 
 The [public tag](https://github.com/ehrlich-b/go-ublk/releases/tag/v0.3.0) resolves to
 [`3cc01064d4b0a8a13387f2a9920e41cb2c9faf9c`](https://github.com/ehrlich-b/go-ublk/commit/3cc01064d4b0a8a13387f2a9920e41cb2c9faf9c).
-It uses the vanity module path `ublk.ehrlich.dev/go-ublk` and source is on GitHub.
-Update application imports together when moving from the older GitHub module.
+It has been in the public Go module index since November 11, 2026 (UTC).
 
-This site also documents later source work. Its current Go documentation base is
-`bb376b34807fe42e209651daee5ce555790054a5`, which is distinct from the tag.
-The historical v0.2.0 matrix below and October performance report do not establish
-same-head qualification or performance for v0.3.0 or later source. See the
+**Behavior changes**
+
+- The module path is now `ublk.ehrlich.dev/go-ublk`. Update application imports together when moving from the older GitHub module; see [module path migration](https://github.com/ehrlich-b/go-ublk/blob/main/docs/MODULE_PATH.md).
+- Creating or recovering a device larger than its backend fails.
+- A start context that is cancelled is honored during creation, recovery and affinity lookup.
+
+**New**
+
+- `CreateContext` creates a device under a context, and `*CreationError` carries a receipt to wait for or retry the cleanup of a failed creation.
+
+**Fixed**
+
+- FUA writes are honored for backends with and without integrity metadata.
+- Failed startup and lifecycle cleanup stays retryable, and ownership is kept until a recovery transition's outcome is known.
+- Device geometry is validated before it is published; RAM and mock backends reject bad discard ranges and negative offsets.
+- Write-zeroes are counted separately from data writes in metrics, and several metric snapshot values are kept in range.
+- Structured errors handle nil values, and a failed control-device open says what to check.
+- Big-endian architectures are rejected at build time.
+
+The kernel matrix and October performance report were measured on earlier source
+and do not qualify v0.3.0 or later source. See the
 [source support map](/lib-ublk/compatibility/#two-repository-support-map) for the
-dated evidence boundary; required-unrun cells remain outstanding.
+dated evidence boundary.
 
 ## v0.2.0 (2026-10-04)
 

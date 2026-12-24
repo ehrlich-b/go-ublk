@@ -102,7 +102,7 @@ Recovery lets a block device outlive the process serving it: for crash recovery,
 
 **`device.Detach()`** lets go of a running or failed device without deleting it. On kernels with `QUIESCE` (6.16+) it first drains in-flight I/O with `QUIESCE_DEV`; without it (before 6.16, or with batch I/O) `RecoveryReissue` requeues outstanding requests and the other modes fail them. The process can then exit; applications keep `/dev/ublkbN` open, and new I/O waits (`RecoveryFailIO` fails it instead).
 
-**`ublk.Recover(ctx, id, params, options)`** takes such a device over — after a `Detach`, or after the previous server crashed. Geometry and features come from the kernel; `params` supplies the backend and the data-plane options (`Inline`, `ThreadsPerQueue`, `CPUAffinity`), and the backend's size must match the device's. It waits (up to a minute) for the kernel to finish releasing the previous server, sends `START_USER_RECOVERY`, starts the queues, and sends `END_USER_RECOVERY`, which makes the device live again and releases the held I/O.
+**`ublk.Recover(ctx, id, params, options)`** takes such a device over — after a `Detach`, or after the previous server crashed. Geometry and features come from the kernel; `params` supplies the backend and the data-plane options (`Inline`, `ThreadsPerQueue`, `CPUAffinity`, and on `main` `Dispatch`), and the backend's size must match the device's. It waits (up to a minute) for the kernel to finish releasing the previous server, sends `START_USER_RECOVERY`, starts the queues, and sends `END_USER_RECOVERY`, which makes the device live again and releases the held I/O.
 
 Run device examples in a disposable Linux VM.
 
@@ -116,7 +116,7 @@ dev, err := ublk.Recover(ctx, ids[0], ublk.DefaultParams(backend), nil)
 
 ## Resizing
 
-**`device.Resize(newSize)`** changes the size of a running device (`UPDATE_SIZE`, kernel 6.16+). Grow or shrink the backend first, so it already serves the new size; the kernel then updates `/dev/ublkbN`'s capacity and notifies listeners (a filesystem must still be grown separately). On older kernels `Resize` returns an error matching `ErrNotImplemented`.
+**`device.Resize(newSize)`** changes the size of a running device (`UPDATE_SIZE`, kernel 6.16+). The backend must already serve the new size when you call it. A shrink does not drain outstanding requests, so keep the old range available until the I/O issued against it has completed; if the completion is lost, `Size` reports the last confirmed size and both ranges must stay available until the kernel's size is known. The kernel then updates `/dev/ublkbN`'s capacity and notifies listeners (a filesystem must still be grown separately). On older kernels `Resize` returns an error matching `ErrNotImplemented`.
 
 ## States
 

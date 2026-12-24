@@ -10,7 +10,9 @@
 - `docs/KERNEL-MODEL.md` - Model of the driver the tests run against, with source lines
 - `docs/VM_TESTING.md` - VM test setup and troubleshooting
 
-## Project Status: v0.2.0 overhaul (2026-10-04) — production-oriented, verified across a kernel matrix
+## Project Status: v0.3.0 released 2026-11-01; main is ahead of it
+
+The kernel matrix results are from the v0.2.0 release candidate (2026-10-04).
 
 go-ublk implements Linux ublk in Go without cgo or liburing. It uses `golang.org/x/sys` for Linux syscalls.
 See **`TODO.md` → Critical Bugs** for every defect found and its status, and `docs/INTERNALS.md` for the

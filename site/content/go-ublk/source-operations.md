@@ -3,7 +3,7 @@ title: "Diagnostics and troubleshooting"
 weight: 71
 ---
 
-Edition **2026-10-23**, source **b04d520**. Start with the failure boundary.
+Start with the failure boundary.
 The library is silent without an application-supplied Logger; capture management
 errors and Device.Err as well as your backend's errors. The existing
 [troubleshooting reference](/go-ublk/troubleshooting/) provides detailed symptoms.
@@ -30,7 +30,7 @@ process. Close clients first, then Device.Close while the backend can still
 serve, then Backend.Close. If cleanup fails, retain the exact ID, original error
 and guest state. Do not apply `--del=all`, killall or a global device scan as
 routine tutorial cleanup; they can affect resources owned by another program.
-Offline checks in this edition never run a recovery/delete command.
+The offline checks never run a recovery/delete command.
 
 ## What a useful incident report contains
 

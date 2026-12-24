@@ -3,10 +3,10 @@ title: "API, ownership and failure contracts"
 weight: 41
 ---
 
-Contract version: **b04d520**, edition **2026-10-23**. See the pinned
-[interfaces](https://github.com/ehrlich-b/go-ublk/blob/b04d520a3f0fb6e4ddd825d52d78776f594a43a1/interfaces.go),
-[requests](https://github.com/ehrlich-b/go-ublk/blob/b04d520a3f0fb6e4ddd825d52d78776f594a43a1/request.go)
-and [adapter](https://github.com/ehrlich-b/go-ublk/blob/b04d520a3f0fb6e4ddd825d52d78776f594a43a1/internal/queue/adapter.go).
+These contracts describe `main`. See the
+[interfaces](https://github.com/ehrlich-b/go-ublk/blob/main/interfaces.go),
+[requests](https://github.com/ehrlich-b/go-ublk/blob/main/request.go)
+and [adapter](https://github.com/ehrlich-b/go-ublk/blob/main/internal/queue/adapter.go).
 These are Go source contracts, not a foreign-function ABI.
 
 ## API and lifecycle
@@ -30,8 +30,8 @@ See [lifecycle](/go-ublk/lifecycle/) for method details.
 | Independent async copy | Allocate and own it explicitly | Your operation's lifetime |
 | Registered zero-copy file | Keep descriptor and capacity valid | Device queues have stopped using it |
 
-By default each request gets a goroutine, up to queue depth per queue. Inline
-runs work on queue threads; different queues can still call the same backend
+By default each request gets a goroutine, up to queue depth per queue. Inline,
+or on `main` some [dispatch modes](/go-ublk/api/), run work on queue threads; different queues can still call the same backend
 concurrently. Locks should protect the storage invariant, not just each call's
 local variables. Flush must account for writes that the advertised persistence
 contract requires it to cover; a shared cache needs a defined ordering boundary.

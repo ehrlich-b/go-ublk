@@ -3,10 +3,9 @@ title: "Release and migration checklist"
 weight: 81
 ---
 
-Edition **2026-10-23** targets source **b04d520**, with API history in the existing
-[release notes](/go-ublk/releases/). This is a reproducible documentation baseline,
-not a newly published package release. The API is pre-1.0; source compatibility
-and persistent backend-format compatibility are different questions.
+API history is in the [release notes](/go-ublk/releases/). The API is pre-1.0;
+source compatibility and persistent backend-format compatibility are different
+questions.
 
 ## Moving from the older scheduling model
 
@@ -40,5 +39,5 @@ plan; a binary rollback alone cannot reverse an on-disk format change.
 Detach/recover handoffs require an explicitly recoverable device and compatible
 new server settings. Reissue can repeat a write; validate idempotency and replay
 semantics. Treat a failed handoff as a storage incident, not permission to delete
-a device that still has clients. This edition has no newly executed guest upgrade
+a device that still has clients. There is no newly executed guest upgrade
 receipt and makes no rolling-upgrade guarantee beyond the documented API.

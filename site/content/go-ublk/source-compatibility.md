@@ -1,14 +1,14 @@
 ---
-title: "Kernel compatibility at this revision"
+title: "Kernel compatibility"
 weight: 51
 ---
 
-Scope: **b04d520**, edition **2026-10-23**. go-ublk uses ioctl-encoded commands;
+go-ublk uses ioctl-encoded commands;
 Linux **6.4** is its minimum protocol baseline. ublk's initial mainline presence
 in Linux 6.0 does not mean this library runs there. The checked-in
 [kernel version history](/guide/kernel-versions/) records header additions,
 while the [matrix](/reference/matrix/) records previous test executions. Neither
-is evidence that this documentation exercise ran a guest.
+qualifies source later than the run it records.
 
 ## Choose capabilities, then verify them
 

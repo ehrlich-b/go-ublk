@@ -34,7 +34,7 @@ If `modprobe` cannot find the module, the kernel may ship it in a separate packa
 
 From your application's Go module directory, add the public dependency:
 
-**Planned v0.3.0 install.** Available after the vanity metadata and tag are published; public module resolution is not exercised by the offline check.
+This installs v0.3.0, the latest release, tagged 2026-11-01. It needs network access.
 
 ```sh
 go get ublk.ehrlich.dev/go-ublk@v0.3.0
@@ -170,12 +170,12 @@ git clone https://github.com/ehrlich-b/go-ublk && cd go-ublk
 make build
 ```
 
-For the source-edition lessons, pin that checkout before continuing with
-`git checkout b04d520a3f0fb6e4ddd825d52d78776f594a43a1`. The offline check uses
-an existing pinned checkout and retains its builds outside the source tree:
+The checkout is `main`; run `git checkout v0.3.0` for the released code. To
+build the two servers without starting them and keep the binaries outside the
+source tree:
 
 ```sh
-# From an existing pinned checkout; builds serving binaries but never starts them.
+# From an existing checkout; builds serving binaries but never starts them.
 out=${DOCS_EXAMPLE_OUT:-../docs-output}
 mkdir -p "$out/bin"
 go build -p 2 -o "$out/bin/ublk-mem" ./examples/ublk-mem
