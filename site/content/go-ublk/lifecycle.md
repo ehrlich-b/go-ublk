@@ -103,6 +103,9 @@ Recovery lets a block device outlive the process serving it: for crash recovery,
 
 **`device.Detach()`** lets go of a running or failed device without deleting it. On kernels with `QUIESCE` (6.16+) it first drains in-flight I/O with `QUIESCE_DEV`; without it (before 6.16, or with batch I/O) `RecoveryReissue` requeues outstanding requests and the other modes fail them. The process can then exit; applications keep `/dev/ublkbN` open, and new I/O waits (`RecoveryFailIO` fails it instead).
 
+> [!NOTE]
+> Recovery as described here is `main`. In v0.3.0, `Recover` waits up to 30 seconds rather than a minute, retries a `dead` device for that long instead of refusing it at once, and has no pause before attaching on older kernels.
+
 **`ublk.Recover(ctx, id, params, options)`** takes such a device over — after a `Detach`, or after the previous server crashed. Geometry and features come from the kernel; `params` supplies the backend and the data-plane options (`Inline`, `ThreadsPerQueue`, `CPUAffinity`, and on `main` `Dispatch`), and the backend's size must match the device's. It waits (up to a minute) for the kernel to finish releasing the previous server, sends `START_USER_RECOVERY`, starts the queues, and sends `END_USER_RECOVERY`, which makes the device live again and releases the held I/O.
 
 Run device examples in a disposable Linux VM.

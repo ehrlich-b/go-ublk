@@ -135,7 +135,7 @@ The end matters as much as the start. A device can fail under a healthy server: 
 
 Two rare cases on those kernels do need an operator, because the device can no longer be recovered: the driver's late work landed in the few milliseconds in which the new server was attaching its queues, or the new server was killed in them. The service then fails on every start, after a minute in the first case (`GetDeviceInfo` says `live`) and at once in the second (`quiesced`). Stop the service and whatever uses the disk, delete the device (`ublk-loop -del=0`), and start again. The backing data is untouched, but I/O that was waiting fails. From reading the driver, in the first case the delete can hang if I/O was sent to the device in the meantime; then only a reboot clears it.
 
-`Recover` waits (up to a minute) for the kernel to finish releasing the previous process, so it can run the moment systemd restarts the service. On kernels before 6.16 it also pauses for a quarter of a second, which makes the race above unlikely. A reissued write may reach the backend twice, which block semantics allow; a backend must not depend on seeing each write exactly once.
+The recovery behavior here is that of `main`; v0.3.0 waits only 30 seconds, does not refuse a dead device at once, and does not pause. `Recover` waits (up to a minute) for the kernel to finish releasing the previous process, so it can run the moment systemd restarts the service. On kernels before 6.16 it also pauses for a quarter of a second, which makes the race above unlikely. A reissued write may reach the backend twice, which block semantics allow; a backend must not depend on seeing each write exactly once.
 
 ## Signal handling in the server
 
