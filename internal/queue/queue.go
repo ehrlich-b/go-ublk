@@ -353,6 +353,17 @@ func (q *Queue) Abandon() {
 	}
 }
 
+// Drain is Abandon for a queue the kernel has stopped dispatching to
+// (QUIESCE_DEV succeeded): the engines first serve every request the kernel has
+// already delivered. Abandon would leave those to the driver, which fails them
+// unless the device reissues. On a kernel that still dispatches, use Abandon:
+// a busy queue might never drain.
+func (q *Queue) Drain() {
+	for _, e := range q.engines {
+		e.drain()
+	}
+}
+
 // Wait blocks until the queue is done or the timeout passes.
 func (q *Queue) Wait(timeout time.Duration) bool {
 	select {

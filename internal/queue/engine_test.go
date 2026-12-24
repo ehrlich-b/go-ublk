@@ -441,6 +441,77 @@ func TestEngineAbandonLeavesNewRequestsToKernel(t *testing.T) {
 	})
 }
 
+// hookRing runs before on the engine thread ahead of its next wait.
+type hookRing struct {
+	*fakeKernel
+	before atomic.Pointer[func()]
+}
+
+func (r *hookRing) SubmitAndWait(minComplete uint32, timeout time.Duration) (int, error) {
+	if f := r.before.Swap(nil); f != nil {
+		(*f)()
+	}
+	return r.fakeKernel.SubmitAndWait(minComplete, timeout)
+}
+
+// TestEngineDrainServesDelivered models Detach after QUIESCE_DEV: a request
+// the kernel delivered, but the engine has not looked at when it is told to
+// leave, is served before it goes. The same holds for a write still waiting
+// for its NEED_GET_DATA answer.
+func TestEngineDrainServesDelivered(t *testing.T) {
+	forEachDispatch(t, func(t *testing.T, mode dispatchCase) {
+		for _, needGetData := range []bool{false, true} {
+			name := "delivered"
+			if needGetData {
+				name = "need-get-data"
+			}
+			t.Run(name, func(t *testing.T) {
+				k := newFakeKernel(t, 2, testBufSize)
+				k.needGetData = needGetData
+				ring1 := &hookRing{fakeKernel: k}
+				entered, release := make(chan struct{}), make(chan struct{})
+				var calls atomic.Int32
+				h := HandlerFunc(func(r *Request) {
+					if calls.Add(1) == 1 {
+						close(entered)
+						go func() { <-release; r.Complete(nil) }()
+						return
+					}
+					r.Complete(nil)
+				})
+				e := startEngineConfig(t, k, h, mode, func(cfg *engineConfig) {
+					cfg.newRing = func(uint32) (ring, error) { return ring1, nil }
+				})
+				k.inject(0, fkReq{op: uapi.UBLK_IO_OP_FLUSH, id: 1})
+				select {
+				case <-entered:
+				case <-time.After(5 * time.Second):
+					t.Fatal("handler never ran")
+				}
+				told := make(chan struct{})
+				hook := func() {
+					k.inject(1, fkReq{op: uapi.UBLK_IO_OP_WRITE, nr: 1, data: make([]byte, 512), id: 2})
+					e.drain()
+					close(told)
+				}
+				ring1.before.Store(&hook)
+				<-told
+				close(release)
+				waitDone(t, e)
+				if e.err != nil {
+					t.Fatal(e.err)
+				}
+				if calls.Load() != 2 {
+					t.Fatalf("handler called %d times, want both delivered requests", calls.Load())
+				}
+				if c, _ := k.snapshot(); len(c) != 2 {
+					t.Fatalf("commits: %+v, want both", c)
+				}
+			})
+		}
+	})
+}
+
 func TestEngineUnexpectedCompletionIsFatal(t *testing.T) {
 	forEachDispatch(t, func(t *testing.T, mode dispatchCase) {
 		k := newFakeKernel(t, 2, testBufSize)

@@ -255,9 +255,12 @@ const quiesceTimeout = 30 * time.Second
 // server upgrade: the block device stays, applications keep it open, and a new
 // process takes over with Recover. The device must have been created with a
 // RecoveryMode. On kernels with QUIESCE (6.16+) in-flight I/O is drained
-// first, except on BatchIO devices; otherwise it is reissued
-// (RecoveryReissue) or failed (RecoveryQueue) by the kernel once this
-// process lets go.
+// first, except on BatchIO devices: every request the kernel has delivered is
+// served and completed before Detach returns. Without that (before 6.16, on
+// BatchIO devices, or if QUIESCE_DEV fails) requests the server holds in a
+// handler are still completed, but one it has not looked at yet is reissued
+// (RecoveryReissue) or failed (RecoveryQueue, RecoveryFailIO) by the kernel
+// once this process lets go.
 //
 // Detach also lets go of a failed device (Done closed, Err not nil), which is
 // how a server keeps one for its successor: Close would delete it. Nothing is
@@ -289,7 +292,16 @@ func (d *Device) Detach() error {
 		// go.
 		if c, err := createController(); err == nil {
 			ctx, cancel := context.WithTimeout(context.Background(), quiesceTimeout+5*time.Second)
-			_ = c.QuiesceDev(ctx, d.ID, quiesceTimeout)
+			if c.QuiesceDev(ctx, d.ID, quiesceTimeout) == nil {
+				// The driver dispatches nothing new now, but it quiesces
+				// without waiting for the requests we already have. Serve
+				// those before letting go.
+				for _, q := range d.runners {
+					if q, ok := q.(interface{ Drain() }); ok {
+						q.Drain()
+					}
+				}
+			}
 			cancel()
 			_ = c.Close()
 		}
@@ -297,7 +309,8 @@ func (d *Device) Detach() error {
 	// QUIESCE_DEV stops the kernel dispatching new requests and aborts the
 	// fetches that were idle, but a request a handler still holds gets a fresh
 	// fetch when it commits, which nothing aborts. So the engines are always
-	// abandoned: they commit what handlers hold, then close their rings,
+	// abandoned (after a successful quiesce they were told to drain, above):
+	// they commit what handlers hold, then close their rings,
 	// cancelling whatever fetches remain. Without QUIESCE (before 6.16) a
 	// request fetched meanwhile is requeued (RecoveryReissue) or failed by the
 	// kernel once this process lets go.

@@ -149,6 +149,10 @@ type engine struct {
 	wakeArmed bool // an eventfd read is in the kernel, targeting wakeBuf
 
 	stopping atomic.Bool // abandon: stop dispatching, drain handlers, exit
+	// draining, set before stopping by drain(), says the kernel dispatches
+	// nothing new: serve whatever it has already delivered, then exit.
+	draining atomic.Bool
+	drained  bool // engine thread: the last look found nothing delivered
 
 	// batch I/O state (engine thread only)
 	tagBufs       []byte
@@ -574,14 +578,33 @@ func (e *engine) loop() {
 		if e.head.Load() != nil {
 			wait = 0
 		}
+		// Once draining and idle, take one last look without sleeping. It
+		// must enter the kernel for events: the driver delivers through task
+		// work, which that runs (IORING_SETUP_DEFER_TASKRUN).
+		last := e.draining.Load() && e.stopping.Load() && e.handlers.Load() == 0 && !e.awaitingData()
+		if last {
+			wait = 0
+		}
 		_, err := e.ring.SubmitAndWait(wait, e.cfg.waitInterval)
 		e.sleeping.Store(false)
 		if err != nil && !errors.Is(err, unix.ETIME) && !errors.Is(err, unix.EINTR) {
 			e.fail(fmt.Errorf("queue %d: io_uring wait: %w", e.cfg.queueID, err))
 			return
 		}
+		e.drained = last && e.ring.PeekCQE() == nil
 		e.drainCQEs()
 	}
+}
+
+// awaitingData reports a tag whose NEED_GET_DATA is not answered yet: its
+// request has been delivered, but it is neither in a handler nor committed.
+func (e *engine) awaitingData() bool {
+	for _, st := range e.tags {
+		if st == tagGetData {
+			return true
+		}
+	}
+	return false
 }
 
 // finished reports whether the engine can exit: every tag is done with the
@@ -597,6 +620,9 @@ func (e *engine) finished() bool {
 	}
 	if e.live == 0 {
 		return true
+	}
+	if e.stopping.Load() && e.draining.Load() && e.err == nil {
+		return e.drained
 	}
 	return e.stopping.Load()
 }
@@ -614,7 +640,7 @@ func (e *engine) handleCQE(ud uint64, res int32, flags uint32) {
 		e.committed(int(ud&0xff), res)
 	case kindWake:
 		e.wakeArmed = false
-		if !e.stopping.Load() || e.handlers.Load() != 0 {
+		if !e.stopping.Load() || e.handlers.Load() != 0 || e.draining.Load() {
 			if err := e.armWake(); err != nil {
 				e.fail(err)
 			}
@@ -654,7 +680,9 @@ func (e *engine) handleIO(i int, res int32) {
 		}
 		e.tags[i] = tagGetData
 	case res == uapi.UBLK_IO_RES_OK:
-		if e.stopping.Load() {
+		// A draining engine serves it: nobody else will, and the driver
+		// fails it (RecoveryQueue, RecoveryFailIO) once the ring closes.
+		if e.stopping.Load() && (!e.draining.Load() || e.err != nil) {
 			e.tags[i] = tagOrphaned
 			e.live--
 			return
@@ -1196,6 +1224,13 @@ func (e *engine) getSQE() (*uring.SQE, error) {
 // abandon asks the engine to stop without the kernel stopping the device:
 // stop dispatching, commit what handlers still hold, and exit, leaving any
 // newly fetched request to the kernel. Safe from any goroutine.
+// drain is abandon once the kernel has stopped dispatching (QUIESCE_DEV
+// succeeded): the engine serves every request already delivered to it first.
+func (e *engine) drain() {
+	e.draining.Store(true)
+	e.abandon()
+}
+
 func (e *engine) abandon() {
 	e.stopping.Store(true)
 	e.sleeping.Store(true) // force the wake write even if the engine is mid-loop
