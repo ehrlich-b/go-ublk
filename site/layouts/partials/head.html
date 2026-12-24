@@ -7,6 +7,7 @@
 {{- $desc := .Description | default site.Params.description -}}
 <meta charset="utf-8">
 {{- if in (slice "go-ublk" "lib-ublk") .Section }}
+{{- /* go-import keeps the lib-ublk address even before that repository is public. */}}
 {{- $repo := cond (eq .Section "lib-ublk") site.Params.libRepo site.Params.repo }}
 {{- $module := printf "ublk.ehrlich.dev/%s" .Section }}
 <meta name="go-import" content="{{ $module }} git {{ $repo }}.git">

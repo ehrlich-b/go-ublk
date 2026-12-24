@@ -12,9 +12,9 @@ checker = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(checker)
 
 
-def page(section):
+def page(section, public=False):
     imports, sources = checker.expected_metas(section)
-    repo = checker.REPOSITORIES.get(section, checker.REPOSITORIES["go-ublk"])
+    repo = checker.REPOSITORIES.get(section if public else "go-ublk", checker.REPOSITORIES["go-ublk"])
     metas = (
         f'<meta name="go-import" content="{imports[0]}">'
         f'<meta name="go-source" content="{sources[0]}">' if imports else ""
@@ -24,20 +24,22 @@ def page(section):
 
 
 class ModulePathTests(unittest.TestCase):
-    def check(self, pages, valid, diagnostic=""):
+    def check(self, pages, valid, diagnostic="", public=False):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
+            config = root / "hugo.toml"
+            config.write_text(f"[params]\nlibPublic = {str(public).lower()}\n")
             for name, contents in pages.items():
                 target = root / name
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_text(contents)
-            result = subprocess.run([sys.executable, "-B", str(CHECKER), str(root)],
+            result = subprocess.run([sys.executable, "-B", str(CHECKER), str(root), "--config", str(config)],
                                     capture_output=True, text=True)
             self.assertEqual(result.returncode == 0, valid, result.stdout + result.stderr)
             self.assertIn(diagnostic, result.stdout + result.stderr)
 
-    def pages(self):
-        return {name: page(name.split("/")[0]) for name in (
+    def pages(self, public=False):
+        return {name: page(name.split("/")[0], public) for name in (
             "go-ublk/index.html", "go-ublk/guide/index.html",
             "lib-ublk/index.html", "lib-ublk/bindings/go/index.html",
         )}
@@ -72,6 +74,19 @@ class ModulePathTests(unittest.TestCase):
         self.check(pages, True)
         pages["index.html"] = page("go-ublk")
         self.check(pages, False, "wrong go-import")
+
+    def test_unpublished_library_is_never_linked(self):
+        for link in ("https://github.com/ehrlich-b/lib-ublk",
+                     "https://github.com/ehrlich-b/lib-ublk/releases"):
+            for name in self.pages():
+                with self.subTest(page=name, link=link):
+                    pages = self.pages()
+                    pages[name] = pages[name].replace("</body>", f'<a href="{link}">lib</a></body>')
+                    self.check(pages, False, "link to lib-ublk, which is not public")
+
+    def test_published_library_is_linked_from_its_pages(self):
+        self.check(self.pages(public=True), True, public=True)
+        self.check(self.pages(), False, "missing visible GitHub repository link", public=True)
 
     def test_requires_real_binding_page(self):
         pages = self.pages()

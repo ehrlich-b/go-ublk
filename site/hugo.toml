@@ -11,11 +11,13 @@ timeout = "60s"
 
 [params]
   tagline = "Linux block devices in userspace"
-  description = "Build a Linux block device in userspace with lib-ublk or the pure-Go go-ublk library."
+  description = "Build a Linux block device in userspace with the pure-Go go-ublk library; lib-ublk is not public yet."
   author = "Bryan Ehrlich"
   authorURL = "https://github.com/ehrlich-b"
   repo = "https://github.com/ehrlich-b/go-ublk"
   libRepo = "https://github.com/ehrlich-b/lib-ublk"
+  # lib-ublk has no public repository or release yet; while false, no page links to it.
+  libPublic = false
   primarySections = ["why", "quickstart", "benchmark", "status"]
   pkg = "https://pkg.go.dev/ublk.ehrlich.dev/go-ublk"
   editBase = "https://github.com/ehrlich-b/go-ublk/edit/main/site/content/"

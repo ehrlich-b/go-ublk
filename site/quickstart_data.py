@@ -8,7 +8,7 @@ LANGUAGES = (
     ("go", "Go (cgo)"), ("python", "Python"), ("node", "Node.js / TypeScript"),
     ("lang", "lang"),
 )
-PENDING = "This quickstart lands with lib-ublk 0.3.0."
+PENDING = "lib-ublk 0.3.0 isn't public yet, so there is no quickstart to run today."
 
 
 def git_output(lib, *args):

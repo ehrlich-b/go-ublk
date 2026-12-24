@@ -2,9 +2,9 @@
 
 `dl-ublk` stages a commit as a private compatibility-proxy tree and an artifact
 archive. It has no publication operation. The module is now
-`ublk.ehrlich.dev/go-ublk`, with GitLab as its source host. Applications must
+`ublk.ehrlich.dev/go-ublk`, with GitHub as its source host. Applications must
 update imports from the former GitHub module path; see [migration](../MODULE_PATH.md).
-The existing v0.2.0 release is immutable. A candidate uses a commit-derived
+Published releases are immutable. A candidate uses a commit-derived
 pseudo-version, never overwrites that release, and creates no tag.
 
 Run from a clean committed checkout, with output outside the checkout:

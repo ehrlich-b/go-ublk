@@ -12,7 +12,7 @@ playground and examples for actual devices.
 The API is pre-1.0, kernel support varies, and the offline demo does not prove
 recovery or durability. The [documentation](https://ublk.ehrlich.dev/) explains
 the design and [benchmark methodology](https://ublk.ehrlich.dev/go-ublk/performance/).
-Source: https://gitlab.com/ehrlich-b/go-ublk
+Source: https://github.com/ehrlich-b/go-ublk
 
 ## r/golang
 
@@ -24,4 +24,4 @@ directly. The library uses io_uring without cgo. There's a device-free snapshot
 example to explore before trying a real device.
 
 It's pre-1.0, and actual devices depend on kernel features and privileges. I'd
-welcome feedback on the API and examples: https://gitlab.com/ehrlich-b/go-ublk
+welcome feedback on the API and examples: https://github.com/ehrlich-b/go-ublk

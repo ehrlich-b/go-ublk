@@ -60,7 +60,7 @@ alone can hit cached data; it is not evidence of persistence. A power-loss claim
 requires a separate crash/power-loss experiment with an independent witness.
 The [offline walkthrough](/learn/walkthrough/) intentionally proves none of those
 real-device properties. The same evidence discipline applies to
-[lib-ublk](/lib-ublk/benchmarks/), the universal ublk library with an experimental ABI 0.2.
+[lib-ublk](/lib-ublk/benchmarks/), a universal ublk library with an experimental ABI 0.2 that is not public yet.
 
 ## Audit the support map
 

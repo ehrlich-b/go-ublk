@@ -3,7 +3,7 @@ title: "API and ownership"
 weight: 20
 ---
 
-The [public header](https://github.com/ehrlich-b/lib-ublk/blob/main/src/ublk.h) is the authority for ABI 0.2. Functions return zero or negative Linux errno, except the version query. Zero-initialize records and set their size and version. Unknown versions, flags and nonzero reserved fields are rejected; output records remain unchanged on error.
+The library's header, `ublk.h`, is the authority for ABI 0.2; it is not public yet. Functions return zero or negative Linux errno, except the version query. Zero-initialize records and set their size and version. Unknown versions, flags and nonzero reserved fields are rejected; output records remain unchanged on error.
 
 ## Lifecycle
 

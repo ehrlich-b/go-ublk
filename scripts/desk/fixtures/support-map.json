@@ -9,7 +9,7 @@
       "sdk_head": "87eb1114999e2b76b5832f493ebec122b8a63645",
       "sdk_contract": "backend.go",
       "sdk_sha256": "c87ffefd08c6b2b8d0e12fc11fceade25738800e78d710b035352dc5a126b689",
-      "release": "Private candidate; release HOLD",
+      "release": "v0.3.0 released, this source is later",
       "support": "Pure Go; experimental storage examples",
       "qualification": {
         "date": "2026-11-13",
@@ -39,6 +39,7 @@
     {
       "repo": "lib-ublk",
       "url": "https://github.com/ehrlich-b/lib-ublk",
+      "public": false,
       "source_head": "6979ffb90f22aaf16d6d52b93adfdc48e5512d41",
       "sdk_head": "6979ffb90f22aaf16d6d52b93adfdc48e5512d41",
       "sdk_contract": "src/ublk.h",

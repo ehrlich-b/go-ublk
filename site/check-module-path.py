@@ -3,6 +3,7 @@
 import argparse
 from html.parser import HTMLParser
 from pathlib import Path
+import tomllib
 
 REPOSITORIES = {
     name: f"https://github.com/ehrlich-b/{name}" for name in ("go-ublk", "lib-ublk")
@@ -11,6 +12,12 @@ MODULE_PAGES = (
     "go-ublk/index.html", "lib-ublk/index.html", "lib-ublk/bindings/go/index.html"
 )
 EDIT_BASE = f"{REPOSITORIES['go-ublk']}/edit/main/site/content/"
+HUGO_CONFIG = Path(__file__).resolve().with_name("hugo.toml")
+
+
+def lib_public(config=HUGO_CONFIG):
+    with open(config, "rb") as file:
+        return tomllib.load(file)["params"]["libPublic"]
 
 
 def expected_metas(section):
@@ -52,7 +59,7 @@ class Page(HTMLParser):
             self.raw_seen = True
 
 
-def check_page(text, section):
+def check_page(text, section, public):
     page = Page()
     page.feed(text)
     imports, sources = expected_metas(section)
@@ -60,7 +67,13 @@ def check_page(text, section):
         raise ValueError(f"wrong go-import metadata {page.imports}")
     if page.sources != sources:
         raise ValueError(f"wrong go-source metadata {page.sources}")
-    if REPOSITORIES.get(section, REPOSITORIES["go-ublk"]) not in page.links:
+    library = REPOSITORIES["lib-ublk"]
+    # While lib-ublk has no public repository, its pages link to go-ublk and
+    # nothing on the site may link to the address that does not exist.
+    if not public and any(link == library or link.startswith(library + "/") for link in page.links):
+        raise ValueError("link to lib-ublk, which is not public")
+    wanted = REPOSITORIES.get(section, REPOSITORIES["go-ublk"]) if public else REPOSITORIES["go-ublk"]
+    if wanted not in page.links:
         raise ValueError("missing visible GitHub repository link")
     if any("gitlab.com/ehrlich-b/" in link.lower() for link in page.links):
         raise ValueError("repository link still points to GitLab")
@@ -70,7 +83,10 @@ def check_page(text, section):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("public", type=Path, nargs="?", default=Path("site/public"))
-    root = parser.parse_args().public
+    parser.add_argument("--config", type=Path, default=HUGO_CONFIG)
+    args = parser.parse_args()
+    root = args.public
+    public = lib_public(args.config)
     for name in MODULE_PAGES:
         if not (root / name).is_file():
             raise SystemExit(f"missing module page: {name}")
@@ -80,7 +96,7 @@ def main():
         relative = path.relative_to(root)
         section = relative.parts[0]
         try:
-            page = check_page(path.read_text(encoding="utf-8"), section)
+            page = check_page(path.read_text(encoding="utf-8"), section, public)
             if relative.name == "index.html" and relative.parent != Path("."):
                 if not any(link.startswith(EDIT_BASE) for link in page.links):
                     raise ValueError("missing GitHub edit link")

@@ -17,7 +17,7 @@
 <h2>Run a RAM disk in 60 seconds</h2>
 <p>Use a disposable Linux VM with io_uring and a <a href="/status/">qualified kernel</a>. Load the driver with <code>modprobe ublk_drv</code> in the VM’s root shell.</p>
 <ol>
-  <li>Download the source archive and the SDK for your VM from <a href="{{ site.Params.libRepo }}/releases">lib-ublk releases</a>.</li>
+  <li>Download the source archive and the SDK for your VM from {{ if site.Params.libPublic }}<a href="{{ site.Params.libRepo }}/releases">lib-ublk releases</a>{{ else }}lib-ublk releases{{ end }}.</li>
   <li>Extract both downloads with <code>tar -xf</code>. Set <code>sdk</code> to the absolute path of the extracted SDK, then open <code>examples/quickstart/{{ $exampleDir }}/</code> in the extracted source.</li>
 </ol>
 {{ .Content }}

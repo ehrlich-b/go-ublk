@@ -43,7 +43,8 @@ def support_table(data):
         '| --- | --- | --- | --- | --- | --- |',
     ]
     for row in data['rows']:
-        cells = [f"[{row['repo']}]({row['url']}) `{row['source_head']}`",
+        name = f"[{row['repo']}]({row['url']})" if row.get('public', True) else row['repo']
+        cells = [f"{name} `{row['source_head']}`",
                  f"`{row['sdk_head']}`; `{row['sdk_contract']}` SHA-256 `{row['sdk_sha256']}`",
                  row['release'] + '; ' + row['support']]
         for kind in ('qualification', 'measurement', 'sdk_artifact'):

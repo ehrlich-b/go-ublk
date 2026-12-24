@@ -4,7 +4,7 @@
 <div class="qualification">
   <p><strong>{{ .kernel }}</strong> ({{ .arch }})</p>
   <p><span class="badge badge-ok">Qualified</span> <strong>{{ .bindings_passed }}/{{ .bindings_total }} bindings passed</strong>{{ with .date }} · <time datetime="{{ . }}">{{ time.Format "Jan 2, 2006" . }}</time>{{ end }}</p>
-  <p>Runtime <code>{{ substr .revision 0 12 }}</code> · <a href="{{ .documentation }}">Qualification report</a></p>
+  <p>Runtime <code>{{ substr .revision 0 12 }}</code>{{ if site.Params.libPublic }} · <a href="{{ .documentation }}">Qualification report</a>{{ end }}</p>
 </div>
 {{ else }}
 <p>Kernel qualification pending.</p>

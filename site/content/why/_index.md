@@ -24,7 +24,7 @@ Follow [one request end to end](/learn/one-request/) or read the
 
 ## Choose a library
 
-- [lib-ublk](/lib-ublk/) provides a C ABI and bindings. Start with the [language picker](/quickstart/).
+- [lib-ublk](/lib-ublk/) will provide a C ABI and bindings. It is not public yet.
 - [go-ublk](/go-ublk/) implements the protocol in pure Go. Use it for a Go-native backend without cgo.
 
 For other options, see [choosing a block-device tool](/learn/choose/). Check

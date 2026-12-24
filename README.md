@@ -3,18 +3,27 @@
 go-ublk is a pure Go library for serving Linux block devices from a userspace
 backend using [ublk](https://docs.kernel.org/block/ublk.html) and io_uring.
 Implement a backend or request handler to supply storage; no cgo or liburing is
-needed. Source: [GitLab](https://gitlab.com/ehrlich-b/go-ublk).
+needed. Source: [GitHub](https://github.com/ehrlich-b/go-ublk).
 
-[lib-ublk](https://gitlab.com/ehrlich-b/lib-ublk) is the universal ublk library: one stable C ABI in `ublk.h` callable from any language, with bindings for C++, Rust, Go (cgo), Python and Zig.
+The latest release is **v0.3.0**, tagged November 1, 2026:
 
-**Benchmarks:** [method and evidence requirements](https://ublk.ehrlich.dev/go-ublk/performance/); reproducible comparative results are not yet available in this checkout.
+```sh
+go get ublk.ehrlich.dev/go-ublk@v0.3.0
+```
+
+The source on `main` is ahead of that release; the
+[release notes](https://ublk.ehrlich.dev/go-ublk/releases/) say what differs.
+
+lib-ublk, a companion C ABI with bindings for other languages, is not public yet.
+
+**Benchmarks:** [method and evidence requirements](https://ublk.ehrlich.dev/go-ublk/performance/) and the [measured October 10, 2026 ladder](https://ublk.ehrlich.dev/reference/benchmarks/), which declares no winner.
 
 ## Quick start
 
 With Go 1.25 on Linux, try the offline snapshot playground from a checkout:
 
 ```sh
- git clone https://gitlab.com/ehrlich-b/go-ublk.git
+ git clone https://github.com/ehrlich-b/go-ublk.git
  cd go-ublk
  go version
  mkdir -p /tmp/go-ublk-demo
@@ -140,11 +149,8 @@ See the [comparison](docs/COMPARISON.md), [documentation](https://ublk.ehrlich.d
 
 ## Creation, lifetime and cancellation
 
-This guide describes the experimental, unreleased candidate based on `3b2cb38` and its
-public `CreateContext` API. Historical device and kernel results in this tree
-retain their original source identities; they do not qualify this source or a
-later candidate. Current device, kernel matrix and lifecycle qualification
-remain outstanding and require a suitable test host.
+`CreateContext` shipped in v0.3.0. Device and kernel results in this tree name
+the source they ran against; they do not qualify later source.
 
 Choose the entry point for the ownership you need:
 

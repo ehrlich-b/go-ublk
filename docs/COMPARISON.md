@@ -7,7 +7,7 @@ power-loss durability. Features can depend on kernel version and backend.
 
 | Project | Multi-queue | Recovery | Zero-copy | cgo | License |
 | --- | --- | --- | --- | --- | --- |
-| [go-ublk](https://gitlab.com/ehrlich-b/go-ublk) | Yes | Yes, including reissue | File fixed buffers and shared memory, subject to kernel support | No | MIT |
+| [go-ublk](https://github.com/ehrlich-b/go-ublk) | Yes | Yes, including reissue | File fixed buffers and shared memory, subject to kernel support | No | MIT |
 | [libublk-rs](https://github.com/ublk-org/libublk-rs) | Yes | Unknown | Yes, registered buffers | Not applicable (Rust) | MIT/Apache-2.0 |
 | [ublksrv](https://github.com/ublk-org/ublksrv) | Yes | Yes | Yes, optional | Not applicable (C/C++) | Library LGPL-2.1 or MIT; other code GPL-2.0 or MIT |
 | [NBD](https://github.com/NetworkBlockDevice/nbd) | Multiple connections, not ublk queues | Implementation dependent | Implementation dependent | Implementation dependent | Protocol has no single implementation license |
