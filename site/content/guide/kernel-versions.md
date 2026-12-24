@@ -115,6 +115,6 @@ These change what a server observes but appear in no header diff. Only changes t
 | Ubuntu 24.04 HWE | the 7.0 track since 2026-07-16 (`linux-hwe-7.0`; 7.0.0-56 was in noble-updates on 2026-12-24); 6.17 before that, and 6.14 and 6.11 before it | see [known kernel bugs](/guide/kernel-bugs/) before choosing a build |
 | Debian 12 | 6.1 | not built (`CONFIG_BLK_DEV_UBLK` unset); the 6.12 kernels in bookworm-security and bookworm-backports have it |
 | Debian 13 | 6.12 (trixie-backports had 7.3 on 2026-12-24) | yes, up to `DEL_DEV_ASYNC` |
-| WSL2 (Microsoft kernel 6.6) | 6.6 | `ublk_drv` not built |
+| WSL2 (Microsoft kernel 6.18 on 2026-12-24) | 6.18 | `ublk_drv` not built |
 
 The [compatibility matrix](/reference/matrix/) records what go-ublk's test suite actually did on each kernel it was run against.

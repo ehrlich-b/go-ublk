@@ -32,6 +32,8 @@ MADISON = "https://api.ftp-master.debian.org/madison?package=linux&suite=trixie-
 INDEX = "https://index.golang.org/index?since=2026-11-11T02:53:00Z&limit=200"
 EBLK = "https://proxy.golang.org/github.com/e2b-dev/ublk-go/@latest"
 LIB = "https://github.com/ehrlich-b/lib-ublk"
+WSL = "https://api.github.com/repos/microsoft/WSL2-Linux-Kernel/releases/latest"
+WSL_CONFIG = "https://raw.githubusercontent.com/microsoft/WSL2-Linux-Kernel/{}/{}"
 
 
 def fetch(url):
@@ -84,6 +86,13 @@ def main():
     except urllib.error.HTTPError as error:
         lib_status = error.code
 
+    wsl_tag = json.loads(fetch(WSL))["tag_name"]
+    wsl_ublk = {}
+    for arch, path in (("x86_64", "arch/x86/configs/config-wsl"),
+                       ("arm64", "arch/arm64/configs/config-wsl-arm64")):
+        wsl_ublk[arch] = next(line for line in fetch(WSL_CONFIG.format(wsl_tag, path)).splitlines()
+                              if re.search(r"CONFIG_BLK_DEV_UBLK\b", line))
+
     OUT.write_text(json.dumps({
         "fetched": today,
         "ubuntu": {"query": LAUNCHPAD, **ubuntu},
@@ -93,6 +102,7 @@ def main():
         "module_index": {"url": INDEX, "line": listing,
                          "date": json.loads(listing)["Timestamp"][:10]},
         "e2b_ublk_go": {"url": EBLK, "latest": json.loads(fetch(EBLK))["Version"]},
+        "wsl2": {"url": WSL, "latest_release": wsl_tag, "config": wsl_ublk},
         "lib_ublk": {"url": LIB, "http_status": lib_status},
     }, indent=2) + "\n")
     print(f"wrote {OUT}")

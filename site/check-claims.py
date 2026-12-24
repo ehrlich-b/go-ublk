@@ -71,6 +71,8 @@ SHIPPED = (
     ("guide/kernel-bugs/index.html", r"absent through {hwe70_read} \(changelog read {fetched}\)"),
     ("guide/kernel-bugs/index.html", r"linux-hwe-7\.0 (?:from )?{force_abort}\b"),
     ("guide/kernel-bugs/index.html", r"{cve_fixes} \(in noble-updates {cve_fixes_date}\)"),
+    ("guide/kernel-versions/index.html", r"Microsoft kernel {wsl} on {fetched}"),
+    ("guide/kernel-bugs/index.html", r"{wsl_tag} on {fetched}"),
     ("guide/recovery/index.html", r"through {hwe70_read} \(changelog read {fetched}\)"),
 )
 
@@ -211,7 +213,12 @@ def shipped(root):
     def build(version):  # 7.0.0-56.56~24.04.1 is build 7.0.0-56
         return re.match(r"[\d.]+-\d+", version)[0]
 
+    wsl = evidence["wsl2"]
+    if any(line != "# CONFIG_BLK_DEV_UBLK is not set" for line in wsl["config"].values()):
+        raise ValueError("WSL2 now configures ublk_drv; rewrite what the guide says about it")
     values = {
+        "wsl_tag": wsl["latest_release"],
+        "wsl": re.search(r"\d+\.\d+", wsl["latest_release"])[0],
         "fetched": evidence["fetched"],
         "hwe70_newest": build(ubuntu["hwe70_newest"]["version"]),
         "hwe70_read": build(changelog["through"]),

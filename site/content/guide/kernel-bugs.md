@@ -148,7 +148,7 @@ The `dev_info` fix is a reminder for servers too: zero `struct ublksrv_ctrl_dev_
 
 - **Ubuntu on AWS.** It ships in `linux-modules-extra-*-aws`, not in the base AWS kernel image. Without that package there is no `/dev/ublk-control`: install `linux-modules-extra-$(uname -r)`.
 - **RHEL 10 family** (RHEL, CentOS Stream, AlmaLinux and Rocky 10). `ublk_drv` is there, but io_uring is disabled by default through the `kernel.io_uring_disabled` sysctl, so every ublk operation fails with a permission error. With `sysctl kernel.io_uring_disabled=0` go-ublk's whole suite passes on their 6.12 kernels. The RHEL 9 family (5.14) has no `ublk_drv` at all.
-- **WSL2.** Microsoft's WSL2 kernel (6.6.87.2-microsoft-standard-WSL2 at the time of writing) is built without `ublk_drv`. Test in a VM.
+- **WSL2.** Microsoft's WSL2 kernel is built without `ublk_drv`: neither the x86-64 nor the arm64 configuration of its latest release, `linux-msft-wsl-6.18.68.2` on 2026-12-24, sets `CONFIG_BLK_DEV_UBLK`. Test in a VM.
 - **Not loaded.** The module is not auto-loaded on first open of `/dev/ublk-control`: the control node is a misc device with a dynamic minor and the driver declares no device-name alias (checked in 6.17 and 7.3-rc5), so `/dev/ublk-control` only exists once the module is loaded. Run `modprobe ublk_drv`, or list it in `/etc/modules-load.d/`.
 
 `modinfo ublk_drv` tells you whether the module exists for the running kernel; `ls -l /dev/ublk-control` whether it is loaded.
