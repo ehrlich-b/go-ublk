@@ -64,3 +64,4 @@ site/.hugo_build.lock
 
 # Python helper bytecode
 __pycache__/
+site/release/
