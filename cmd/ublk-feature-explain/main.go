@@ -18,7 +18,11 @@ func run(args []string, out io.Writer) error {
 	fs.SetOutput(io.Discard)
 	requested := fs.String("requested", "", "requested flags (decimal or 0x hexadecimal)")
 	fixture := fs.String("supported", "", "JSON report path")
-	if err := fs.Parse(args); err != nil {
+	if err := fs.Parse(args); errors.Is(err, flag.ErrHelp) {
+		fs.SetOutput(os.Stderr)
+		fs.PrintDefaults()
+		return nil
+	} else if err != nil {
 		return err
 	}
 	if *requested == "" || *fixture == "" || fs.NArg() != 0 {

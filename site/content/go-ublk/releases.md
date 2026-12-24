@@ -19,8 +19,13 @@ Until 1.0 the public API can change between minor versions. Code written against
 
 ## How releases are made
 
-These are the gates a release is meant to pass. The committed kernel results are
-from the v0.2.0 release candidate (`4d9712f`); no matrix run at v0.3.0 is
+These are the gates a release is meant to pass. The published kernel matrix is
+from the v0.2.0 release candidate (`4d9712f`). The repository also holds
+[a later run of 8 selected kernels](https://github.com/ehrlich-b/go-ublk/tree/main/test/matrix/results/evidence-2026-11-04)
+(7 passed; the known-bad Ubuntu 6.17.0-40 control timed out after its kernel
+oops) and
+[a guest receipt](https://github.com/ehrlich-b/go-ublk/blob/main/docs/QUALIFICATION.md)
+on Debian 6.12 for `4df4530`, a commit after v0.3.0. No matrix run at v0.3.0 is
 recorded in the repository.
 
 The optional [offline source acceptance](https://github.com/ehrlich-b/go-ublk/blob/main/docs/OFFLINE_ACCEPTANCE.md)
@@ -44,7 +49,7 @@ following. To use it now, ask for the branch:
 
 - **Dispatch modes**: `DeviceParams.Dispatch` selects a goroutine per request (the default), a reused pool, or inline calls for handlers that declare they never block. See the [API additions](/go-ublk/api/).
 - `ublk.ExplainFeatures` applies device creation's feature negotiation to a report you supply, without touching the host.
-- `ublk-mem` has `-inline`, `-null` and dispatch flags, and `ublk-loop` exposes the dispatch options.
+- `ublk-mem` and `ublk-loop` have gained `-inline` and `-dispatch` (`goroutine`, `pool`, `auto` or `adaptive`) flags.
 
 **Fixed**
 

@@ -32,3 +32,11 @@ func TestRun(t *testing.T) {
 		t.Error("accepted bad flags")
 	}
 }
+
+// -h lists the flags and is not an error; the documentation check reads them.
+func TestHelp(t *testing.T) {
+	var out bytes.Buffer
+	if err := run([]string{"-h"}, &out); err != nil || out.Len() != 0 {
+		t.Fatalf("-h: %v, stdout %q", err, out.String())
+	}
+}

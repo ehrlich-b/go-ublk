@@ -1,13 +1,20 @@
 #!/usr/bin/env python3
 """Check that the documentation describes the API of this checkout.
 
-Three things fail the check: a documented name that the package does not have,
-a documented signature or declaration that differs from the code, and an
-exported name added since v0.3.0 that the API page does not mention and LEFT_OUT
-does not excuse.
+Four things fail the check: a documented name that the package does not have,
+a documented signature or declaration that differs from the code, an exported
+name added since v0.3.0 that the API page does not mention and LEFT_OUT does not
+excuse, and a documented command-line flag that the program does not have.
 
 The API is read by scripts/docapi with the Go type checker; nothing here parses
 Go source. It needs no network and no ublk device.
+
+The flags are read from the programs: each one is built and run with -h, and
+nothing else. They are looked for in the commands of fenced blocks and of
+ExecStart= lines, and in code spans. A span that is only a flag belongs to the
+program named before it in the paragraph, or else after it; in a paragraph that
+names none, any of our programs may have it. Flags written outside code are not
+seen.
 """
 import argparse
 import io
@@ -33,6 +40,7 @@ LEFT_OUT = {}
 # this package, each with what it is.
 NOT_OURS = {
     "After": "systemd unit setting", "Before": "systemd unit setting",
+    "Output": "the comment that marks a Go example's output",
     "Requires": "systemd unit setting", "Restart": "systemd unit setting",
     "RequiresMountsFor": "systemd unit setting", "TimeoutStopSec": "systemd unit setting",
 }
@@ -44,6 +52,15 @@ INTERNAL_DOCS = {"docs/INTERNALS.md", "docs/KERNEL-MODEL.md"}
 # Release sections describe the API of their release, which may be gone.
 HISTORY = {"site/content/go-ublk/releases.md": ("## v0.2.0", "## v0.1.0")}
 
+# Flags of other programs that the documentation names on their own, by program.
+OTHER_FLAGS = {
+    "go test": {"-count", "-p", "-run"},
+    "scripts/docs/check-errors.py": {"--write"},
+    "scripts/release/dl-ublk.py": {"--core", "--deps"},
+    "kublk": {"--metadata_size", "--pi_offset", "--csum_type", "--tag_size",
+              "--integrity_capable", "--integrity_reftag"},
+}
+
 # Variables whose type the documentation uses consistently.
 VARIABLES = {"device": "Device", "dev": "Device", "params": "DeviceParams"}
 
@@ -53,10 +70,19 @@ QUALIFIED = re.compile(r"(?<![\w./-])ublk\.([A-Z]\w*)(?:\.([A-Z]\w*))?")
 MEMBER = re.compile(r"^\*?(?:ublk\.)?([A-Za-z]\w*)\.([A-Z]\w*)(?![\w.])")
 CALL = re.compile(r"^(?:ublk\.)?([A-Z]\w*)\((.*)\)$")
 WORD = re.compile(r"^\*?(?:ublk\.)?([A-Z][a-z0-9]+(?:[A-Z][A-Za-z0-9]*)*)$")
+FLAG = re.compile(r"^--?[a-z][a-z0-9_-]*(=.*)?$")
+SEPARATOR = re.compile(r"&&|\|\||[|;<>]")
+# Go's own flags follow these, as in `go test ./examples/ublk-loop -run X`, and
+# the arguments of install(1) are only paths.
+NOT_A_RUN = re.compile(r"(?:^|\s)(?:go\s+(?:test|build|vet|install)|install)\s")
+EXEC = re.compile(r"^Exec\w+=[-@:+!]*(.*)$")
+ITEM = re.compile(r"^\s*(?:[-*+]\s|\d+\.\s|\||#)")
 
 
 def documents(root):
-    paths = [root / "README.md", root / "examples/README.md"]
+    paths = [root / "README.md", root / "examples/README.md",
+             root / "examples/ublk-loop/README.md", root / "examples/ublk-snapshot/README.md",
+             root / "cmd/ublk-feature-explain/README.md"]
     for directory in ("docs", "site/content"):
         paths += sorted((root / directory).rglob("*.md"))
     return [p.relative_to(root).as_posix() for p in paths if p.is_file()]
@@ -295,6 +321,134 @@ def coverage(base, head, page_text):
                   if n not in LEFT_OUT and not mentioned(n, texts))
 
 
+def program_sources(root):
+    """The commands whose flags can be asked for: those that import flag."""
+    found = {}
+    for directory in [*sorted((root / "examples").glob("ublk-*")), root / "cmd/ublk-feature-explain"]:
+        if any(re.search(r'^\s*(?:import\s+)?"flag"$', p.read_text(encoding="utf-8"), re.M)
+               for p in directory.glob("*.go") if not p.name.endswith("_test.go")):
+            found[directory.name] = directory.relative_to(root).as_posix()
+    return found
+
+
+def read_flags(directory):
+    """Map each program to the flags its -h lists."""
+    flags = {}
+    for name, source in program_sources(ROOT).items():
+        binary = directory / name
+        subprocess.run(["go", "build", "-o", str(binary), "./" + source], cwd=ROOT, check=True)
+        result = subprocess.run([str(binary), "-h"], cwd=directory, capture_output=True, text=True, timeout=60)
+        flags[name] = set(re.findall(r"^  -([a-z][a-z0-9_-]*)", result.stdout + result.stderr, re.M))
+        if not flags[name]:
+            raise SystemExit(f"FAIL: {name} -h lists no flags: {result.stderr.strip()}")
+    return flags
+
+
+def unit_files(root):
+    return sorted(p.relative_to(root).as_posix() for p in (root / "examples/systemd").iterdir() if p.is_file())
+
+
+def joined(lines):
+    """Join (number, line) pairs that end in a backslash, and drop comments."""
+    held, start = "", 0
+    for number, line in lines:
+        line = re.sub(r"(^|\s)#.*", "", line).rstrip()
+        start = start or number
+        if line.endswith("\\"):
+            held += line[:-1] + " "
+            continue
+        yield start, held + line
+        held, start = "", 0
+    if held:
+        yield start, held
+
+
+class FlagChecker:
+    def __init__(self, flags):
+        self.flags = flags
+        self.problems = []
+        self.checked = 0
+        names = "|".join(map(re.escape, sorted(flags)))
+        # The last part of a path, and not a unit (ublk-loop@0.service), a
+        # directory or a file.
+        self.named = re.compile(r"(?<![\w-])(" + names + r")(?![\w@/-]|\.\w)")
+
+    def check(self, where, flag, program):
+        self.checked += 1
+        name = flag.split("=")[0]
+        bare = name.lstrip("-")
+        if program:
+            if bare not in self.flags[program]:
+                self.problems.append(f"{where}: {program} has no flag {name}")
+        elif not any(bare in f for f in self.flags.values()) and \
+                not any(name in f for f in OTHER_FLAGS.values()):
+            self.problems.append(f"{where}: none of our programs has a flag {name}")
+
+    def command(self, where, line):
+        for segment in SEPARATOR.split(line):
+            if NOT_A_RUN.search(segment):
+                continue
+            program = None
+            for word in segment.split():
+                word = word.strip("\"'()[]")
+                last = word.rsplit("/", 1)[-1]
+                if last in self.flags:
+                    program = last
+                elif program and FLAG.match(word):
+                    self.check(where, word, program)
+
+    def paragraph(self, path, lines):
+        text = "\n".join(line for _, line in lines)
+        mentions = [(m.start(), m[1]) for m in self.named.finditer(text)]
+        for match in SPAN.finditer(text):
+            where = f"{path}:{lines[0][0] + text.count(chr(10), 0, match.start())}"
+            words = match[1].split()
+            if not words:
+                continue
+            if FLAG.match(words[0]):
+                before = [n for at, n in mentions if at < match.start()]
+                after = [n for at, n in mentions if at > match.start()]
+                program = before[-1] if before else after[0] if after else None
+                for word in words:
+                    if FLAG.match(word):
+                        self.check(where, word, program)
+            else:
+                self.command(where, match[1])
+
+    def markdown(self, path, text):
+        for block in FENCE.finditer(text):
+            if block[2] not in ("go", "golang"):
+                first = text.count("\n", 0, block.start()) + 2
+                for number, line in joined(enumerate(block[3].split("\n"), first)):
+                    self.command(f"{path}:{number}", line)
+        prose = FENCE.sub(lambda m: "\n" * m.group().count("\n"), text)
+        held = []
+        for number, line in enumerate(prose.split("\n"), 1):
+            if held and (not line.strip() or ITEM.match(line)):
+                self.paragraph(path, held)
+                held = []
+            if line.strip():
+                held.append((number, line))
+        if held:
+            self.paragraph(path, held)
+
+    def unit(self, path, text):
+        for number, line in joined(enumerate(text.split("\n"), 1)):
+            match = EXEC.match(line)
+            if match:
+                self.command(f"{path}:{number}", match[1])
+
+
+def check_flags(flags, docs, units):
+    """docs maps a Markdown path to its text, units a systemd unit's."""
+    checker = FlagChecker(flags)
+    for path, text in docs.items():
+        checker.markdown(path, without_history(path, text))
+    for path, text in units.items():
+        checker.unit(path, text)
+    return checker
+
+
 def build_helper(directory):
     binary = directory / "docapi"
     subprocess.run(["go", "build", "-o", str(binary), "./scripts/docapi"], cwd=ROOT, check=True)
@@ -362,6 +516,8 @@ def main():
         base_directory.mkdir()
         ref = baseline_source(base_directory)
         base = read_api(helper, base_directory)["api"]
+        flags = read_flags(temporary)
+    units = {p: (ROOT / p).read_text(encoding="utf-8") for p in unit_files(ROOT)}
     declarations = dict(zip(snippets, head["decls"]))
     added = sorted(added_names(base, head["api"]))
     if args.list_added:
@@ -369,8 +525,12 @@ def main():
         return 0
     checker = check(head["api"], base, docs, lambda s: declarations.get(s) or [],
                     *internal_identifiers(ROOT))
+    flag_checker = check_flags(flags, docs, units)
+    checker.problems += flag_checker.problems
     print(f"read {len(docs)} documents; {checker.checked['names']} name mentions, "
           f"{checker.checked['signatures']} signatures and declarations")
+    print(f"{flag_checker.checked} command-line flags checked against {len(flags)} programs "
+          f"and {len(units)} unit files ({', '.join(sorted(flags))})")
     print(f"not judged: the {', '.join(h.lstrip('# ') for hs in HISTORY.values() for h in hs)} release sections")
     print(f"{len(added)} exported names added since {ref}; {len(LEFT_OUT)} deliberately left out")
     for name, reason in LEFT_OUT.items():
