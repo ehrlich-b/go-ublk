@@ -60,6 +60,9 @@ func (c *recoveryControl) EndUserRecovery(_ context.Context, id uint32, pid int)
 	}
 	return c.endErr
 }
+func (c *recoveryControl) GetFeatures(context.Context) (uint64, error) {
+	return uapi.UBLK_F_QUIESCE, nil
+}
 func (c *recoveryControl) Close() error {
 	*c.calls = append(*c.calls, "control close")
 	return c.closeErr

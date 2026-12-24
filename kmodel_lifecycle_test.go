@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -36,7 +37,12 @@ type modelHost struct {
 
 func newModelHost(t *testing.T, v kmodel.Version) *modelHost {
 	t.Helper()
-	h := &modelHost{t: t, k: kmodel.New(kmodel.Config{Version: v})}
+	return newModelHostConfig(t, kmodel.Config{Version: v})
+}
+
+func newModelHostConfig(t *testing.T, cfg kmodel.Config) *modelHost {
+	t.Helper()
+	h := &modelHost{t: t, k: kmodel.New(cfg)}
 	h.become()
 	oldCtrl, oldQueue, oldOpen, oldClose := createController, newDeviceQueue, openCharFile, closeCharFile
 	createController = func() (*ctrl.Controller, error) {
@@ -402,11 +408,86 @@ func TestRecoverDuringWindow(t *testing.T) {
 
 // TestRecoverOutlastsRequestTimeout: with every tag in flight at the crash, the
 // v6.12 driver learns that the server is gone from ublk_timeout() alone (the
-// model's "timeout" transition), so Recover may not give up before that.
+// model's "timeout" transition), so Recover may not give up before that. The
+// timeout here is the block layer's real 30 seconds, as the driver sets none of
+// its own, so the test takes that long.
 func TestRecoverOutlastsRequestTimeout(t *testing.T) {
-	const blockLayerDefault = 30 * time.Second // the driver sets no timeout of its own
-	if recoverWait < blockLayerDefault+10*time.Second {
-		t.Errorf("Recover waits %v, too short for a request timeout of %v", recoverWait, blockLayerDefault)
+	const blockLayerDefault = 30 * time.Second
+	h := newModelHostConfig(t, kmodel.Config{Version: kmodel.V6_12, RequestTimeout: blockLayerDefault})
+	b := newGatedBackend()
+	d, server := h.serve(b, RecoveryReissue)
+	b.shut()
+	held := h.hold(d.ID, b, 8)
+	h.kill(server, d, b)
+	start := time.Now()
+	d2, err := Recover(context.Background(), d.ID, modelParams(newGatedBackend(), RecoveryNone), nil)
+	took := time.Since(start)
+	if err != nil {
+		t.Fatalf("Recover gave up after %v: %v", took, err)
+	}
+	if took < blockLayerDefault-time.Second {
+		t.Errorf("Recover took %v, so it did not wait for the request timeout", took)
+	}
+	for _, r := range held {
+		if err := r.Wait(modelWait); err != nil {
+			t.Errorf("request the old server held: %v", err)
+		}
+	}
+	h.roundTrip(d.ID)
+	h.within("Close", d2.Close)
+	h.wantNoDevices()
+}
+
+// TestRecoverStoppedMeanwhile: another process stops or deletes the device
+// while Recover waits for the old server to go. It can never be recovered then.
+func TestRecoverStoppedMeanwhile(t *testing.T) {
+	for _, v := range kmodel.Versions {
+		for _, gone := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s/deleted=%v", v, gone), func(t *testing.T) {
+				h := newModelHost(t, v)
+				b := newGatedBackend()
+				d, server := h.serve(b, RecoveryReissue)
+				h.k.Hold()
+				h.kill(server, d, b)
+				ended := make(chan error, 1)
+				go func() {
+					_, err := Recover(context.Background(), d.ID, modelParams(newGatedBackend(), RecoveryNone), nil)
+					ended <- err
+				}()
+				select {
+				case err := <-ended:
+					t.Fatalf("Recover did not wait: %v", err)
+				case <-time.After(120 * time.Millisecond):
+				}
+				want := "dead"
+				if gone {
+					want = "no such device"
+					go func() { time.Sleep(20 * time.Millisecond); h.k.Resume() }()
+					h.within("DeleteDevice", func() error { return DeleteDevice(d.ID) })
+				} else {
+					c, err := createController()
+					if err != nil {
+						t.Fatal(err)
+					}
+					defer func() { _ = c.Close() }()
+					h.within("STOP_DEV", func() error { return c.StopDev(context.Background(), d.ID) })
+				}
+				select {
+				case err := <-ended:
+					if err == nil || !strings.Contains(err.Error(), want) && !(gone && strings.Contains(err.Error(), "dead")) {
+						t.Errorf("Recover = %v, want it to say %q", err, want)
+					}
+				case <-time.After(modelWait):
+					t.Fatal("Recover is still retrying a device that cannot be recovered")
+				}
+				h.k.Resume()
+				h.settle()
+				if !gone {
+					h.deleteDuring(d.ID)
+				}
+				h.wantNoDevices()
+			})
+		}
 	}
 }
 
@@ -449,18 +530,145 @@ func TestRecoverAfterDetach(t *testing.T) {
 				time.AfterFunc(20*time.Millisecond, b.open)
 				h.within("Detach", d.Detach)
 				h.become()
-				if v == kmodel.V6_12 {
-					h.settle() // that driver can quiesce the device late: TestV612LateQuiesceWork
-				}
+				d2, _ := h.recover(d.ID, newGatedBackend())
 				if err := held.Wait(modelWait); err != nil {
 					t.Errorf("request in flight at Detach: %v", err)
 				}
-				d2, _ := h.recover(d.ID, newGatedBackend())
 				h.roundTrip(d.ID)
 				h.within("Close", d2.Close)
 				h.wantNoDevices()
 			})
 		}
+	}
+}
+
+// TestRecoverLateQuiesceWork is a handover on v6.12 whose driver still has a
+// quiesce_work pending when it accepts the new server. Recover's pause absorbs
+// it. If it is later than that the new server fails, and then the disk must
+// survive: the server lets go of it with Detach and the next one takes over.
+func TestRecoverLateQuiesceWork(t *testing.T) {
+	try := func(t *testing.T) (*modelHost, uint32, *kmodel.Request) {
+		h := newModelHost(t, kmodel.V6_12)
+		b := newGatedBackend()
+		d, _ := h.serve(b, RecoveryReissue)
+		b.shut()
+		held := h.hold(d.ID, b, 1)[0]
+		h.k.Hold()
+		detached := make(chan error, 1)
+		go func() { detached <- d.Detach() }()
+		for end := time.Now().Add(modelWait); len(h.k.Pending()) == 0; time.Sleep(time.Millisecond) {
+			if time.Now().After(end) {
+				t.Fatal("Detach scheduled no quiesce_work")
+			}
+		}
+		h.k.Step() // the first one; it waits for the held request
+		b.open()
+		h.within("Detach", func() error { return <-detached })
+		h.become()
+		for end := time.Now().Add(modelWait); h.info(d.ID).State != KernelStateQuiesced; time.Sleep(time.Millisecond) {
+			if time.Now().After(end) {
+				t.Fatal("the device was not quiesced")
+			}
+		}
+		return h, d.ID, held
+	}
+	// The driver schedules the second one only if the last ring closes before
+	// the first one has cancelled that ring's commands, so it takes a few tries.
+	handover := func(t *testing.T) (*modelHost, uint32, *kmodel.Request) {
+		for range 100 {
+			h, id, held := try(t)
+			switch got := fmt.Sprint(h.k.Pending()); got {
+			case "[quiesce_work]":
+				return h, id, held
+			case "[]":
+				h.deleteDuring(id)
+			default:
+				t.Fatalf("pending work %s, want quiesce_work", got)
+			}
+		}
+		t.Fatal("a second quiesce_work was never scheduled")
+		return nil, 0, nil
+	}
+	finish := func(h *modelHost, d *Device, held *kmodel.Request) {
+		h.t.Helper()
+		if err := held.Wait(modelWait); err != nil {
+			h.t.Errorf("request in flight at Detach: %v", err)
+		}
+		h.settle()
+		h.wantState(d.ID, "with the late work done", KernelStateLive)
+		h.roundTrip(d.ID)
+		h.within("Close", d.Close)
+		h.wantNoDevices()
+	}
+	t.Run("in the pause", func(t *testing.T) {
+		h, id, held := handover(t)
+		go func() {
+			for !slices.ContainsFunc(h.k.Events(), func(e kmodel.Event) bool { return e.Transition == "recovery-start" }) {
+				time.Sleep(time.Millisecond)
+			}
+			h.k.Resume()
+		}()
+		d, _ := h.recover(id, newGatedBackend())
+		finish(h, d, held)
+	})
+	t.Run("after recovery", func(t *testing.T) {
+		h, id, held := handover(t)
+		d, _ := h.recover(id, newGatedBackend())
+		h.k.Resume()
+		select {
+		case <-d.Done():
+		case <-time.After(modelWait):
+			t.Fatal("the late work did not reach the new server, so this tests nothing")
+		}
+		if d.Err() == nil || d.State() != DeviceStateFailed {
+			t.Errorf("the new server is %s, error %v; want failed", d.State(), d.Err())
+		}
+		h.within("Detach of the failed device", d.Detach)
+		h.within("Close after Detach", d.Close)
+		h.settle()
+		h.wantState(id, "after its new server failed", KernelStateQuiesced)
+		h.become()
+		d, _ = h.recover(id, newGatedBackend())
+		finish(h, d, held)
+	})
+}
+
+// TestDetachAfterOutsideQuiesce: QUIESCE_DEV from another process ends the
+// server's fetches, which the server sees as a failure. The device is still
+// good, so the server must be able to let go of it promptly, for the next one.
+func TestDetachAfterOutsideQuiesce(t *testing.T) {
+	for _, v := range kmodel.Versions {
+		if v == kmodel.V6_12 {
+			continue // no QUIESCE_DEV
+		}
+		t.Run(v.String(), func(t *testing.T) {
+			h := newModelHost(t, v)
+			d, server := h.serve(newGatedBackend(), RecoveryReissue)
+			h.become()
+			c, err := createController()
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() { _ = c.Close() }()
+			h.within("QUIESCE_DEV", func() error { return c.QuiesceDev(context.Background(), d.ID, time.Second) })
+			h.me.Store(server)
+			select {
+			case <-d.Done():
+			case <-time.After(modelWait):
+				t.Fatal("the server did not notice QUIESCE_DEV")
+			}
+			if d.Err() == nil {
+				t.Error("Err is nil although nobody asked this server to stop")
+			}
+			h.within("Detach", d.Detach)
+			h.settle()
+			h.wantState(d.ID, "after Detach", KernelStateQuiesced)
+			h.become()
+			d2, _ := h.recover(d.ID, newGatedBackend())
+			h.roundTrip(d.ID)
+			h.within("Close", d2.Close)
+			h.wantNoDevices()
+		})
 	}
 }
 

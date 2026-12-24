@@ -259,6 +259,10 @@ const quiesceTimeout = 30 * time.Second
 // (RecoveryReissue) or failed (RecoveryQueue) by the kernel once this
 // process lets go.
 //
+// Detach also lets go of a failed device (Done closed, Err not nil), which is
+// how a server keeps one for its successor: Close would delete it. Nothing is
+// drained then, as after a crash.
+//
 // After Detach, Close only releases the Device; it does not delete the kernel
 // device.
 func (d *Device) Detach() error {
@@ -277,7 +281,9 @@ func (d *Device) Detach() error {
 	// force_abort in ublk_queue_reset_io_flags()") QUIESCE_DEV leaves a
 	// batch queue failing I/O across the handoff. Without it the kernel
 	// requeues what is outstanding once we let go, as after a crash.
-	if d.Features().Has(FeatureQuiesce) && !d.Features().Has(FeatureBatchIO) {
+	// Nor on failed ones: QUIESCE_DEV waits for an idle tag in every queue, and
+	// the queue that died may never have one again.
+	if d.Err() == nil && d.Features().Has(FeatureQuiesce) && !d.Features().Has(FeatureBatchIO) {
 		// Best effort: if it fails (EBUSY when no queue goes idle in time),
 		// the kernel still requeues or fails what is outstanding once we let
 		// go.
@@ -312,10 +318,31 @@ func (d *Device) Detach() error {
 // layer does after 30 seconds by default; the wait has to outlast that.
 const recoverWait = time.Minute
 
+// lateQuiesceWait is how long Recover pauses between START_USER_RECOVERY and
+// its first FETCH_REQ on drivers from before 6.16. Those quiesce a device from
+// a work item (v6.12 ublk_drv.c:1493) that can still be pending when
+// START_USER_RECOVERY succeeds, and there is no way to ask. If it runs during
+// the pause it finds a quiesced device without commands and does nothing; later
+// it would cancel the new server's commands. A work item normally starts within
+// milliseconds.
+const lateQuiesceWait = 250 * time.Millisecond
+
+// mayQuiesceLate reports whether the driver may have such a work item. Unsure
+// means yes: the cost is only the pause.
+func mayQuiesceLate(ctx context.Context, c recoveryController) bool {
+	features, err := c.GetFeatures(ctx)
+	return err != nil || features&uapi.UBLK_F_QUIESCE == 0
+}
+
+func deadDeviceError(id uint32) error {
+	return fmt.Errorf("device %d is dead (never started, or stopped): delete it and create a new one", id)
+}
+
 // recoveryController and the queue hooks isolate recovery's control and data
 // plane for device-free tests. Production uses the ordinary controller and queues.
 type recoveryController interface {
 	Close() error
+	GetFeatures(context.Context) (uint64, error)
 	GetDevInfo(context.Context, uint32) (*uapi.UblksrvCtrlDevInfo, error)
 	GetParams(context.Context, uint32) (*uapi.UblkParams, error)
 	StartUserRecovery(context.Context, uint32) error
@@ -428,7 +455,7 @@ func Recover(ctx context.Context, id uint32, params DeviceParams, options *Optio
 	// Only a quiesced or fail-io device is recovered, and a live one becomes
 	// that when its server is gone. A dead one never does.
 	if info.State == uapi.UBLK_S_DEV_DEAD {
-		return nil, fmt.Errorf("device %d is dead (never started, or stopped): delete it and create a new one", id)
+		return nil, deadDeviceError(id)
 	}
 	kp, err := c.GetParams(ctx, id)
 	if err != nil {
@@ -538,12 +565,28 @@ func Recover(ctx context.Context, id uint32, params DeviceParams, options *Optio
 			return nil, fmt.Errorf("START_USER_RECOVERY on device %d: %w", id, ctx.Err())
 		case <-timer.C:
 		}
+		// Somebody may have stopped or deleted the device meanwhile, after
+		// which it stays EBUSY, or gone, for good.
+		now, err := c.GetDevInfo(ctx, id)
+		if err != nil {
+			return nil, fmt.Errorf("device %d: %w", id, err)
+		}
+		if now.State == uapi.UBLK_S_DEV_DEAD {
+			return nil, deadDeviceError(id)
+		}
 	}
 	if err != nil {
 		return nil, fmt.Errorf("START_USER_RECOVERY on device %d (is its previous server still running?): %w", id, err)
 	}
 	if err := ctx.Err(); err != nil {
 		return nil, err
+	}
+	if mayQuiesceLate(ctx, c) {
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(lateQuiesceWait):
+		}
 	}
 	if err := startRecoveryQueues(d); err != nil {
 		return nil, err

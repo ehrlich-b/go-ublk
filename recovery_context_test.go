@@ -45,6 +45,9 @@ func (l *recoveryLedger) snapshot() []string {
 	defer l.mu.Unlock()
 	return append([]string(nil), l.events...)
 }
+func (l *recoveryLedger) GetFeatures(context.Context) (uint64, error) {
+	return uapi.UBLK_F_QUIESCE, nil
+}
 func (l *recoveryLedger) GetDevInfo(ctx context.Context, _ uint32) (*uapi.UblksrvCtrlDevInfo, error) {
 	l.add("info")
 	if l.infoFn != nil {
@@ -331,7 +334,7 @@ func TestRecoverContextBusyRetrySucceeds(t *testing.T) {
 		t.Fatal(err)
 	}
 	close(d.unwatch)
-	expectLedger(t, l, "open", "info", "params", "start", "start", "queues", "end", "close")
+	expectLedger(t, l, "open", "info", "params", "start", "info", "start", "queues", "end", "close")
 }
 
 func TestRecoverContextCommandOutcomeClassification(t *testing.T) {
