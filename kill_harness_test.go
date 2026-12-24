@@ -165,10 +165,11 @@ const (
 	handOff                    // Detach and Recover in the middle of the stream
 	finalStop                  // kill while the last server removes the device
 	firstStart                 // kill while the first server creates the device
+	anywhere                   // kill at whatever the server\'s nth step is
 )
 
 func (s scenario) String() string {
-	return [...]string{"mid-stream", "hand-off", "final-stop", "first-start"}[s]
+	return [...]string{"mid-stream", "hand-off", "final-stop", "first-start", "anywhere"}[s]
 }
 
 type killPoint struct {
@@ -272,8 +273,9 @@ type killRun struct {
 	count     int
 	live      map[opKey]*ioState // requests in flight, by what identifies them
 	reqs      []*ioState
-	writes    []span // complete pwrites
-	syncs     []span // complete fdatasyncs
+	killed    []landed // where each kill landed
+	writes    []span   // complete pwrites
+	syncs     []span   // complete fdatasyncs
 	delivered map[int][]*kmodel.Process
 	gate      chan struct{}
 	hold      map[int]bool
@@ -339,14 +341,21 @@ func (r *killRun) hook(s kmodel.Step) bool {
 		return false
 	}
 	k := r.pt.kills[r.next]
-	if k.gen != r.gen || k.step != name || k.req >= 0 && k.req != n || k.q >= 0 && k.q != s.Queue {
+	if k.gen != r.gen || k.step != name && k.step != "*" || k.req >= 0 && k.req != n || k.q >= 0 && k.q != s.Queue {
 		return false
 	}
 	if r.count++; r.count < k.nth {
 		return false
 	}
 	r.next, r.count = r.next+1, 0
+	r.killed = append(r.killed, landed{name, s.Queue})
 	return true
+}
+
+// landed is where a kill landed.
+type landed struct {
+	name  string
+	queue int
 }
 
 // killBackend is one server's view of the disk file. Every system call on the
@@ -593,7 +602,7 @@ func (r *killRun) newServer() *server {
 }
 
 func (r *killRun) start() bool {
-	if r.pt.scenario == firstStart {
+	if r.pt.scenario == firstStart || r.pt.scenario == anywhere {
 		return r.startKilled()
 	}
 	s := r.newServer()
@@ -631,26 +640,36 @@ func (r *killRun) startKilled() bool {
 		return false
 	}
 	if !s.proc.Dead() {
+		if r.pt.scenario == anywhere && err == nil { // the kill comes later
+			r.id = s.dev.ID
+			return true
+		}
 		r.failf("NOT REACHED: CreateAndServe survived (%v)", err)
 		return false
 	}
-	if !r.bury(s) {
-		return false
+	// The next start may be killed too, and the one after it must cope.
+	for {
+		if !r.bury(s) {
+			return false
+		}
+		r.mu.Lock()
+		r.gen++
+		r.mu.Unlock()
+		s = r.newServer()
+		err, ok = r.call("startServer", func() (err error) {
+			s.dev, err = startServer(context.Background(), 0, params(s), nil)
+			return err
+		})
+		if ok && s.proc.Dead() {
+			continue
+		}
+		if !ok || err != nil {
+			r.failf("the next start: %v", err)
+			return false
+		}
+		r.id = s.dev.ID
+		return true
 	}
-	r.mu.Lock()
-	r.gen++
-	r.mu.Unlock()
-	next := r.newServer()
-	err, ok = r.call("startServer", func() (err error) {
-		next.dev, err = startServer(context.Background(), 0, params(next), nil)
-		return err
-	})
-	if !ok || err != nil {
-		r.failf("the next start: %v", err)
-		return false
-	}
-	r.id = next.dev.ID
-	return true
 }
 
 func (r *killRun) openGate() {
@@ -852,13 +871,25 @@ func (r *killRun) check(data []byte, sector uint64, who string) {
 // readBack reads everything the stream has used through the device, and
 // compares it with the file and with what was acknowledged.
 func (r *killRun) readBack(when string) bool {
+	if r.cur.Load().proc.Dead() && !r.recover() {
+		return false
+	}
 	const chunk = 64
+	before := r.cur.Load().proc
 	var states []*ioState
 	for i := range diskSectors / chunk {
 		states = append(states, r.submit(ioSpec{n: -2 - i, kind: ioRead, q: i % 2, sector: uint64(i * chunk), nsect: chunk}))
 	}
 	if !r.await(states) {
 		return false
+	}
+	if before.Dead() && r.pt.mode != RecoveryReissue {
+		// The reads the dead server held have failed, as these modes say.
+		r.mu.Lock()
+		clear(r.live)
+		r.reqs = r.reqs[:len(r.reqs)-len(states)]
+		r.mu.Unlock()
+		return r.readBack(when)
 	}
 	file := make([]byte, diskSectors*uapi.SectorSize)
 	if _, err := r.file.ReadAt(file, 0); err != nil {
@@ -887,13 +918,18 @@ func (r *killRun) window(w int) bool {
 	specs := streamWindow(w)
 	var states []*ioState
 	if w != r.pt.window {
+		before := r.cur.Load().proc
 		for _, s := range specs {
 			states = append(states, r.submit(s))
 		}
 		if !r.await(states) {
 			return false
 		}
-		r.settle(states, nil)
+		var dead []*kmodel.Process
+		if before.Dead() {
+			dead = append(dead, before)
+		}
+		r.settle(states, dead)
 		return true
 	}
 	before := r.cur.Load().proc
