@@ -92,4 +92,4 @@ weight: 80
 : Yes; each `Create` or `CreateAndServe` makes an independent device with its own queues. Logging configuration is process-wide, so the most recent call's `Options.Logger` and `Debug` apply to all of them.
 
 **Can a backend serve a device over the network?**
-: Yes, a backend can do anything. Keep in mind that calls run concurrently unless `Inline` is set, that a call must not block indefinitely, and that a server crash takes the device with it unless it was created with a recovery mode.
+: Yes, a backend can do anything. Keep in mind that calls run concurrently (`Inline` serializes them only within one queue), that a call must not block indefinitely, and that a server crash takes the device with it unless it was created with a recovery mode.

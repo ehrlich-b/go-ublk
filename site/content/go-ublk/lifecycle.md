@@ -20,7 +20,7 @@ There are two entry points.
 5. Opens `/dev/ublkcN` and, for each queue, starts an I/O thread with its own io_uring that maps the queue's descriptors and `QueueDepth × MaxIOSize` bytes of request buffers and submits `FETCH_REQ` for every tag.
 6. `START_DEV`, which waits until every tag has been fetched and then creates `/dev/ublkbN`.
 
-If any step fails, everything done so far is undone and the error is returned. No device is left behind.
+If any step fails, the library tries to undo everything done so far and returns the error. That cleanup can itself fail or still be pending: a `*CreationError` carries a receipt that says whether the device was deleted, and an error from a failed `Start` includes any error from the `Close` that follows it.
 
 **`Create(params, options)`** stops after step 4 and returns a device in state `created`: `/dev/ublkcN` exists, `/dev/ublkbN` does not, nothing is serving. **`device.Start(ctx)`** then performs steps 5 and 6.
 
@@ -121,7 +121,7 @@ dev, err := ublk.Recover(ctx, ids[0], ublk.DefaultParams(backend), nil)
 
 ## Resizing
 
-**`device.Resize(newSize)`** changes the size of a running device (`UPDATE_SIZE`, kernel 6.16+). The backend must already serve the new size when you call it. A shrink does not drain outstanding requests, so keep the old range available until the I/O issued against it has completed; if the completion is lost, `Size` reports the last confirmed size and both ranges must stay available until the kernel's size is known. The kernel then updates `/dev/ublkbN`'s capacity and notifies listeners (a filesystem must still be grown separately). On older kernels `Resize` returns an error matching `ErrNotImplemented`.
+**`device.Resize(newSize)`** changes the size of a running device (`UPDATE_SIZE`, kernel 6.16+). The backend must already serve the new size when you call it. A shrink does not drain outstanding requests, so keep the old range available until the I/O issued against it has completed; if the completion is lost, `Size` reports the last confirmed size (on `main`; in v0.3.0, a device created with `Params.Size` 0 reports whatever the backend's `Size` returns) and both ranges must stay available until the kernel's size is known. The kernel then updates `/dev/ublkbN`'s capacity and notifies listeners (a filesystem must still be grown separately). On older kernels `Resize` returns an error matching `ErrNotImplemented`.
 
 ## States
 

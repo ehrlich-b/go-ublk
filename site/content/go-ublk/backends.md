@@ -38,7 +38,7 @@ type WriteZeroesBackend interface {
 | `Flush` | `UBLK_IO_OP_FLUSH` | only if `DeviceParams.VolatileCache` is true (the default) |
 | `Discard` | `UBLK_IO_OP_DISCARD` | only if the backend implements `DiscardBackend` |
 | `WriteZeroes` | `UBLK_IO_OP_WRITE_ZEROES` | only if the backend implements `WriteZeroesBackend` |
-| `Size` | device creation; `Device.Size` | the capacity is read once, at creation |
+| `Size` | device creation; in v0.3.0 also `Device.Size` | the capacity is read once, at creation |
 | `Close` | never by go-ublk | the program calls it after `Device.Close` |
 
 All offsets and lengths are in bytes.

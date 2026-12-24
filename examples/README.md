@@ -122,8 +122,9 @@ Use a `Handler` (or `HandlerFunc`) instead of a `Backend` when you need raw
 requests, flags, asynchronous completion, or operations outside the backend
 adapter, such as zoned operations. Set `DeviceParams.Handler` and a positive
 size. Each request and its data remain valid only until completion; call exactly
-one completion method per request, even when completing asynchronously. Handlers
-may be called concurrently unless inline dispatch is enabled.
+one completion method per request, even when completing asynchronously. A handler
+must be safe for concurrent calls: inline dispatch serializes them only within
+one queue, and queues run in parallel.
 
 ## Durability
 
@@ -191,10 +192,10 @@ and the evidence required to qualify a particular binary.
 
 Both examples share one non-obvious shutdown rule, and copying it matters:
 
-**Do not cancel the context before calling `Close()`.** The kernel drains
-in-flight I/O before `STOP_DEV` returns, and only the running I/O goroutines can
-complete that drain. `Close()` stops them itself, in the right order. Cancelling
-first strands the in-flight requests and hangs teardown on a busy device.
+**Always call `Close()` and check its error.** Cancelling the serving context
+stops the device gracefully, but it discards the error from that stop and leaves
+the device registered. The kernel drains in-flight I/O before `STOP_DEV`
+returns, and the queues keep serving until it has.
 
 ### Compression lab — offline, without root
 
