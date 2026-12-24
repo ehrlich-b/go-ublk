@@ -55,6 +55,8 @@ following. To use it now, ask for the branch:
 - A `STOP_DEV` that finishes after its timeout is reported as an orderly stop.
 - `Recover` refuses a dead device at once, waits up to a minute for the kernel to release the previous server, survives the older kernels' late quiesce, and carries on after a v6.12 server that ended just after `START_USER_RECOVERY`.
 - A failed sysfs device listing is reported to recovery callers instead of looking empty.
+- Big-endian hosts are rejected at startup instead of encoding commands wrongly.
+- The example servers validate their options before opening files or the controller.
 - `ublk-loop -recovery` lets go of a device that failed under it and exits, deletes and recreates a leftover dead device, and returns a failing status when it cannot stop cleanly. `ublk-mem` exits on a serving or teardown failure.
 
 **Testing**
@@ -84,7 +86,6 @@ It has been in the public Go module index since November 11, 2026 (UTC).
 - Device geometry is validated before it is published; RAM and mock backends reject bad discard ranges and negative offsets.
 - Write-zeroes are counted separately from data writes in metrics, and several metric snapshot values are kept in range.
 - Structured errors handle nil values, and a failed control-device open says what to check.
-- Big-endian architectures are rejected at build time.
 
 The kernel matrix and October performance report were measured on earlier source
 and do not qualify v0.3.0 or later source. See the
