@@ -134,7 +134,15 @@ func runLoad(t *testing.T, pt killPoint, handOffs int) string {
 	// A v6.12 driver's late quiesce_work can fail the server that just took
 	// over; then, like serveUntil, it lets go and the next one takes over.
 	progressed := func(target int64) {
-		for end := time.Now().Add(harnessWait); s.ended.Load() < target; time.Sleep(100 * time.Microsecond) {
+		// A slow fdatasync of the real file holds its requests, so only
+		// requestWait is a hang.
+		slow := time.Now().Add(harnessWait)
+		for end := time.Now().Add(requestWait); s.ended.Load() < target; time.Sleep(100 * time.Microsecond) {
+			if !slow.IsZero() && time.Now().After(slow) {
+				slow = time.Time{}
+				t.Logf("slow: at %d of %d requests after %v, %d in flight, %d fdatasync calls in progress",
+					s.ended.Load(), total, harnessWait, s.outstanding.Load(), r.syncing.Load())
+			}
 			cur := r.cur.Load()
 			select {
 			case <-cur.dev.Done():
