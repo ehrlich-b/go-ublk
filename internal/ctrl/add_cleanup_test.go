@@ -387,7 +387,7 @@ func TestAddCleanupDelayedUnknownProbeCanRetry(t *testing.T) {
 	close(addRelease)
 	<-probeEntered
 	// The cleanup context must expire while the probe is still in flight.
-	time.Sleep(50 * time.Millisecond)
+	time.Sleep(500 * time.Millisecond)
 	close(probeRelease)
 	r := awaitCleanup(t, f.Cleanup())
 	if r.State != CleanupFailed || !errors.Is(r.Err, context.DeadlineExceeded) {
