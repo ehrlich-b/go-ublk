@@ -495,6 +495,10 @@ on v6.0-v6.3 every command go-ublk sends fails with ENODEV. 6.4-6.7 remain unver
     prepared queue submits nothing (`TestKillRegressRecoveryPreparing`,
     `TestKillRegressRecoveryQueueFails`). What is left is the time between two fetch submissions
     (`TestKillDriverLimit`). Not reproduced on a real kernel; other 6.16+ versions not checked.
+29. **[FIXED — 2026-12-24] A device deleted while `Recover` was taking it over failed with a bare
+    "no such file or directory".** `Recover` had resumed it and then found no `/dev/ublkcN`. It now
+    says the device was deleted, with `ENODEV` (`TestRecoverDeletedWhileOpening`). Found as a
+    failure of `TestRecoverStoppedMeanwhile` on a loaded host.
 
 ---
 

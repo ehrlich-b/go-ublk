@@ -490,6 +490,31 @@ func TestRecoverStoppedMeanwhile(t *testing.T) {
 	}
 }
 
+// TestRecoverDeletedWhileOpening: the device is deleted after Recover has
+// resumed it and before Recover opens it. TestRecoverStoppedMeanwhile lands
+// there now and then on a loaded host; the error has to say the same.
+func TestRecoverDeletedWhileOpening(t *testing.T) {
+	for _, v := range kmodel.Versions {
+		t.Run(v.String(), func(t *testing.T) {
+			h := newModelHost(t, v)
+			b := newGatedBackend()
+			d, server := h.serve(b, RecoveryReissue)
+			h.kill(server, d, b)
+			start := startRecoveryQueues
+			defer func() { startRecoveryQueues = start }()
+			startRecoveryQueues = func(next *Device) error {
+				h.within("DeleteDevice", func() error { return DeleteDevice(next.ID) })
+				return start(next)
+			}
+			_, err := Recover(context.Background(), d.ID, modelParams(newGatedBackend(), RecoveryNone), nil)
+			if !errors.Is(err, syscall.ENODEV) {
+				t.Errorf("Recover = %v, want ENODEV", err)
+			}
+			h.wantNoDevices()
+		})
+	}
+}
+
 // TestRecoverDeadDevice asks for a device whose server died before starting it.
 // The kernel answers EBUSY for as long as the device exists, so waiting for the
 // old server to go is no use and Recover has to say so at once.

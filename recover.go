@@ -620,6 +620,9 @@ func Recover(ctx context.Context, id uint32, params DeviceParams, options *Optio
 		}
 	}
 	if err := startRecoveryQueues(d); err != nil {
+		if _, gone := c.GetDevInfo(ctx, id); errors.Is(gone, syscall.ENODEV) {
+			return nil, fmt.Errorf("device %d was deleted while being recovered: %w", id, errors.Join(gone, err))
+		}
 		if resumed {
 			err = fmt.Errorf("device %d may be beyond recovery, because an earlier server ended while recovering it; "+
 				"if this persists, delete it and create a new one: %w", id, err)
