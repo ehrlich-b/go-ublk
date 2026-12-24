@@ -625,6 +625,9 @@ func (e *engine) loop() {
 			e.flushBatchCommits()
 		}
 		if e.finished() {
+			// A commit queued this round may not be in the kernel yet, and
+			// teardown submits only if it has a wake read to retire.
+			_, _ = e.ring.Submit()
 			return
 		}
 		if e.testBeforeSleep != nil {
@@ -1280,9 +1283,6 @@ func (e *engine) getSQE() (*uring.SQE, error) {
 	return nil, fmt.Errorf("queue %d: io_uring submission queue full", e.cfg.queueID)
 }
 
-// abandon asks the engine to stop without the kernel stopping the device:
-// stop dispatching, commit what handlers still hold, and exit, leaving any
-// newly fetched request to the kernel. Safe from any goroutine.
 // drain is abandon once the kernel has stopped dispatching (QUIESCE_DEV
 // succeeded): the engine serves every request already delivered to it first.
 func (e *engine) drain() {
@@ -1290,6 +1290,9 @@ func (e *engine) drain() {
 	e.abandon()
 }
 
+// abandon asks the engine to stop without the kernel stopping the device:
+// stop dispatching, commit what handlers still hold, and exit, leaving any
+// newly fetched request to the kernel. Safe from any goroutine.
 func (e *engine) abandon() {
 	e.stopping.Store(true)
 	e.releaseOnce.Do(func() { close(e.release) })

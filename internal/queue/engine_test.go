@@ -512,6 +512,25 @@ func TestEngineDrainServesDelivered(t *testing.T) {
 	})
 }
 
+// TestEngineAbandonSubmitsCommit: a request completed in the same batch as a
+// wake, with the engine told to leave meanwhile, has its commit queued and no
+// wake read left for teardown to retire. The commit must be submitted anyway.
+func TestEngineAbandonSubmitsCommit(t *testing.T) {
+	k := newFakeKernel(t, 2, testBufSize)
+	var e *engine
+	h := HandlerFunc(func(r *Request) { e.abandon(); r.Complete(nil) })
+	e = startEngine(t, k, h, dispatchCase{name: "inline", inline: true})
+	k.mu.Lock()
+	k.tags[0].pending = append(k.tags[0].pending, fkReq{op: uapi.UBLK_IO_OP_FLUSH, id: 1})
+	k.deliver(0)
+	k.post(kindWake, 8) // an earlier wake, behind the request in the batch
+	k.mu.Unlock()
+	waitDone(t, e)
+	if c, _ := k.snapshot(); len(c) != 1 || c[0].id != 1 {
+		t.Fatalf("commits: %+v, want the completed request", c)
+	}
+}
+
 func TestEngineUnexpectedCompletionIsFatal(t *testing.T) {
 	forEachDispatch(t, func(t *testing.T, mode dispatchCase) {
 		k := newFakeKernel(t, 2, testBufSize)
