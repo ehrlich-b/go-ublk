@@ -15,10 +15,10 @@ language minimum.
 
 Clone the [canonical project](https://github.com/ehrlich-b/go-ublk), check out
 the tag or commit you intend to run, and confirm a clean tree. The offline
-documentation checks use Go **1.27.3**:
+documentation checks use Go **1.27.3**. For the released code, run
+`git checkout v0.3.0` first:
 
 ```sh
-git checkout v0.3.0
 git rev-parse HEAD
 go version
 go mod verify

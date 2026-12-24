@@ -251,13 +251,13 @@
   },
   "site/content/go-ublk/backends.md:2": {
     "language": "go",
-    "sha256": "ed4aa28ae56b533b0a79c4a66f505b2c28b2544fed07ac616acd76c12c89f355",
+    "sha256": "522a1ca286eb56a7f851010fb6e223ac8a5f27b8760e6a8a6224ad6fa7b64881",
     "role": "kernel",
     "reason": "Device lifecycle/recovery excerpt requires a kernel device and application context. UNRUN."
   },
   "site/content/go-ublk/backends.md:3": {
     "language": "go",
-    "sha256": "3f40dffb91c588219fa33bbfd847d902c955588e958c81de4c90f9767cfa0c9e",
+    "sha256": "c3550c8cb9e7de42b24335adc816737e3c6de434f8554a96d2de98d11649d277",
     "role": "declaration",
     "reason": "API signature or implementation skeleton with omitted storage logic; not a runnable implementation."
   },
@@ -363,7 +363,7 @@
   },
   "site/content/go-ublk/getting-started.md:8": {
     "language": "sh",
-    "sha256": "708bdb8b3be5008b0dc296f13881cef97435af8e80550d4135001a47566cddcc",
+    "sha256": "73095526741611fd02c5f47d435668458e9a45700fd3c6f81cdf1d025e8dd06a",
     "role": "run-shell",
     "reason": "Device-free shell example with explicit stdout and/or artifact oracle.",
     "stdout_patterns": [
@@ -648,7 +648,7 @@
   },
   "site/content/guide/parameters.md:9": {
     "language": "c",
-    "sha256": "8f42cb307a7c0045e51b414fa8a140f648860ce4adcda931282cb04385de8e6f",
+    "sha256": "0a15152ddc6cec7b45d782d564fad698c9eec53acefd4f944b537a0859603e91",
     "role": "declaration",
     "reason": "Kernel UAPI declaration or protocol pseudocode, not lib-ublk source or a standalone executable. UNRUN."
   },
@@ -1029,35 +1029,35 @@
     "reason": "Device lifecycle/recovery excerpt requires a kernel device and application context. UNRUN."
   },
   "README.md:1": {
+    "role": "network",
+    "reason": "Installing the released module needs public network access; UNRUN by the offline check.",
     "language": "sh",
-    "sha256": "bca4f1a7a54fc265ca29aae78563ba575fe34801b367d31c7069fb3663da0fd4",
+    "sha256": "85c95df7500839ea2446aac708ea67b6515833145f1f63ce49d25de0cda2b942"
+  },
+  "README.md:2": {
+    "language": "sh",
+    "sha256": "1553fcbf6ac41e4f6535cddf5d21f66e68de95ba45642c9999ff2653d9c437f2",
     "role": "network",
     "reason": "Quick start begins with public network source acquisition; UNRUN by the offline check. The snapshot playground is checked separately."
   },
-  "README.md:2": {
+  "README.md:3": {
     "language": "go",
     "sha256": "2b0e0795cc314ae9dc4c7fa064bec54a2982101963682d3c0e2cee609cd2df52",
     "role": "kernel",
     "reason": "Complete server creates a kernel device; compile only, main is UNRUN.",
     "compile": true
   },
-  "README.md:3": {
+  "README.md:4": {
     "language": "sh",
     "sha256": "dd68948df790c17155f771a13352c0c66a5bfbca08d7a19d665b1fd1a583e0ad",
     "role": "guest",
     "reason": "Guest/kernel operational recipe (may mix build and VM commands); UNRUN, no syntax check counts as execution."
   },
-  "README.md:4": {
+  "README.md:5": {
     "language": "go",
     "sha256": "91fa815353cd54a14d95b21584867282bb45b03ee049f9918cdf065e86c32b97",
     "role": "kernel",
     "reason": "Device lifecycle/recovery excerpt requires a kernel device and application context. UNRUN."
-  },
-  "README.md:5": {
-    "role": "illustration",
-    "reason": "Creation and cleanup excerpt is verified by the external consumer; device serving is unrun.",
-    "sha256": "d23967be80c5c5c8cd2e68dd67d8cf9e0714915ae327ad20fe98f75f522232c9",
-    "language": "go"
   },
   "site/content/lib-ublk/compatibility.md:1": {
     "language": "sh",
@@ -1235,5 +1235,47 @@
     "sha256": "6f5eb08c114d1597a32a5586d0dcffb3c22374d7d0349ae10bf1f0a99b4f3f55",
     "role": "maintenance",
     "reason": "Runs the whole test suite on the kernel model; too long for the documentation check. UNRUN."
+  },
+  "README.md:6": {
+    "role": "illustration",
+    "reason": "Creation and cleanup excerpt is verified by the external consumer; device serving is unrun.",
+    "sha256": "d23967be80c5c5c8cd2e68dd67d8cf9e0714915ae327ad20fe98f75f522232c9",
+    "language": "go"
+  },
+  "docs/QUALIFICATION.md:1": {
+    "role": "maintenance",
+    "reason": "Receipt check run by the maintainer of the guest qualification; UNRUN here.",
+    "language": "sh",
+    "sha256": "617f9d9c9ca7624e8577422552fc5f45f4df429056d76de93aa3d48d9cdfc178"
+  },
+  "scripts/guest/README.md:1": {
+    "role": "guest",
+    "reason": "Disposable guest commands; UNRUN by the offline check.",
+    "language": "sh",
+    "sha256": "4a554e51df3eb3747a24d2d23bbe528da0059e4fab14f8e06db5efa56087fe91"
+  },
+  "scripts/guest/README.md:2": {
+    "role": "maintenance",
+    "reason": "Receipt check and guest harness tests; UNRUN by the offline check.",
+    "language": "sh",
+    "sha256": "55a34f7459601c2cb4b4ac6232b8df2bd640f59aae2fa5f86797d8e707a86ea5"
+  },
+  "site/content/go-ublk/api.md:1": {
+    "role": "declaration",
+    "reason": "Compiled against this checkout by go test ./docs/...",
+    "language": "go",
+    "sha256": "646eed866df746bf885a0627b26bb6b1afebe444826f509625e19ace822befde"
+  },
+  "site/content/go-ublk/api.md:2": {
+    "role": "declaration",
+    "reason": "Compiled against this checkout by go test ./docs/...",
+    "language": "go",
+    "sha256": "c6d54f49c0879c31ecdfffd3b2ee43e8ea0520fb8fb9c6a3e2dab09481c42436"
+  },
+  "site/content/go-ublk/api.md:3": {
+    "role": "declaration",
+    "reason": "Compiled against this checkout by go test ./docs/...",
+    "language": "go",
+    "sha256": "1318781370f5aa4513d8f3a659204b13e5432fcb5452c3f14c2a6a7bd71464a4"
   }
 }
