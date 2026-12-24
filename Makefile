@@ -714,7 +714,7 @@ HUGO ?= hugo
 SITE_DIR = site
 SITE_DEST ?= $(abspath $(SITE_DIR)/public)
 
-.PHONY: site site-serve site-check site-test
+.PHONY: site site-serve site-check site-test site-check-claims doc-api-check
 
 # Build the static site. Any Hugo warning fails the build, and so does an
 # internal Markdown link to a page that does not exist.
@@ -731,6 +731,16 @@ site-serve:
 site-check: site
 	@python3 $(SITE_DIR)/check-links.py "$(SITE_DEST)"
 	@python3 -B $(SITE_DIR)/check-site.py "$(SITE_DEST)"
+
+# Every date and product version on the built pages and README against its
+# source (git tag, release notes, data files). Needs the release tags.
+site-check-claims: site
+	@python3 -B $(SITE_DIR)/check-claims.py "$(SITE_DEST)"
+
+# Every documented name and signature against the Go type checker.
+doc-api-check:
+	@python3 -B scripts/doc-api-check.py
+	@python3 -B -m unittest discover -s scripts -p 'doc_api_check_test.py'
 
 site-test:
 	python3 -B -m unittest discover -s $(SITE_DIR) -p 'check*_test.py'
@@ -771,6 +781,8 @@ help:
 	@echo "Docs site:"
 	@echo "  make site           Build the Hugo site into site/public"
 	@echo "  make site-serve     Preview the site on http://localhost:1313/"
+	@echo "  make site-check-claims  Check dates and versions on the site and README (needs the v* tags)"
+	@echo "  make doc-api-check  Check documented names and signatures against the code"
 	@echo "  make site-check     Validate the build with LIB_UBLK_SOURCE=/path/to/lib-ublk"
 	@echo "  make site-test      Run the site checker unit tests"
 	@echo "  make desk-docs-check Build pinned docs and run device-free examples"
