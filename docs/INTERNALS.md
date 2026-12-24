@@ -116,6 +116,14 @@ errnos (`queue.Errno`), which newer kernels pass through `errno_to_blk_status`.
   first or the server's real pid), so a pass says nothing about those; the kernel
   model above does. The runner needs lib-ublk's toolchains: zig 0.15.2, cargo, Go,
   clang++, node, bwrap and the `lang` compiler (`LANG_COMPILER`).
+- Two tables generated from lib-ublk by `scripts/libublk-abi.py` run in the ordinary
+  tests, with no lib-ublk needed: `TestABIMatchesLibUblk` compares struct layouts,
+  command numbers, flag values and marshalled bytes, and
+  `TestDescriptorDecisionsMatchLibUblk` gives the engine the descriptors lib-ublk's
+  engine was given and allows only the differences it names, none of which the kernel
+  produces. `make conformance` fails if either table is out of date. lib-ublk took its
+  wire numbers from go-ublk's fixtures, so agreement alone proves little:
+  `TestKernelCFixtures` is what ties them to the kernel header.
 
 ## Key files
 
