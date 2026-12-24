@@ -14,6 +14,7 @@ v6.12:1238 if (ublk_abort_requests(ub, ubq)) {
 v6.12:1274 if (unlikely(ubq->canceling)) {
 v6.12:1306 if (test_and_set_bit(UB_STATE_OPEN, &ub->state))
 v6.12:1316 clear_bit(UB_STATE_OPEN, &ub->state);
+v6.12:1332 if (current->mm != ub->mm)
 v6.12:1419 ubq->canceling = true;
 v6.12:1457 io_uring_cmd_done(io->cmd, UBLK_IO_RES_ABORT, 0, issue_flags);
 v6.12:1493 schedule_work(&ub->quiesce_work);
@@ -41,6 +42,7 @@ v6.12:2702 if (!ublk_can_use_recovery(ub))
 v6.12:2704 if (!ub->nr_queues_ready)
 v6.12:2719 if (test_bit(UB_STATE_OPEN, &ub->state) ||
 v6.12:2726 ublk_queue_reinit(ub, ublk_get_queue(ub, i));
+v6.12:2729 ub->nr_queues_ready = 0;
 v6.12:2731 init_completion(&ub->completion);
 v6.12:2748 if (wait_for_completion_interruptible(&ub->completion))
 v6.12:2768 blk_mq_kick_requeue_list(ub->ub_disk->queue);

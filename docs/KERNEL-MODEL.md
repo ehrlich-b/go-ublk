@@ -188,7 +188,7 @@ go-ublk's `DeleteDevice` uses `GET_DEV_INFO` only to learn whether the device ex
 1. The server dies (above) or lets go. `Detach` sends `QUIESCE_DEV` where the driver has it: `case UBLK_CMD_QUIESCE_DEV:` (v6.19.14:3865, v7.4:6033). It sets `canceling` and cancels idle commands, and the state stays `LIVE`. The device becomes `QUIESCED` when the old server closes `/dev/ublkcN`, by the same exit work as after a crash.
 2. `START_USER_RECOVERY`:
    - `EINVAL` without `USER_RECOVERY`: `if (ublk_nosrv_should_stop_dev(ub))` (v6.19.14:3454, v7.4:5259), `if (!ublk_can_use_recovery(ub))` (v6.12:2702)
-   - v6.12 only: `EINVAL` if no queue was ever ready: `if (!ub->nr_queues_ready)` (v6.12:2704)
+   - v6.12 only: `EINVAL` if no queue has been ready since the device was added or since the last `START_USER_RECOVERY`: `if (!ub->nr_queues_ready)` (v6.12:2704), which the command itself resets with `ub->nr_queues_ready = 0;` (v6.12:2729). So if a recovering server ends before it has fetched a whole queue, the command never succeeds again. It has already reset the queues, so `Recover` takes `EINVAL` on a `QUIESCED` device to mean that and carries on without it. `TestRecoverAfterUnfinishedRecovery` checks this. It does not help if that server had already mapped a queue, since only its own process may then map one: `if (current->mm != ub->mm)` (v6.12:1332), or had fetched part of one. That takes milliseconds, after which such a device has to be deleted.
    - `EBUSY` while `UB_STATE_OPEN` is set or the state is neither `QUIESCED` nor `FAIL_IO`: `if (test_bit(UB_STATE_OPEN, &ub->state) ||` (v6.12:2719, v6.19.14:3474, v7.4:5279)
    - `Recover` retries `EBUSY`. That is right for a `LIVE` device, whose exit work is still to come. A `DEAD` device never leaves that state except by `START_DEV`, so `Recover` refuses it at once.
 3. The new server opens `/dev/ublkcN` and sends `FETCH_REQ` for every tag.
@@ -198,7 +198,7 @@ go-ublk's `DeleteDevice` uses `GET_DEV_INFO` only to learn whether the device ex
 
 - Batch I/O is modelled only as per-tag rules. A whole device cannot run in batch mode on it.
 - Zero copy: buffer references that outlive the server, which delay the exit work (`schedule_delayed_work(&ub->exit_work, 1);` (v6.19.14:1679, v7.4:2569)), are not modelled.
-- Partition scan, the `mm` check in `mmap`, and killing an unprivileged server whose request timed out are not modelled.
+- Partition scan, the `mm` check in `mmap` (so a v6.12 device whose recovering server ended between mapping a queue and fetching it looks recoverable on the model, and is not), and killing an unprivileged server whose request timed out are not modelled.
 - Dispatch is one step. The driver's task work, between a request arriving and its command completing, is not a separate state, and neither are races inside a single command.
 - The model's request timeout is 20 ms instead of 30 seconds.
 - Three things come from outside the two files: the block layer's 30-second default, that `blk_mq_tagset_busy_iter` visits only started requests, and that an open `/dev/ublkcN` holds a reference on the device. They are general knowledge of Linux, not checked against its source here.
@@ -213,6 +213,7 @@ In go-ublk:
 - `Recover` retried a `DEAD` device for 30 seconds and then asked whether the previous server was still running. It now refuses at once and says what to do.
 - `ublk-loop -recovery` called `Close`, which deletes the device, when the device failed under it. After the v6.12 race above, or a `QUIESCE_DEV` from another process, the disk was intact and could have been recovered. It now lets go of it and exits.
 - `Recover` went on retrying a device that was stopped or deleted while it waited. It now looks at the state before each retry.
+- `Recover` failed for good on v6.12 if an earlier server had ended just after its `START_USER_RECOVERY`. It now carries on from there.
 - `Recover` gave up after 30 seconds, when the v6.12 driver may only then be noticing the crash. It now waits a minute.
 
 In the v6.12 driver: a late `quiesce_work` can stop a device that was already recovered (above).

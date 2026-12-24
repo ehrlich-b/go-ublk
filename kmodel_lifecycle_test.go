@@ -632,6 +632,98 @@ func TestRecoverLateQuiesceWork(t *testing.T) {
 	})
 }
 
+// TestRecoverAfterUnfinishedRecovery: a server ends while it is recovering a
+// device, just after START_USER_RECOVERY or once it has fetched every tag, by
+// SIGKILL or because its context is cancelled. The next one must get the
+// device. On v6.12 the first case makes START_USER_RECOVERY fail from then on.
+func TestRecoverAfterUnfinishedRecovery(t *testing.T) {
+	for _, v := range kmodel.Versions {
+		for _, mode := range recoveryModes(v) {
+			for _, fetched := range []bool{false, true} {
+				for _, kill := range []bool{false, true} {
+					t.Run(fmt.Sprintf("%s/%s/fetched=%v/kill=%v", v, modeName(mode), fetched, kill), func(t *testing.T) {
+						h := newModelHost(t, v)
+						b := newGatedBackend()
+						d, server := h.serve(b, mode)
+						h.kill(server, d, b)
+						h.settle()
+						waiting := h.write(d.ID, 0, bytes.Repeat([]byte{7}, 4096))
+
+						// Twice, as the second one has to resume and then leave
+						// the device resumable too.
+						for range 2 {
+							recovering := h.become()
+							ctx, cancel := context.WithCancel(context.Background())
+							start := startRecoveryQueues
+							startRecoveryQueues = func(d *Device) error {
+								end := func() {
+									if kill {
+										recovering.Kill()
+									}
+									cancel()
+								}
+								if !fetched {
+									end()
+									return ctx.Err()
+								}
+								err := start(d)
+								end()
+								return err
+							}
+							_, err := Recover(ctx, d.ID, modelParams(newGatedBackend(), RecoveryNone), nil)
+							startRecoveryQueues = start
+							cancel()
+							if err == nil {
+								t.Fatal("the interrupted Recover succeeded")
+							}
+							h.become()
+							h.settle()
+						}
+
+						d2, _ := h.recover(d.ID, newGatedBackend())
+						if err := waiting.Wait(modelWait); (err == nil) != (mode != RecoveryFailIO) {
+							t.Errorf("request sent with no server: %v", err)
+						}
+						h.roundTrip(d.ID)
+						h.within("Close", d2.Close)
+						h.wantNoDevices()
+					})
+				}
+			}
+		}
+	}
+}
+
+// TestRecoverCancelledInPause cancels Recover in its pause after
+// START_USER_RECOVERY, as a SIGTERM may, and starts the service again.
+func TestRecoverCancelledInPause(t *testing.T) {
+	h := newModelHost(t, kmodel.V6_12)
+	b := newGatedBackend()
+	d, server := h.serve(b, RecoveryReissue)
+	h.kill(server, d, b)
+	h.settle()
+	h.become()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go func() {
+		for !h.k.Took("recovery-start") {
+			time.Sleep(time.Millisecond)
+		}
+		cancel()
+	}()
+	if _, err := Recover(ctx, d.ID, modelParams(newGatedBackend(), RecoveryNone), nil); !errors.Is(err, context.Canceled) {
+		t.Fatalf("cancelled Recover = %v", err)
+	}
+	h.become()
+	d2, err := startServer(context.Background(), d.ID, modelParams(newGatedBackend(), RecoveryReissue), nil)
+	if err != nil {
+		t.Fatalf("the next start: %v", err)
+	}
+	h.roundTrip(d.ID)
+	h.within("Close", d2.Close)
+	h.wantNoDevices()
+}
+
 // TestDetachAfterOutsideQuiesce: QUIESCE_DEV from another process ends the
 // server's fetches, which the server sees as a failure. The device is still
 // good, so the server must be able to let go of it promptly, for the next one.

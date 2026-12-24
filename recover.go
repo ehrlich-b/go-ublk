@@ -334,6 +334,23 @@ func mayQuiesceLate(ctx context.Context, c recoveryController) bool {
 	return err != nil || features&uapi.UBLK_F_QUIESCE == 0
 }
 
+// recoveryAlreadyStarted explains an EINVAL from START_USER_RECOVERY. The
+// drivers from before 6.16 give one for a recoverable device in a single case:
+// no queue has been ready since the last START_USER_RECOVERY (v6.12
+// ublk_drv.c:2704). So a server started recovering the device and ended before
+// it had fetched a queue. That command has done its work, resetting the queues,
+// and the next server can carry on after it; the driver will never accept it
+// again until one does. If the server got as far as mapping a queue (v6.12
+// ublk_drv.c:1332) or fetching part of one, the next one fails there.
+func recoveryAlreadyStarted(ctx context.Context, c recoveryController, id uint32, err error) bool {
+	if !errors.Is(err, syscall.EINVAL) || !mayQuiesceLate(ctx, c) {
+		return false
+	}
+	info, err := c.GetDevInfo(ctx, id)
+	return err == nil && info.Flags&uapi.UBLK_F_USER_RECOVERY != 0 &&
+		(info.State == uapi.UBLK_S_DEV_QUIESCED || info.State == uapi.UBLK_S_DEV_FAIL_IO)
+}
+
 func deadDeviceError(id uint32) error {
 	return fmt.Errorf("device %d is dead (never started, or stopped): delete it and create a new one", id)
 }
@@ -575,7 +592,8 @@ func Recover(ctx context.Context, id uint32, params DeviceParams, options *Optio
 			return nil, deadDeviceError(id)
 		}
 	}
-	if err != nil {
+	resumed := recoveryAlreadyStarted(ctx, c, id, err)
+	if err != nil && !resumed {
 		return nil, fmt.Errorf("START_USER_RECOVERY on device %d (is its previous server still running?): %w", id, err)
 	}
 	if err := ctx.Err(); err != nil {
@@ -589,6 +607,10 @@ func Recover(ctx context.Context, id uint32, params DeviceParams, options *Optio
 		}
 	}
 	if err := startRecoveryQueues(d); err != nil {
+		if resumed {
+			err = fmt.Errorf("device %d may be beyond recovery, because an earlier server ended while recovering it; "+
+				"if this persists, delete it and create a new one: %w", id, err)
+		}
 		return nil, err
 	}
 	if err := ctx.Err(); err != nil {
