@@ -235,7 +235,7 @@ func (e *engine) run(prepared chan<- error) {
 	runtime.LockOSThread() // never unlocked: see the type comment
 	defer close(e.done)
 
-	if err := e.setup(); err != nil {
+	if err := e.arm(); err != nil {
 		e.teardown()
 		prepared <- err
 		return
@@ -259,7 +259,20 @@ func (e *engine) run(prepared chan<- error) {
 	e.teardown()
 }
 
+// setup is arm followed at once by the submission.
 func (e *engine) setup() error {
+	if err := e.arm(); err != nil {
+		return err
+	}
+	if _, err := e.ring.Submit(); err != nil {
+		return fmt.Errorf("queue %d: submit fetches: %w", e.cfg.queueID, err)
+	}
+	return nil
+}
+
+// arm creates the ring and buffers and queues every tag's first command,
+// without submitting.
+func (e *engine) arm() error {
 	if len(e.cfg.cpus) > 0 {
 		var set unix.CPUSet
 		for _, c := range e.cfg.cpus {

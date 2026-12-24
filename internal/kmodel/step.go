@@ -76,6 +76,13 @@ func (k *Kernel) RequestAt(id uint32, q, tag int) *Request {
 	return d.queues[q].tags[tag].req
 }
 
+// Count is how often the driver has taken a transition.
+func (k *Kernel) Count(transition string) int {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	return k.taken[transition]
+}
+
 // Refused counts the io commands the driver refused with an error, and
 // Doubled the block requests something tried to end a second time.
 func (k *Kernel) Refused() int {
