@@ -177,6 +177,7 @@ type killPoint struct {
 	userCopy bool
 	inline   bool
 	backend  bool // serve DeviceParams.Backend, not a Handler
+	getData  bool // NeedGetData: the server is asked for a write's buffer first
 	kills    []killAt
 	note     string
 }
@@ -206,6 +207,9 @@ func (p killPoint) String() string {
 	for _, k := range p.kills {
 		s += " " + k.String()
 	}
+	if p.getData {
+		s += " need-get-data"
+	}
 	if p.note != "" {
 		s += " [" + p.note + "]"
 	}
@@ -227,6 +231,7 @@ type ioState struct {
 	sent, ack int64
 	err       error
 	done      chan struct{}
+	gap       bool // sent during a hand-off, when a fail-io device refuses I/O
 }
 
 type span struct {
@@ -498,7 +503,7 @@ func (r *killRun) params(s *server) DeviceParams {
 	b := &killBackend{r: r, s: s}
 	p := modelParams(b, r.pt.mode)
 	p.VolatileCache, p.EnableFUA = true, true
-	p.EnableUserCopy, p.Inline = r.pt.userCopy, r.pt.inline
+	p.EnableUserCopy, p.Inline, p.NeedGetData = r.pt.userCopy, r.pt.inline, r.pt.getData
 	if r.pt.backend {
 		return p
 	}
@@ -736,7 +741,7 @@ func (r *killRun) mayFail(st *ioState, dead []*kmodel.Process) bool {
 	if slices.ContainsFunc(got, (*kmodel.Process).Dead) {
 		return true
 	}
-	return r.pt.mode == RecoveryFailIO && len(dead) > 0
+	return r.pt.mode == RecoveryFailIO && (len(dead) > 0 || st.gap)
 }
 
 // settle judges a completed window and records what the disk may hold now.
@@ -950,7 +955,9 @@ func (r *killRun) handOffWindow(specs []ioSpec) ([]*ioState, bool) {
 		}
 	}
 	for _, s := range specs[parked:] {
-		states = append(states, r.submit(s))
+		st := r.submit(s)
+		st.gap = true
+		states = append(states, st)
 	}
 	r.openGate()
 	select {

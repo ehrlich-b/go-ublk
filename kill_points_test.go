@@ -228,6 +228,40 @@ func killPoints() (points, limit []killPoint) {
 			add(killPoint{v: v, mode: RecoveryReissue, scenario: finalStop, window: -1, kills: []killAt{k}})
 		}
 	}
+	// 6. A planned hand-off in the other two modes, on the drivers that can
+	// drain: the kernel does not reissue, so what the old server drops is lost.
+	for _, v := range kmodel.Versions {
+		if v == kmodel.V6_12 {
+			continue
+		}
+		for _, mode := range []RecoveryMode{RecoveryQueue, RecoveryFailIO} {
+			for _, k := range detach {
+				add(killPoint{v: v, mode: mode, scenario: handOff, window: hw, kills: []killAt{k}})
+			}
+			for _, step := range []string{"ctl:QUIESCE_DEV:before", "ctl:QUIESCE_DEV:after"} {
+				add(killPoint{v: v, mode: mode, scenario: handOff, window: hw, kills: []killAt{{0, step, -1, -1, 1}}})
+			}
+			for _, k := range recovering[:10] { // the new server's control commands
+				add(killPoint{v: v, mode: mode, scenario: handOff, window: hw, kills: []killAt{k}})
+			}
+		}
+	}
+
+	// 7. NEED_GET_DATA: a write is delivered twice, first to ask for a buffer.
+	for _, v := range kmodel.Versions {
+		for _, kind := range []ioKind{ioWrite, ioFUA} {
+			t := target(earlyWindow, kind)
+			for _, ph := range []phase{
+				{"", "deliver", 1}, {"", "reap", 1}, {"", "get-data:before", 1}, {"", "get-data:after", 1},
+				{"", "deliver", 2}, {"", "reap", 2}, {"", "write:torn", 1}, {"", "commit:before", 1},
+			} {
+				for _, held := range []bool{false, true} {
+					add(killPoint{v: v, mode: RecoveryReissue, window: earlyWindow, held: held, getData: true,
+						kills: []killAt{{0, ph.step, t.n, -1, ph.nth}}})
+				}
+			}
+		}
+	}
 	return points, limit
 }
 
@@ -289,8 +323,9 @@ func TestKillAnywhere(t *testing.T) {
 	began := time.Now()
 	for i := 0; i < len(points); i += stride {
 		p := points[i]
-		ran++
-		if t.Run(fmt.Sprintf("%04d", i+1), func(t *testing.T) {
+		started := false // t.Run also succeeds for a point -run filtered out
+		ok := t.Run(fmt.Sprintf("%04d", i+1), func(t *testing.T) {
+			started = true
 			r := newKillRun(t, p, honest, "")
 			fails := r.run()
 			served += r.reissue
@@ -300,7 +335,12 @@ func TestKillAnywhere(t *testing.T) {
 			if len(fails) > 0 {
 				t.Log("point: ", p)
 			}
-		}) {
+		})
+		if !started {
+			continue
+		}
+		ran++
+		if ok {
 			passed++
 			if p.scenario == midStream {
 				kind := streamWindow(p.window)[p.kills[0].req%windowSize].kind
@@ -328,7 +368,7 @@ func TestKillAnywhere(t *testing.T) {
 	t.Logf("points passed by request kind and phase, or scenario and step:%s", list.String())
 	t.Logf("KILL POINTS: %d of %d passed (table of %d, list in %s); %d requests served more than once; %v",
 		passed, ran, len(points), killList, served, time.Since(began).Round(time.Second))
-	if stride == 1 && ran == passed {
+	if ran == len(points) && ran == passed {
 		for _, k := range []ioKind{ioWrite, ioFUA, ioFlush, ioRead, ioParts} {
 			for _, ph := range phases(k) {
 				if cells[k.String()+" "+ph.label] == 0 {
