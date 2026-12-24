@@ -32,6 +32,7 @@ Invalid values are rejected before anything is sent to the kernel, with a plain 
 | `Size` | 0 | Device size in bytes. Required with `Handler`; with a `Backend`, 0 means `Backend.Size()` |
 | `HandlerDiscard`, `HandlerWriteZeroes` | false | With a `Handler`, advertise discard and write-zeroes |
 | `Inline` | false | Run the backend on each queue's own I/O thread instead of a goroutine per request. One request at a time per queue; use only for backends that never block (RAM) |
+| `Dispatch` | `DispatchGoroutine` | On main, not in v0.3.0: how requests are scheduled when `Inline` is false. See [dispatch modes](/go-ublk/api/#dispatch-modes) |
 
 ### Geometry and limits
 
