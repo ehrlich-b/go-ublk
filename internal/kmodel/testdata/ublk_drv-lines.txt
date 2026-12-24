@@ -4,6 +4,7 @@ v6.12 ublk_cmd.h 228b0e1814e0512ea1e139ad222042adcb20ba47d6e8faf8a33c1f75a43960e
 v6.12 ublk_drv.c 88c03e8fb6969670cd98a8354af367ac7888e38ea829eff37182af8d9300d67c
 v6.12:521 set_disk_ro(ub->ub_disk, true);
 v6.12:697 clear_bit(UB_STATE_USED, &ub->state);
+v6.12:967 return BLK_STS_IOERR;
 v6.12:1067 blk_mq_requeue_request(req, false);
 v6.12:1069 ublk_put_req_ref(ubq, req);
 v6.12:1076 io->flags |= UBLK_IO_FLAG_OWNED_BY_SRV;
@@ -66,6 +67,7 @@ v6.19.14 ublk_cmd.h b33e00cd199499fb8ba2ca8e4edb5ef0c737ef37ce9ff45d2c813cf5aae4
 v6.19.14 ublk_drv.c 22af048208d4c733a49df224c2a773d22e7b13a6e4bef2d2b020e9f2bd921987
 v6.19.14:584 set_disk_ro(ub->ub_disk, true);
 v6.19.14:866 clear_bit(UB_STATE_USED, &ub->state);
+v6.19.14:1066 return BLK_STS_IOERR;
 v6.19.14:1162 io->flags |= UBLK_IO_FLAG_OWNED_BY_SRV;
 v6.19.14:1190 blk_mq_requeue_request(rq, false);
 v6.19.14:1315 io->flags |= UBLK_IO_FLAG_NEED_GET_DATA;
@@ -126,6 +128,7 @@ v7.4 ublk_cmd.h 8a9b33dbec41f4ff9fd7713def797c83dc34fd343f6c336e4a61115d3c053071
 v7.4 ublk_drv.c e1bd2f6f7cf1ebe785fe8b6fabf23f5639e78fefbaa746302f5c195e2baa776b
 v7.4:915 set_disk_ro(ub->ub_disk, true);
 v7.4:1343 clear_bit(UB_STATE_USED, &ub->state);
+v7.4:1527 return ublk_queue_is_zoned(ubq) && ublk_validate_req_zoned(req);
 v7.4:1647 io->flags |= UBLK_IO_FLAG_OWNED_BY_SRV;
 v7.4:1675 blk_mq_requeue_request(rq, false);
 v7.4:1821 io->flags |= UBLK_IO_FLAG_NEED_GET_DATA;

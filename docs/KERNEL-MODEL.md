@@ -102,6 +102,8 @@ Every control command go-ublk sends, with its `case` in the driver's dispatch sw
 
 For `UBLK_ATTR_READ_ONLY` the driver only marks the disk: `set_disk_ro(ub->ub_disk, true);` (v6.12:521, v6.19.14:584, v7.4:915). `ublk_setup_iod` builds the descriptor for whatever request reaches it, without looking at that mark, so refusing a write that got past the block layer is the server's job. go-ublk answers `EROFS`.
 
+An operation the device does not have never reaches the server at all. Without zones, anything but read, write, flush, discard and write-zeroes fails in the driver: `return BLK_STS_IOERR;` (v6.12:967, v6.19.14:1066), and v7.4 refuses it before building a descriptor: `return ublk_queue_is_zoned(ubq) && ublk_validate_req_zoned(req);` (v7.4:1527).
+
 ## Transitions
 
 Every step the model performs. "From" and "To" are device states in capitals, or the part of the device's state that changes.
