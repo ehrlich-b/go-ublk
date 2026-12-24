@@ -154,6 +154,7 @@ type engine struct {
 	release     chan struct{}
 	releaseOnce sync.Once
 	submitted   chan error
+	unsubmitted bool // engine thread: arm queued commands the kernel has not seen
 	// draining, set before stopping by drain(), says the kernel dispatches
 	// nothing new: serve whatever it has already delivered, then exit.
 	draining atomic.Bool
@@ -249,6 +250,7 @@ func (e *engine) run(prepared chan<- error) {
 	}
 	// The thread that set the ring up must be the one that submits: the
 	// driver ties each tag to the task that fetched it.
+	e.unsubmitted = false
 	if _, err := e.ring.Submit(); err != nil {
 		e.teardown()
 		e.submitted <- fmt.Errorf("queue %d: submit fetches: %w", e.cfg.queueID, err)
@@ -264,6 +266,7 @@ func (e *engine) setup() error {
 	if err := e.arm(); err != nil {
 		return err
 	}
+	e.unsubmitted = false
 	if _, err := e.ring.Submit(); err != nil {
 		return fmt.Errorf("queue %d: submit fetches: %w", e.cfg.queueID, err)
 	}
@@ -288,6 +291,7 @@ func (e *engine) arm() error {
 		return fmt.Errorf("queue %d: io_uring setup: %w", e.cfg.queueID, err)
 	}
 	e.ring = r
+	e.unsubmitted = true
 
 	if e.cfg.zeroCopy != nil {
 		br, ok := e.ring.(bufRegistrar)
@@ -588,6 +592,13 @@ func (e *engine) teardown() {
 // Other completions reaped meanwhile are discarded: the engine is exiting and
 // closing the ring cancels their commands.
 func (e *engine) retireWake() {
+	if e.unsubmitted {
+		// The read is not in the kernel. Submitting to retire it would send
+		// the fetches queued behind it, and a v6.19 device some of whose
+		// queues were fetched and abandoned can never be recovered or deleted.
+		e.wakeArmed = false
+		return
+	}
 	if !e.wakeArmed || e.ring == nil || e.wakeFd < 0 {
 		return
 	}

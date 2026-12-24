@@ -88,8 +88,9 @@ never releases the dead server's device file. v7.4 clears the mark on each fetch
 and recovers. Other versions have not been checked.
 
 go-ublk prepares every queue before it sends the first fetch, so the window is
-the time between two system calls (in v0.3.0 it includes the whole setup of
-each later queue). A device with one queue and one thread per queue has no
+the time between two system calls. In v0.3.0 it includes the whole setup of each
+later queue, and a `Recover` that fails there with an error leaves the disk
+stuck as well. A device with one queue and one thread per queue has no
 window. For a supervisor: give the server's start a timeout longer than the
 minute `Recover` may wait, and do not restart or `SIGKILL` a server that is
 still starting.

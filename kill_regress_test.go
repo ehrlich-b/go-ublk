@@ -2,11 +2,13 @@ package ublk
 
 import (
 	"context"
+	"errors"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"ublk.ehrlich.dev/go-ublk/internal/kmodel"
+	"ublk.ehrlich.dev/go-ublk/internal/queue"
 	"ublk.ehrlich.dev/go-ublk/internal/uapi"
 )
 
@@ -122,4 +124,48 @@ func TestKillRegressRecoveryPreparing(t *testing.T) {
 			h.wantNoDevices()
 		})
 	}
+}
+
+// TestKillRegressRecoveryQueueFails is the same window reached by an error
+// instead of a kill: queue 1 cannot be set up. Recover must leave the device
+// for the next server, which on v6.19.14 it can only if queue 0 never fetched.
+func TestKillRegressRecoveryQueueFails(t *testing.T) {
+	h := newModelHost(t, kmodel.V6_19)
+	b := newGatedBackend()
+	d, server := h.serve(b, RecoveryReissue)
+	h.kill(server, d, b)
+	h.settle()
+	waiting := h.write(d.ID, 0, make([]byte, 4096))
+
+	h.become()
+	refused := errors.New("no queue for you")
+	start := startRecoveryQueues
+	startRecoveryQueues = func(d *Device) error {
+		d.startHooks = &startTestHooks{newQueue: func(cfg queue.QueueConfig) (deviceQueue, error) {
+			if cfg.QueueID == 1 {
+				return nil, refused
+			}
+			return newDeviceQueue(cfg)
+		}}
+		return start(d)
+	}
+	_, err := Recover(context.Background(), d.ID, modelParams(newGatedBackend(), RecoveryNone), nil)
+	startRecoveryQueues = start
+	if !errors.Is(err, refused) {
+		t.Fatalf("Recover = %v", err)
+	}
+	h.become()
+	h.settle()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	d2, err := Recover(ctx, d.ID, modelParams(newGatedBackend(), RecoveryNone), nil)
+	if err != nil {
+		t.Fatalf("the next server could not recover the device: %v", err)
+	}
+	if err := waiting.Wait(modelWait); err != nil {
+		t.Errorf("request sent with no server: %v", err)
+	}
+	h.within("Close", d2.Close)
+	h.wantNoDevices()
 }

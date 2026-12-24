@@ -84,3 +84,79 @@ func testQueueStartupFailure(t *testing.T, mode dispatchCase) {
 		})
 	}
 }
+
+// TestQueuePrepare: a prepared queue has submitted nothing, so the kernel has
+// no command of it; abandoned there it still finishes and frees its memory, and
+// started it fetches every tag.
+func TestQueuePrepare(t *testing.T) {
+	for _, start := range []bool{false, true} {
+		for _, mode := range dispatchCases {
+			name := mode.name + "/abandoned"
+			if start {
+				name = mode.name + "/started"
+			}
+			t.Run(name, func(t *testing.T) {
+				file, err := os.CreateTemp(t.TempDir(), "descriptors")
+				if err != nil {
+					t.Fatal(err)
+				}
+				t.Cleanup(func() { _ = file.Close() })
+				if err := file.Truncate(int64(os.Getpagesize())); err != nil {
+					t.Fatal(err)
+				}
+				var rings []*fakeKernel
+				q, err := NewQueue(QueueConfig{
+					NumQueues: 1, Capacity: 8192, LogicalBlockSize: 512,
+					Depth: 2, Threads: 2, MaxIOSize: 4096,
+					CharFd: int(file.Fd()), ZeroCopyFile: -1,
+					Handler:  mode.handler(HandlerFunc(func(h *Request) { h.Complete(nil) })),
+					Dispatch: mode.dispatch,
+					newRing: func(uint32) (ring, error) {
+						k := newFakeKernel(t, 2, 4096)
+						rings = append(rings, k)
+						return k, nil
+					},
+				})
+				if err != nil {
+					t.Fatal(err)
+				}
+				fetched := func() (n int) {
+					for _, k := range rings {
+						k.mu.Lock()
+						for i := range k.tags {
+							if k.tags[i].state != fkIdle {
+								n++
+							}
+						}
+						k.mu.Unlock()
+					}
+					return n
+				}
+				if err := q.Prepare(); err != nil {
+					t.Fatal(err)
+				}
+				if n := fetched(); n != 0 {
+					t.Fatalf("Prepare submitted %d fetches", n)
+				}
+				if start {
+					if err := q.Start(); err != nil {
+						t.Fatal(err)
+					}
+					if n := fetched(); n != 2 {
+						t.Fatalf("Start left %d tags fetched, want 2", n)
+					}
+				}
+				q.Abandon()
+				if !q.Wait(5 * time.Second) {
+					t.Fatal("engines did not exit")
+				}
+				if !start && fetched() != 0 {
+					t.Fatal("an abandoned queue submitted fetches")
+				}
+				if err := q.Close(); err != nil {
+					t.Fatal(err)
+				}
+			})
+		}
+	}
+}

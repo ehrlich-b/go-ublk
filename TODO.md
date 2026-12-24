@@ -487,8 +487,10 @@ on v6.0-v6.3 every command go-ublk sends fails with ENODEV. 6.4-6.7 remain unver
 28. **[MITIGATED — 2026-12-24] On v6.19.14 a server killed while recovering can leave a device
     that cannot be recovered or deleted.** A driver defect (docs/KERNEL-MODEL.md): it needs one
     queue fetched and another not. go-ublk used to set up and fetch queue by queue, so the window
-    was each later queue's whole setup; it now prepares all queues first
-    (`TestKillRegressRecoveryPreparing`). What is left is the time between two fetch submissions
+    was each later queue's whole setup, and a `Recover` that merely failed there (an io_uring
+    that could not be set up) hit it too; it now prepares all queues first, and an abandoned
+    prepared queue submits nothing (`TestKillRegressRecoveryPreparing`,
+    `TestKillRegressRecoveryQueueFails`). What is left is the time between two fetch submissions
     (`TestKillDriverLimit`). Not reproduced on a real kernel; other 6.16+ versions not checked.
 
 ---
