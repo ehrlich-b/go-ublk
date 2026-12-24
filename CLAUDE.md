@@ -9,6 +9,7 @@
 - `docs/INTERNALS.md` - io_uring and ublk struct reference
 - `docs/KERNEL-MODEL.md` - Model of the driver the tests run against, with source lines
 - `docs/VM_TESTING.md` - VM test setup and troubleshooting
+- `docs/UPGRADE.md` - Replacing a server under a live disk, and what kills are tested
 
 ## Project Status: v0.3.0 released 2026-11-01; main is ahead of it
 

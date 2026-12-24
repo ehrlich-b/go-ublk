@@ -194,6 +194,18 @@ go-ublk's `DeleteDevice` uses `GET_DEV_INFO` only to learn whether the device ex
 3. The new server opens `/dev/ublkcN` and sends `FETCH_REQ` for every tag.
 4. `END_USER_RECOVERY` waits for the last of them: `wait_for_completion_interruptible(&ub->completion)` (v6.12:2748, v6.19.14:3495), `if (ublk_wait_dev_ready_and_lock(ub))` (v7.4:5300). It returns `EBUSY` if the device is not recoverable by then. Otherwise it records the pid, sets `ub->dev_info.state = UBLK_S_DEV_LIVE;` (v6.12:2769, v6.19.14:3513, v7.4:5333), and releases the held requests with `blk_mq_kick_requeue_list(ub->ub_disk->queue);` (v6.12:2768, v6.19.14:3516, v7.4:5336).
 
+## Kill points
+
+A server process affects the disk and the kernel only through a few contacts:
+control commands, opens and closes, ring submissions, completions it reaps and
+backend system calls. The model calls a hook at each of them (`Kernel.OnStep`,
+`internal/kmodel/step.go`), with the kernel locked, and the hook can kill the
+process there. A batch of ring commands is killed before the whole batch or
+after it: a signal does not stop `io_uring_enter` halfway through submitting.
+These steps are not driver transitions. `TestKillAnywhere` runs the table in
+[testdata/kill-points.txt](../testdata/kill-points.txt); [UPGRADE.md](UPGRADE.md)
+says what it showed.
+
 ## What the model leaves out
 
 - Batch I/O is modelled only as per-tag rules. A whole device cannot run in batch mode on it.
@@ -209,6 +221,8 @@ The model shows that go-ublk is right about the driver as written. It does not s
 
 In go-ublk:
 
+- `Detach` told the engines to leave as soon as `QUIESCE_DEV` returned. That command stops new dispatch but waits for one idle tag per queue, not for the requests the server has, so one already delivered and not yet looked at was dropped, and with `RecoveryQueue` or `RecoveryFailIO` the driver ended it with `EIO`. The engines now serve everything delivered first.
+- Queues were set up and fetched one at a time. On v6.19.14 a recovering server killed during the setup of a later queue left a device that could be neither recovered nor deleted (below). Every queue is now prepared before the first fetch.
 - `ublk-loop -recovery` tried to recover a device left `DEAD` by a server killed before `START_DEV` or after `STOP_DEV`. It failed after 30 seconds, on every restart. It now deletes the device and creates it again.
 - `Recover` retried a `DEAD` device for 30 seconds and then asked whether the previous server was still running. It now refuses at once and says what to do.
 - `ublk-loop -recovery` called `Close`, which deletes the device, when the device failed under it. After the v6.12 race above, or a `QUIESCE_DEV` from another process, the disk was intact and could have been recovered. It now lets go of it and exits.
@@ -217,6 +231,8 @@ In go-ublk:
 - `Recover` gave up after 30 seconds, when the v6.12 driver may only then be noticing the crash. It now waits a minute.
 
 In the v6.12 driver: a late `quiesce_work` can stop a device that was already recovered (above).
+
+In the v6.19.14 driver: `UBLK_IO_FLAG_CANCELED` is set on each idle tag when a server leaves, survives `START_USER_RECOVERY` (`ublk_queue_reinit`) and is cleared only when every tag of the device has been fetched (`ublk_reset_io_flags`, from `ublk_mark_io_ready`). If the recovering server dies before that, `ublk_cancel_cmd` skips the tags it fetched, its commands are never returned and `/dev/ublkcN` is never released. v7.4 clears the flag on each fetch. `TestKillDriverLimit` holds both behaviours. No real kernel has been tried.
 
 In the hand-written fakes:
 

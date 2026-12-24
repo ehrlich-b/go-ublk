@@ -477,6 +477,20 @@ on v6.0-v6.3 every command go-ublk sends fails with ENODEV. 6.4-6.7 remain unver
     CQE32 arrived in 5.19) and on RHEL 9 (io_uring disabled); go-ublk cannot run there, but the tests
     should skip rather than fail.
 
+27. **[FIXED — 2026-12-24] A planned hand-off failed requests with `EIO` on kernels with
+    QUIESCE (6.16+), with `RecoveryQueue` or `RecoveryFailIO`.** `QUIESCE_DEV` stops new dispatch
+    but leaves delivered requests with the server, and `Detach` abandoned the engines at once, so
+    they dropped what they had not looked at. They now serve it first (`Queue.Drain`).
+    `TestKillRegressDetachDrain` fails on 971fe3a and passes. Found and checked on the kernel
+    model only. `RecoveryReissue` lost nothing: the kernel reissued them.
+
+28. **[MITIGATED — 2026-12-24] On v6.19.14 a server killed while recovering can leave a device
+    that cannot be recovered or deleted.** A driver defect (docs/KERNEL-MODEL.md): it needs one
+    queue fetched and another not. go-ublk used to set up and fetch queue by queue, so the window
+    was each later queue's whole setup; it now prepares all queues first
+    (`TestKillRegressRecoveryPreparing`). What is left is the time between two fetch submissions
+    (`TestKillDriverLimit`). Not reproduced on a real kernel; other 6.16+ versions not checked.
+
 ---
 
 ## Production Roadmap (BCDR use)

@@ -129,7 +129,8 @@ dev, err := ublk.Recover(ctx, ids[0], ublk.DefaultParams(backend), nil)
 The [examples](examples/) are complete servers on the public API: `ublk-mem` (RAM,
 optionally compressed) and `ublk-loop` (a file, with `-zero-copy` and
 `-recovery`), plus [systemd units](examples/systemd/) that keep the device and its
-mount across crashes and upgrades.
+mount across crashes and upgrades. [docs/UPGRADE.md](docs/UPGRADE.md) says how to
+replace a server under a live disk.
 
 For an offline playground, [time-travel RAM](examples/ublk-snapshot/) freezes a
 16 MiB disk, forks two writable histories and shows their colored block diffs
