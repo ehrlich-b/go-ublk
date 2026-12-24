@@ -91,24 +91,46 @@ With [user recovery](/go-ublk/lifecycle/#detach-and-recover) (`DeviceParams.Reco
 
 Measured on Ubuntu 24.04 with kernel 7.0.0-38 (emulated x86_64), with ext4 mounted on the device and `fio --verify=crc32c` writing through it: two upgrade handoffs (2.2 s and 2.4 s, including systemd's 200 ms restart delay) and one SIGKILL crash (1.1 s) in a single run, **zero I/O errors**, fio's verification clean, and the mount active throughout.
 
-The startup logic in `ublk-loop` is the pattern to copy:
+This is the pattern to copy, for starting and for ending; `ublk-loop` does the same:
 
 Run device examples in a disposable Linux VM.
 
 ```go
-info, err := ublk.GetDeviceInfo(id)
-switch {
-case err != nil: // no such device: first start
-	dev, err = ublk.CreateAndServe(ctx, params, opts)
-case info.Features.Has(ublk.FeatureUserRecovery):
-	dev, err = ublk.Recover(ctx, id, params, opts) // crashed or detached predecessor
-default: // leftover from a server without recovery: cannot be taken over
-	_ = ublk.DeleteDevice(id)
-	dev, err = ublk.CreateAndServe(ctx, params, opts)
+func startServer(ctx context.Context, id uint32, params ublk.DeviceParams, opts *ublk.Options) (*ublk.Device, error) {
+	info, err := ublk.GetDeviceInfo(id)
+	switch {
+	case err != nil: // no such device: first start
+		return ublk.CreateAndServe(ctx, params, opts)
+	case info.Features.Has(ublk.FeatureUserRecovery) && info.State != ublk.KernelStateDead:
+		return ublk.Recover(ctx, id, params, opts) // crashed or detached predecessor
+	}
+	// Left by a server without recovery, or by one that died before starting
+	// the device or after stopping it: nobody can take it over.
+	if err := ublk.DeleteDevice(id); err != nil {
+		return nil, err
+	}
+	return ublk.CreateAndServe(ctx, params, opts)
+}
+
+func serveUntil(stop <-chan os.Signal, dev *ublk.Device) error {
+	select {
+	case <-stop:
+		return dev.Close() // an orderly stop deletes the device
+	case <-dev.Done():
+	}
+	if err := dev.Err(); err != nil {
+		// The kernel still has the disk and its I/O. Close would delete it;
+		// let go of it and exit, so the next start recovers it.
+		_ = dev.Detach()
+		return err
+	}
+	return dev.Close()
 }
 ```
 
-`Recover` waits (up to a minute) for the kernel to finish releasing the previous process, so it can run the moment systemd restarts the service. A reissued write may reach the backend twice, which block semantics allow; a backend must not depend on seeing each write exactly once.
+The end matters as much as the start. A device can fail under a healthy server: another process sent `QUIESCE_DEV`, or, on kernels before 6.16, the driver was late in noticing the *previous* server's exit and quiesced the device again just after the new one took it over. The disk is intact and its I/O is waiting, but `Close` would delete it. `Detach` and exit, and let the restarted service recover it.
+
+`Recover` waits (up to a minute) for the kernel to finish releasing the previous process, so it can run the moment systemd restarts the service. On kernels before 6.16 it also pauses for a quarter of a second, which leaves that late work little chance to do harm. A reissued write may reach the backend twice, which block semantics allow; a backend must not depend on seeing each write exactly once.
 
 ## Signal handling in the server
 
@@ -120,7 +142,7 @@ Handle **SIGINT, SIGTERM and SIGHUP**. A Go program with no SIGHUP handler is ki
 
 ## Restarts without recovery
 
-A server created without a recovery mode takes its block device with it when it dies: in-flight I/O fails, the filesystem on it sees errors, and the kernel removes `/dev/ublkbN`. The device stays registered until it is deleted, and with a fixed ID the next start's `ADD_DEV` fails with `EEXIST` until then. Reap it at startup, as the `default:` branch above does. Use `Restart=no` for such a server: an automatic restart would bring up a fresh device under a mount that has already failed.
+A server created without a recovery mode takes its block device with it when it dies: in-flight I/O fails, the filesystem on it sees errors, and the kernel removes `/dev/ublkbN`. The device stays registered until it is deleted, and with a fixed ID the next start's `ADD_DEV` fails with `EEXIST` until then. Reap it at startup, as `startServer` above does. Use `Restart=no` for such a server: an automatic restart would bring up a fresh device under a mount that has already failed.
 
 ## Choosing a kernel
 
