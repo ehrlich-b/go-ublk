@@ -80,3 +80,35 @@ func TestUnreadableAfterReplay(t *testing.T) {
 		t.Fatalf("lazy %+v, plain %+v", got, want)
 	}
 }
+
+func TestNamedFileReadBranches(t *testing.T) {
+	l, err := NewLab()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	tx, err := l.Generate(nil, "write payload /empty")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Change just a data byte in f0. Observing metadata alone cannot
+	// distinguish the two contents. cat must use the same lazy image.
+	off := bytes.Index(tx.Before, bytes.Repeat([]byte("A"), BlockSize))
+	epochs, err := powercut.Split(tx.Before, powercut.Stream{{Op: powercut.Write, Offset: int64(off), Data: []byte("!")}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	runs, err := powercut.Explore(epochs[0], func(im *powercut.Image) (Outcome, error) { return l.Lazy(im, "/d1/f0") })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(runs) != 2 || runs[0].Outcome.Tree == runs[1].Outcome.Tree {
+		t.Fatal("lost a file observation")
+	}
+	for i, b := range []byte{'A', '!'} {
+		data := runs[i].Outcome.Files["/d1/f0"]
+		if len(data) != 3000 || data[0] != b {
+			t.Fatalf("wrong contents for leaf %d", i)
+		}
+	}
+}
