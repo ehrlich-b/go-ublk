@@ -153,7 +153,7 @@ func (l *Lab) run(d *disk, tool string, args ...string) (*result, error) {
 	}
 	if err != nil {
 		var exit *exec.ExitError
-		if !errors.As(err, &exit) || exit.ExitCode() < 0 || exit.ExitCode() > 7 || tool != "e2fsck" {
+		if !errors.As(err, &exit) || exit.ExitCode() < 0 || exit.ExitCode() > fsckStatus || tool != "e2fsck" {
 			return nil, fmt.Errorf("%s %v: %w: %s", tool, args, err, r.stderr.String())
 		}
 		r.exit = exit.ExitCode()

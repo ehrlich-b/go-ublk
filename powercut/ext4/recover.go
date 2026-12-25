@@ -17,6 +17,9 @@ type Outcome struct {
 	Exit  int
 	Tree  [32]byte
 	Files map[string][]byte
+	// Errors holds debugfs diagnostics when an unrepaired filesystem
+	// prevents an observation. Missing files are normal observations.
+	Errors []string
 }
 
 type disk struct {
@@ -25,6 +28,14 @@ type disk struct {
 }
 
 const diskPath = "/proc/self/fd/3"
+
+// e2fsck combines the bits for corrected errors, reboot, remaining
+// inconsistencies and operational errors. A damaged journal can make
+// reopening the filesystem impossible (4 | 8).
+const (
+	unrepaired = 4 | 8
+	fsckStatus = 1 | 2 | unrepaired
+)
 
 // Lazy repairs the supplied image and observes it through the same overlay.
 func (l *Lab) Lazy(im *powercut.Image, names ...string) (Outcome, error) {
@@ -73,8 +84,14 @@ func (l *Lab) recover(im *powercut.Image, data []byte, names []string) (Outcome,
 		if err != nil {
 			return out, err
 		}
-		if r.stdout.Len() == 0 || diagnostic(r) != "" {
-			return out, fmt.Errorf("list inode %d: %s", ino, r.stderr.String())
+		if msg := diagnostic(r); msg != "" {
+			if out.Exit&unrepaired == 0 {
+				return out, fmt.Errorf("list inode %d: %s", ino, msg)
+			}
+			out.Errors = append(out.Errors, msg)
+			fmt.Fprintf(h, "dir-error %d %q\n", ino, msg)
+		} else if r.stdout.Len() == 0 {
+			return out, fmt.Errorf("empty debugfs listing for inode %d", ino)
 		}
 		fmt.Fprintf(h, "dir %d %d\n", ino, r.stdout.Len())
 		h.Write(r.stdout.Bytes())
@@ -105,10 +122,14 @@ func (l *Lab) recover(im *powercut.Image, data []byte, names []string) (Outcome,
 			return out, err
 		}
 		if msg := diagnostic(r); msg != "" {
-			if !strings.Contains(msg, "File not found by ext2_lookup") {
+			if strings.Contains(msg, "File not found by ext2_lookup") {
+				fmt.Fprintf(h, "missing %q\n", name)
+			} else if out.Exit&unrepaired != 0 {
+				out.Errors = append(out.Errors, msg)
+				fmt.Fprintf(h, "file-error %q %q\n", name, msg)
+			} else {
 				return out, fmt.Errorf("cat %q: %s", name, msg)
 			}
-			fmt.Fprintf(h, "missing %q\n", name)
 			continue
 		}
 		out.Files[name] = r.stdout.Bytes()

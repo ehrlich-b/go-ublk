@@ -49,3 +49,34 @@ func TestJournalReplay(t *testing.T) {
 		t.Fatal("repair failed to change the observed bytes")
 	}
 }
+
+// Replay a transaction whose descriptor and commit landed but whose copy
+// of the superblock was lost. Both drivers must observe the failed repair.
+func TestUnreadableAfterReplay(t *testing.T) {
+	l, err := NewLab()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	tx, err := l.Generate(nil, "write payload /empty")
+	if err != nil {
+		t.Fatal(err)
+	}
+	epochs, err := powercut.Split(tx.Before, tx.Stream(false))
+	if err != nil {
+		t.Fatal(err)
+	}
+	e := epochs[0]
+	path := []powercut.Decision{{Unit: 1, Landed: true}, {Unit: 2, Landed: true}, {Unit: e.Units() - 1, Landed: true}}
+	want, err := l.Plain(e.Materialize(path), "/empty")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := l.Lazy(e.NewImage(path), "/empty")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Exit == 0 || len(got.Errors) == 0 || !reflect.DeepEqual(got, want) {
+		t.Fatalf("lazy %+v, plain %+v", got, want)
+	}
+}
